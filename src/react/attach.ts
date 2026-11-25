@@ -3,7 +3,8 @@
 // calls this; measuring and registering happen nowhere else.
 
 import { createParticle } from "decaf-physics";
-import { enterWorld, exitWorld, worldKeyFor } from "./registry.js";
+import { startDragging, type Dragging } from "./drag.js";
+import { enterWorld, exitWorld, findWorld, worldKeyFor } from "./registry.js";
 import type { Attached } from "./running-world.js";
 
 export type AttachOptions = {
@@ -15,6 +16,11 @@ export type AttachOptions = {
   collides?: boolean;
   /** A fixed particle never moves, but others still collide with it. */
   fixed?: boolean;
+  /**
+   * Whether a pointer can pick the particle up and throw it. A draggable
+   * element claims touches on it, so the page does not scroll from there.
+   */
+  draggable?: boolean;
 };
 
 export type Attachment = {
@@ -47,12 +53,26 @@ export function attachParticle(
   const home = { x: 0, y: 0 };
   // The offset last written to `translate`.
   const shown = { x: 0, y: 0 };
+  const key = worldKeyFor(element);
+  let dragging: Dragging | undefined;
 
   function apply() {
     particle.mass = current.mass ?? 1;
     particle.radius = current.radius ?? automaticRadius;
     particle.collides = current.collides ?? true;
-    particle.fixed = current.fixed ?? false;
+    // A held particle stays fixed until it is let go.
+    particle.fixed = (current.fixed ?? false) || !!dragging?.holding;
+    if (current.draggable && !dragging) {
+      dragging = startDragging(
+        element,
+        particle,
+        () => (key ? findWorld(key) : undefined),
+        () => current.fixed ?? false,
+      );
+    } else if (!current.draggable && dragging) {
+      dragging.stop();
+      dragging = undefined;
+    }
   }
 
   function write(x: number, y: number) {
@@ -96,7 +116,6 @@ export function attachParticle(
 
   apply();
   element.setAttribute(PARTICLE_ATTRIBUTE, "");
-  const key = worldKeyFor(element);
   if (key) enterWorld(key, attached);
 
   return {
@@ -105,6 +124,8 @@ export function attachParticle(
       apply();
     },
     detach() {
+      dragging?.stop();
+      dragging = undefined;
       if (key) exitWorld(key, attached);
       attached.hide();
       element.removeAttribute(PARTICLE_ATTRIBUTE);
