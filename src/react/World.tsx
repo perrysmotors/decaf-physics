@@ -1,4 +1,6 @@
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import { adoptChildren } from "./adopt.js";
+import type { AttachOptions } from "./attach.js";
 import { WORLD_ATTRIBUTE } from "./registry.js";
 import {
   startWorld,
@@ -16,6 +18,11 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   edges?: Edges;
   /** Whether particles collide with each other. Defaults to true. */
   collisions?: boolean;
+  /**
+   * Makes each direct child a particle, given these default particle options
+   * or the defaults when true. Defaults to off.
+   */
+  adopt?: boolean | AttachOptions;
 };
 
 const NO_GRAVITY = { x: 0, y: 0 };
@@ -30,6 +37,7 @@ export function World({
   gravity = NO_GRAVITY,
   edges = "bounce",
   collisions = true,
+  adopt = false,
   children,
   ...rest
 }: WorldProps) {
@@ -54,6 +62,14 @@ export function World({
   useEffect(() => {
     world.current?.update(settings);
   }, [drag, gravity.x, gravity.y, edges, collisions]);
+
+  // Adoption runs after the effects of any Particles inside, so they are
+  // already attached and are skipped. Changed options adopt the children
+  // again.
+  const adopting = adopt === false ? undefined : adopt === true ? {} : adopt;
+  useEffect(() => {
+    if (adopting) return adoptChildren(ref.current!, adopting);
+  }, [JSON.stringify(adopting)]);
 
   return (
     <div {...rest} {...{ [WORLD_ATTRIBUTE]: "" }} ref={ref}>

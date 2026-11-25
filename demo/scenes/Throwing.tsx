@@ -16,7 +16,7 @@ export function Throwing() {
         </Particle>
         {/* Its link works when clicked, but not when a drag ends on it. */}
         <Particle draggable className="draggable">
-          <a className="card" href="#throwing">
+          <a className="throw-link" href="#throwing">
             A link
           </a>
         </Particle>
