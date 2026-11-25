@@ -7,6 +7,10 @@ import {
 
 export type ParticleProps = ComponentPropsWithoutRef<"div"> & AttachOptions;
 
+// The wrapper hugs its content, so the automatic radius matches what is seen.
+// A set height also stops a flex or grid parent stretching it to fill a row.
+const FIT_CONTENT = { width: "fit-content", height: "fit-content" };
+
 /**
  * Makes its content a particle in the World it sits inside. It renders a
  * wrapper sized to the content, and the World moves the wrapper, so the
@@ -42,7 +46,7 @@ export function Particle({
   }, [mass, radius, collides, fixed]);
 
   return (
-    <div {...rest} style={{ width: "fit-content", ...style }} ref={ref}>
+    <div {...rest} style={{ ...FIT_CONTENT, ...style }} ref={ref}>
       {children}
     </div>
   );

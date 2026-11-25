@@ -1,0 +1,94 @@
+:root {
+  color-scheme: light dark;
+  --background: #f6f4ef;
+  --text: #1d1b18;
+  --muted: #6b665d;
+  --world: #ffffff;
+  --line: #dcd7cc;
+  font-family: system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171614;
+    --text: #f1ede4;
+    --muted: #a39d92;
+    --world: #22201d;
+    --line: #3a3632;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+}
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 24px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+nav {
+  display: flex;
+  gap: 12px;
+}
+
+nav a {
+  color: var(--muted);
+}
+
+nav a[aria-current="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.readout {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.about {
+  color: var(--muted);
+}
+
+/* The World element: its box is the World's bounds. */
+.world {
+  height: 480px;
+  background: var(--world);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+}
+
+.ball {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: hsl(var(--hue) 70% 60%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  user-select: none;
+}
