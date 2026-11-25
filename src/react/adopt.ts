@@ -8,6 +8,7 @@ import {
   type AttachOptions,
   type Attachment,
 } from "./attach.js";
+import { ATTRACTOR_ATTRIBUTE } from "./Attractor.js";
 
 /**
  * Attaches each element child of `container` as a particle with `options`,
@@ -27,6 +28,8 @@ export function adoptChildren(
   function adopt(child: Element) {
     if (!(child instanceof HTMLElement) || adopted.has(child)) return;
     if (isOrHoldsParticle(child)) return;
+    // An Attractor pulls; it is never a particle itself.
+    if (child.hasAttribute(ATTRACTOR_ATTRIBUTE)) return;
     adopted.set(child, attachParticle(child, options));
   }
 

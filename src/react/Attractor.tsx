@@ -14,6 +14,9 @@ export type AttractorOptions = {
   world?: string;
 };
 
+/** The attribute that marks an Attractor's element, so adoption skips it. */
+export const ATTRACTOR_ATTRIBUTE = "data-decaf-attractor";
+
 export type AttractorProps = ComponentPropsWithoutRef<"div"> & AttractorOptions;
 
 /**
@@ -50,7 +53,7 @@ export function Attractor({
   }, [strength, radius]);
 
   return (
-    <div {...rest} ref={ref}>
+    <div {...rest} {...{ [ATTRACTOR_ATTRIBUTE]: "" }} ref={ref}>
       {children}
     </div>
   );

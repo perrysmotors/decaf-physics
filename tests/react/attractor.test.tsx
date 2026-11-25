@@ -57,6 +57,20 @@ test("an Attractor pulls particles towards its element", () => {
   expect(moved.y).toBeCloseTo(0, 5);
 });
 
+test("a World adopting its children leaves an Attractor alone", () => {
+  mount(
+    <World data-world adopt>
+      <div id="a">a</div>
+      <Attractor id="target" strength={2000} radius={200} />
+    </World>,
+  );
+  frames(10);
+
+  expect(getWorld(element("[data-world]")!)!.particles).toHaveLength(1);
+  expect(translation(element("#a")).x).toBeGreaterThan(1);
+  expect((element("#target") as HTMLElement).style.translate).toBe("");
+});
+
 describe("outside its World", () => {
   test.each([
     ["", (ui: ReactNode) => ui],
