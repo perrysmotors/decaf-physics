@@ -132,3 +132,50 @@ test("zero mass and zero radius produce finite numbers", () => {
     true,
   );
 });
+
+test("a particle with collides off is ignored, and can opt back in", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10 },
+    { x: 12, y: 0, radius: 10, collides: false },
+  );
+  const [a, ghost] = particles as [Particle, Particle];
+  world.constraints.push(collide());
+
+  for (let i = 0; i < 10; i++) step(world, dt);
+  expect([a.x, ghost.x]).toEqual([0, 12]);
+
+  ghost.collides = true;
+  step(world, dt);
+  expect(a.x).toBeLessThan(0);
+  expect(ghost.x).toBeGreaterThan(12);
+});
+
+test("adding and removing particles mid-simulation misses no pairs", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10 },
+    { x: 100, y: 0, radius: 10 },
+    { x: 200, y: 0, radius: 10 },
+  );
+  const [first, middle, last] = particles as [Particle, Particle, Particle];
+  world.constraints.push(collide());
+  step(world, dt);
+
+  // A newcomer overlapping the last particle is caught on the next Step.
+  const newcomer = createParticle({ x: 212, y: 0, radius: 10 });
+  world.particles.push(newcomer);
+  step(world, dt);
+  expect(newcomer.x).toBeGreaterThan(212);
+  expect(last.x).toBeLessThan(200);
+
+  // Removing one from the middle leaves the pairs either side still checked.
+  world.particles.splice(world.particles.indexOf(middle), 1);
+  // Move the first particle so it now overlaps the last.
+  const start = last.x - 12;
+  first.x = first.px = start;
+  const newcomerBefore = newcomer.x;
+  step(world, dt);
+  // Each end overlaps only the last particle, so each moving outwards shows
+  // its pair was checked.
+  expect(first.x).toBeLessThan(start);
+  expect(newcomer.x).toBeGreaterThan(newcomerBefore);
+});

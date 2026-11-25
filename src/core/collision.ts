@@ -49,14 +49,35 @@ export function collide(): Constraint {
     b.y += ny * push * shareB;
   }
 
+  // The particles taking part this Step. Kept between Steps so it is refilled,
+  // not reallocated.
+  const colliding: Particle[] = [];
+
   return (world) => {
-    const particles = world.particles;
-    for (let i = 0; i < particles.length; i++) {
-      for (let j = i + 1; j < particles.length; j++) {
-        separate(particles[i]!, particles[j]!);
-      }
+    // Read fresh every Step, so particles can be added, removed or opted out
+    // at any time.
+    colliding.length = 0;
+    for (const particle of world.particles) {
+      if (particle.collides) colliding.push(particle);
     }
+    forEachPair(colliding, separate);
   };
+}
+
+/**
+ * Calls `visit` once for every pair that might be touching. This tries every
+ * pair, which is fine for a few hundred particles. A spatial grid could
+ * replace it, visiting only neighbours, without anything else changing.
+ */
+function forEachPair(
+  particles: readonly Particle[],
+  visit: (a: Particle, b: Particle) => void,
+): void {
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      visit(particles[i]!, particles[j]!);
+    }
+  }
 }
 
 /**
