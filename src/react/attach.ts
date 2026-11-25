@@ -15,6 +15,8 @@ export type AttachOptions = {
   collides?: boolean;
   /** A fixed particle never moves, but others still collide with it. */
   fixed?: boolean;
+  /** The name of the World to join, used when the element is not inside a World element. */
+  world?: string;
 };
 
 export type Attachment = {
@@ -96,7 +98,7 @@ export function attachParticle(
 
   apply();
   element.setAttribute(PARTICLE_ATTRIBUTE, "");
-  const key = worldKeyFor(element);
+  const key = worldKeyFor(element) ?? options.world;
   if (key) enterWorld(key, attached);
 
   return {

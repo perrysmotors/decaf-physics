@@ -25,6 +25,8 @@ export type WorldSettings = {
   gravity: { x: number; y: number };
   edges: Edges;
   collisions: boolean;
+  /** Registers the World under this name too, for elements outside it. */
+  name?: string;
 };
 
 /** One element attached to a World, as the World sees it. */
@@ -74,6 +76,8 @@ export function startWorld(
   };
   const bounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
   const attachments = new Set<Attached>();
+  // The name the World is registered under, besides its element.
+  let name: string | undefined;
 
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
@@ -153,6 +157,11 @@ export function startWorld(
       settings.gravity.y = next.gravity.y;
       settings.edges = next.edges;
       settings.collisions = next.collisions;
+      if (next.name !== name) {
+        if (name) closeWorld(name, running);
+        name = next.name;
+        if (name) openWorld(name, running);
+      }
     },
     everyFrame(callback) {
       frameCallbacks.add(callback);
@@ -160,6 +169,7 @@ export function startWorld(
     },
     stop() {
       closeWorld(element, running);
+      if (name) closeWorld(name, running);
       loop?.stop();
       resizes.disconnect();
     },

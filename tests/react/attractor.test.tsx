@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { Attractor, getWorld, Particle, World } from "decaf-physics/react";
-import { act, type ReactNode } from "react";
+import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { fakeBrowser, translation } from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
@@ -16,6 +16,12 @@ beforeEach(() => {
   browser.layout("[data-world]", { x: 0, y: 0, width: 400, height: 300 });
   browser.layout("#a", { x: 190, y: 140, width: 20, height: 20 });
   browser.layout("#target", { x: 295, y: 145, width: 10, height: 10 });
+});
+
+// Worlds are registered by name for the whole page, so each test unmounts
+// what it mounted rather than leave a named World for the next.
+afterEach(() => {
+  act(() => root?.unmount());
 });
 
 function mount(ui: ReactNode) {
@@ -49,6 +55,78 @@ test("an Attractor pulls particles towards its element", () => {
   const moved = translation(element("#a"));
   expect(moved.x).toBeGreaterThan(1);
   expect(moved.y).toBeCloseTo(0, 5);
+});
+
+describe("outside its World", () => {
+  test.each([
+    ["", (ui: ReactNode) => ui],
+    [" under StrictMode", (ui: ReactNode) => <StrictMode>{ui}</StrictMode>],
+  ])("an Attractor finds its World by name%s", (_, wrap) => {
+    // Rendered first, so it asks for the World before the World starts.
+    mount(
+      wrap(
+        <>
+          <Attractor id="target" world="hero" strength={2000} radius={200} />
+          <World data-world name="hero">
+            <Particle id="a">a</Particle>
+          </World>
+        </>,
+      ),
+    );
+    frames(10);
+
+    expect(translation(element("#a")).x).toBeGreaterThan(1);
+  });
+
+  test("a Particle joins a World by name", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    mount(
+      <>
+        <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />
+        <Particle id="b" world="hero">
+          b
+        </Particle>
+      </>,
+    );
+    frames(10);
+
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+    expect(getWorld("hero")!.particles).toHaveLength(1);
+  });
+
+  test("an ancestor World element wins over a name", () => {
+    mount(
+      <>
+        <World name="elsewhere" />
+        <World data-world>
+          <Particle id="a" world="elsewhere">
+            a
+          </Particle>
+        </World>
+      </>,
+    );
+
+    expect(getWorld(element("#a")!)!.particles).toHaveLength(1);
+    expect(getWorld("elsewhere")!.particles).toHaveLength(0);
+  });
+});
+
+test("getWorld finds the engine World by element or by name", () => {
+  mount(
+    <World data-world name="hero">
+      <Particle id="a">a</Particle>
+    </World>,
+  );
+
+  const byName = getWorld("hero");
+  expect(byName?.particles).toHaveLength(1);
+  expect(getWorld(element("[data-world]")!)).toBe(byName);
+  expect(getWorld(element("#a")!)).toBe(byName);
+  expect(getWorld("nowhere")).toBeUndefined();
+
+  act(() => root!.unmount());
+  root = undefined;
+  expect(getWorld("hero")).toBeUndefined();
 });
 
 test("a negative strength pushes particles away", () => {

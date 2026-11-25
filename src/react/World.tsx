@@ -16,6 +16,8 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   edges?: Edges;
   /** Whether particles collide with each other. Defaults to true. */
   collisions?: boolean;
+  /** A name that Attractors and Particles outside the World element can find it by. */
+  name?: string;
 };
 
 const NO_GRAVITY = { x: 0, y: 0 };
@@ -30,12 +32,13 @@ export function World({
   gravity = NO_GRAVITY,
   edges = "bounce",
   collisions = true,
+  name,
   children,
   ...rest
 }: WorldProps) {
   const ref = useRef<HTMLDivElement>(null);
   const world = useRef<RunningWorld>(null);
-  const settings: WorldSettings = { drag, gravity, edges, collisions };
+  const settings: WorldSettings = { drag, gravity, edges, collisions, name };
 
   // Started with the settings of the render that mounted it; later changes
   // arrive through the effect after this one.
@@ -53,7 +56,7 @@ export function World({
   // A changed prop mutates the running World; nothing is rebuilt.
   useEffect(() => {
     world.current?.update(settings);
-  }, [drag, gravity.x, gravity.y, edges, collisions]);
+  }, [drag, gravity.x, gravity.y, edges, collisions, name]);
 
   return (
     <div {...rest} {...{ [WORLD_ATTRIBUTE]: "" }} ref={ref}>

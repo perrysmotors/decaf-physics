@@ -21,13 +21,14 @@ export function Particle({
   radius,
   collides,
   fixed,
+  world,
   style,
   children,
   ...rest
 }: ParticleProps) {
   const ref = useRef<HTMLDivElement>(null);
   const attachment = useRef<Attachment>(null);
-  const options: AttachOptions = { mass, radius, collides, fixed };
+  const options: AttachOptions = { mass, radius, collides, fixed, world };
 
   // Attached with the options of the render that mounted it; later changes
   // arrive through the effect after this one.
