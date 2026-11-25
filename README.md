@@ -307,4 +307,4 @@ decaf-physics is a redesign inspired by [coffee-physics-ts](https://github.com/p
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, except the contents of the `framer/` folder, which are not covered by it. See [LICENSE](LICENSE).
