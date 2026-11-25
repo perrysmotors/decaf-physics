@@ -79,7 +79,7 @@ The World has an **On Settle** event and a Particle an **On Collide** event, for
 ### Good to know
 
 - Visitors who have asked their device to reduce motion see every layer in its place, and nothing moves.
-- When the World is scrolled out of view or the browser tab is hidden, it stops working, so it costs nothing. When everything has come to rest it stops too, and wakes again when the pointer moves or a layer is dragged.
+- When the World is scrolled out of view or the browser tab is hidden, it stops working, so it costs nothing. When everything has stopped moving it settles and stops too, and wakes again when the pointer moves, a layer is dragged or a Force's layer moves.
 - When the World changes size at a breakpoint, layers shift with their new positions rather than jumping back, and text that rewraps gets a new circle.
 - Your layers' own links, hover effects and animations keep working while they move.
 
@@ -102,7 +102,7 @@ The World has an **On Settle** event and a Particle an **On Collide** event, for
 | **Adopt Layers**  | On (the default), every layer directly inside the Stage moves. Off, only layers in a Particle move.                                                                                    |
 | **Layers**        | The settings every layer moved by Adopt Layers gets: the same controls as a Particle, below. Shown when Adopt Layers is on.                                                            |
 | **Name**          | Optional. Lets a Particle or Force placed outside the World join it.                                                                                                                   |
-| **On Settle**     | An event that fires when everything has come to rest.                                                                                                                                  |
+| **On Settle**     | An event that fires when the World has settled: everything has stopped moving.                                                                                                         |
 
 Layers overlapping in the Stage ease apart when the World starts, rather than popping.
 
@@ -116,7 +116,7 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 | **Size**       | The circle's radius in pixels: from the centre to the edge. Shown when Radius is Manual.                                                                                                                                      |
 | **Collides**   | Off, it passes through other layers. On by default.                                                                                                                                                                           |
 | **Fixed**      | It never moves, but others still bump into it, like an obstacle. Off by default.                                                                                                                                              |
-| **Wander**     | Makes it drift about by itself. 0 (the default) is off; higher numbers drift harder. A World with a wandering layer never comes to rest. Hidden when Fixed is on.                                                             |
+| **Wander**     | Makes it drift about by itself, turning as it goes. 0 (the default) is off; higher numbers drift harder. A World with a wandering layer never settles. Hidden when Fixed is on.                                               |
 | **Tether**     | Springs it back to where you placed it after it is pushed. Off by default. Hidden when Fixed is on.                                                                                                                           |
 | **Stiffness**  | How quickly it springs back. Higher is snappier. 3 by default. Shown when Tether is on.                                                                                                                                       |
 | **Draggable**  | Visitors can pick it up and throw it, and it pushes others out of the way. A link inside still works when tapped, but not after a drag. On a phone, a swipe that starts on it drags it rather than scrolling. Off by default. |

@@ -70,7 +70,7 @@ Each particle is a circle. Its radius is half the element's larger side, measure
 - It renders on the server without touching `window` or `document`. Everything starts in an effect.
 - Mounting and unmounting, including under StrictMode, leaves no loops or listeners behind.
 - The loop pauses while the World element is offscreen or the tab is hidden.
-- Once every particle has been nearly still for about half a second, the World settles: its loop sleeps until input (the pointer, a drag, a resize, a changed prop) wakes it. A World with a wandering particle or a moving Attractor never settles.
+- Once every particle has been nearly still (under 0.02 px per Step, about 1 px/s) for about half a second, the World settles: its loop sleeps until input (the pointer, a drag, a resize, a changed prop) wakes it. A World with a wandering particle or a moving Attractor never settles. A settled World with no Attractor asks for no frames at all; one with an Attractor reads where its element is once a frame while in view, running no Steps and writing nothing, and wakes as soon as it moves.
 - When the World element resizes, every Home is measured again. A moving particle keeps its offset from its Home, and a tether pulls towards the new Home.
 - If the visitor prefers reduced motion, nothing moves: every element stays in its layout position and no loop runs. This is read once, when the World starts. There is no opt-out.
 
@@ -106,7 +106,7 @@ Makes its content a particle in the World it sits inside. It renders a wrapper `
 
 | Prop        | Type         | Default   | What it does                                                                                                                                                                                                     |
 | ----------- | ------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mass`      | `number`     | `1`       | Heavier particles push lighter ones aside. Gravity, attraction and wander accelerate all masses alike.                                                                                                           |
+| `mass`      | `number`     | `1`       | Heavier particles push lighter ones aside. Gravity, attraction and wander accelerate all masses alike. Zero or less makes it fixed.                                                                              |
 | `radius`    | `number`     | automatic | The collision radius in px. Left out, it is half the element's larger side, and follows the element's size.                                                                                                      |
 | `collides`  | `boolean`    | `true`    | Whether it collides with other particles.                                                                                                                                                                        |
 | `fixed`     | `boolean`    | `false`   | A fixed particle never moves, but others still collide with it.                                                                                                                                                  |
@@ -120,7 +120,7 @@ Changing an option updates the existing particle in place.
 
 ### `<Attractor>`
 
-A `div` whose current position on screen pulls the particles of its World towards it, or pushes them away. Its element is measured every frame, so a CSS animation, layout or anything else that moves it moves the pull. It does not move itself and is not a particle; adoption skips it, and any child that holds it. It accepts every `div` prop, plus:
+A `div` whose current position on screen pulls the particles of its World towards it, or pushes them away. Its element is measured every frame, so a CSS animation, layout or anything else that moves it moves the pull, and its moving wakes a settled World. It does not move itself and is not a particle; adoption skips it, and any child that holds it. It accepts every `div` prop, plus:
 
 | Prop       | Type     | Default | What it does                                                                                                         |
 | ---------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -261,14 +261,14 @@ requestAnimationFrame(frame);
 
 - **`gravity(vector)`** accelerates every particle by `vector` in px/s².
 - **`attract(target, { strength, radius })`** pulls every particle towards `target` (`{ x, y }`): `strength` px/s² at the target, fading linearly to nothing at `radius` px, and nothing beyond. A negative strength pushes away.
-- **`wander(particle, { strength })`** pushes one particle with `strength` px/s² in a slowly turning random direction, drawn from the World's seeded generator. Zero is off.
+- **`wander(particle, { strength })`** pushes one particle with `strength` px/s² in a slowly turning random direction, drawn from the World's seeded generator. The direction wanders by about √t radians in t seconds (a radian in one second, two in four), whatever the Step length. Zero is off.
 
 Gravity, attraction and wander accelerate heavy and light particles alike.
 
 ### Constraints
 
 - **`collide({ onCollide? })`** pushes overlapping particles apart as circles. The correction is shared by mass and spread over a few Steps, so overlapping particles ease apart instead of popping. Fixed particles never move, and particles with `collides` off are left out. Two particles at exactly the same spot separate cleanly. `onCollide(a, b)` is called once when a pair starts touching, not on every Step they stay in contact.
-- **`edges(bounds, mode)`** keeps particles to `bounds`, a `{ x, y, width, height }` rectangle. `"bounce"` keeps each particle inside, radius and all, and sends it back the way it came; `"wrap"` moves a particle that is fully outside one edge to just outside the opposite one, keeping its movement. Collisions are not checked across the wrap seam. Fixed particles are left alone.
+- **`edges(bounds, mode)`** keeps particles to `bounds`, a `{ x, y, width, height }` rectangle. `"bounce"` keeps each particle inside, radius and all, and sends one heading out back the way it came; one that was already touching that edge a Step before is resting against it and stops there instead, and one already heading back in keeps going; `"wrap"` moves a particle that is fully outside one edge to just outside the opposite one, keeping its movement. Collisions are not checked across the wrap seam. Fixed particles are left alone.
 - **`spring(a, b, { length?, stiffness? })`** pulls two particles towards `length` px apart (default: their distance when made), sharing the correction by mass. `stiffness` (default `10`) is a rate per second: each second the spring closes all but about e^-stiffness of the gap. Zero is slack.
 - **`tether(particle, home, { stiffness? })`** is a spring of no length between a particle and `home` (`{ x, y }`), so it returns after being pushed. `stiffness` as for a spring, default `10`; zero is off.
 
