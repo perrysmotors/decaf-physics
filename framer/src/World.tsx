@@ -186,11 +186,13 @@ function Guides({ host }: { host: RefObject<HTMLDivElement | null> }) {
       // World's own pixels.
       const scale =
         element.getBoundingClientRect().width / (element.offsetWidth || 1) || 1;
-      const next = (getWorld(element)?.particles ?? []).map((particle) => ({
-        x: particle.x / scale,
-        y: particle.y / scale,
-        radius: particle.radius / scale,
-      }));
+      const next = (getWorld(element)?.particles ?? [])
+        .filter((particle) => particle.radius > 0)
+        .map((particle) => ({
+          x: particle.x / scale,
+          y: particle.y / scale,
+          radius: particle.radius / scale,
+        }));
       setCircles((last) =>
         JSON.stringify(last) === JSON.stringify(next) ? last : next,
       );
