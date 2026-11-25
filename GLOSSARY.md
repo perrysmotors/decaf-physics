@@ -1,0 +1,92 @@
+# decaf-physics
+
+A small 2D particle physics engine that lets DOM elements on a web page move as particles, for React and Framer.
+
+## Language
+
+### Simulation
+
+**World**:
+One independent simulation: a set of particles, the forces and constraints acting on them, and the bounds they live in.
+_Avoid_: Scene, physics, engine instance
+
+**Particle**:
+A circular body with a position, mass and radius. It is the only kind of body.
+_Avoid_: Body, node, ball
+
+**Fixed particle**:
+A particle that never moves, but that other particles still collide with and attach to.
+_Avoid_: Static, pinned, locked
+
+**Held particle**:
+A particle being dragged by a pointer; it behaves as fixed until released.
+_Avoid_: Grabbed, pinned
+
+**Force**:
+Anything that pushes particles during a step, such as gravity, wander or an attractor's pull.
+_Avoid_: Behaviour
+
+**Constraint**:
+Anything that corrects particle positions after they have moved, such as collision, edges or a spring.
+_Avoid_: Behaviour
+
+**Step**:
+One advance of a world by a given amount of time: forces, then movement, then constraints.
+_Avoid_: Tick, update, frame
+
+**Drag**:
+The world-wide resistance that slows every particle, and the reason a world settles.
+_Avoid_: Viscosity, friction, damping
+
+**Wander**:
+A force that makes one particle drift in a slowly turning random direction.
+
+**Spring**:
+A constraint that pulls two particles towards a set distance apart.
+
+**Tether**:
+A spring between a particle and its home, so it returns after being pushed.
+_Avoid_: Anchor, return spring
+
+**Edges**:
+What happens to a particle at the world's bounds: nothing, bounce, or wrap.
+_Avoid_: Walls, boundaries
+
+**Settled**:
+The state of a world in which every particle has been nearly still for a short while. A settled world sleeps until input wakes it.
+_Avoid_: Idle, at rest, asleep
+
+**Collision**:
+The moment two particles start touching. It is reported once per contact, not for every step they stay in contact.
+_Avoid_: Hit, contact, overlap
+
+### Elements
+
+**World element**:
+The DOM element whose box is a world's bounds and whose descendants can be attached to that world.
+_Avoid_: Container, stage
+
+**Attachment**:
+The link that makes one DOM element a particle: the element is measured, a particle is created for it, and the element then follows the particle.
+_Avoid_: Binding, registration
+
+**Wrapper**:
+The element an attachment moves. The designer's content sits inside it, untouched.
+
+**Home**:
+Where layout placed an attached element. It is the particle's starting position and the point a tether returns to.
+_Avoid_: Origin, anchor, rest position
+
+**Stage**:
+The single frame a designer connects to a World in Framer. It lays out its contents, and only its direct children can become particles.
+_Avoid_: Connected content, container, canvas
+
+**Adoption**:
+A world attaching each direct child of one element (in Framer, the Stage) as a particle with the world's default settings. It goes one level deep, so a child's own contents always stay together.
+
+**Attractor**:
+An element whose current on-screen position pulls particles towards it, or pushes them away when its strength is negative.
+_Avoid_: Force (reserved for the general term), repeller, magnet
+
+**Pointer force**:
+A world's built-in attractor that follows the mouse or a touch.
