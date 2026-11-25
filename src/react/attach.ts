@@ -1,0 +1,110 @@
+// The single attachment primitive. Everything that makes a DOM element a
+// particle, from the Particle component to a World adopting its children,
+// calls this; measuring and registering happen nowhere else.
+
+import { createParticle } from "decaf-physics";
+import { enterWorld, exitWorld, worldKeyFor } from "./registry.js";
+import type { Attached } from "./running-world.js";
+
+export type AttachOptions = {
+  /** Defaults to 1. */
+  mass?: number;
+  /** The collision radius in px. Leave it out to use half the element's larger side. */
+  radius?: number;
+  /** Whether the particle collides with others. Defaults to true. */
+  collides?: boolean;
+  /** A fixed particle never moves, but others still collide with it. */
+  fixed?: boolean;
+};
+
+export type Attachment = {
+  /** Changes the existing particle's options in place. */
+  update(options: AttachOptions): void;
+  /** Ends the attachment, putting the element back in its layout position. */
+  detach(): void;
+};
+
+/** The attribute that marks an attached element. */
+export const PARTICLE_ATTRIBUTE = "data-decaf-particle";
+
+/**
+ * Makes `element` a particle in the World it sits inside. The element is
+ * measured relative to the World element, a particle is created at its Home,
+ * and from then on the World's loop moves the element by writing its CSS
+ * `translate`, which nothing else should set.
+ *
+ * Call it from an effect, never during render. The World need not be running
+ * yet: the element joins it once it starts.
+ */
+export function attachParticle(
+  element: HTMLElement,
+  options: AttachOptions = {},
+): Attachment {
+  const particle = createParticle();
+  let current = options;
+  // Half the element's larger side, used unless a radius is given.
+  let automaticRadius = 0;
+  const home = { x: 0, y: 0 };
+  // The offset last written to `translate`.
+  const shown = { x: 0, y: 0 };
+
+  function apply() {
+    particle.mass = current.mass ?? 1;
+    particle.radius = current.radius ?? automaticRadius;
+    particle.collides = current.collides ?? true;
+    particle.fixed = current.fixed ?? false;
+  }
+
+  function write(x: number, y: number) {
+    if (x === shown.x && y === shown.y) return;
+    shown.x = x;
+    shown.y = y;
+    element.style.translate = x === 0 && y === 0 ? "" : `${x}px ${y}px`;
+  }
+
+  const attached: Attached = {
+    element,
+    particle,
+    home,
+    measure(worldElement) {
+      const world = worldElement.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      // The box includes the offset this attachment wrote, so take it off.
+      const x = box.x + box.width / 2 - world.x - shown.x;
+      const y = box.y + box.height / 2 - world.y - shown.y;
+      const moved = { x: x - home.x, y: y - home.y };
+      home.x = x;
+      home.y = y;
+      automaticRadius = Math.max(box.width, box.height) / 2;
+      apply();
+      return moved;
+    },
+    show(fraction) {
+      // Rounded to a hundredth of a pixel, so a resting element is not
+      // written to at all.
+      const x = particle.px + (particle.x - particle.px) * fraction - home.x;
+      const y = particle.py + (particle.y - particle.py) * fraction - home.y;
+      write(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
+    },
+    hide() {
+      write(0, 0);
+    },
+  };
+
+  apply();
+  element.setAttribute(PARTICLE_ATTRIBUTE, "");
+  const key = worldKeyFor(element);
+  if (key) enterWorld(key, attached);
+
+  return {
+    update(options) {
+      current = options;
+      apply();
+    },
+    detach() {
+      if (key) exitWorld(key, attached);
+      attached.hide();
+      element.removeAttribute(PARTICLE_ATTRIBUTE);
+    },
+  };
+}

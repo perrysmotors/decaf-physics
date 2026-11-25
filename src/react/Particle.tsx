@@ -1,0 +1,49 @@
+import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import {
+  attachParticle,
+  type AttachOptions,
+  type Attachment,
+} from "./attach.js";
+
+export type ParticleProps = ComponentPropsWithoutRef<"div"> & AttachOptions;
+
+/**
+ * Makes its content a particle in the World it sits inside. It renders a
+ * wrapper sized to the content, and the World moves the wrapper, so the
+ * content's own links, hover states and transforms keep working.
+ */
+export function Particle({
+  mass,
+  radius,
+  collides,
+  fixed,
+  style,
+  children,
+  ...rest
+}: ParticleProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const attachment = useRef<Attachment>(null);
+  const options: AttachOptions = { mass, radius, collides, fixed };
+
+  // Attached with the options of the render that mounted it; later changes
+  // arrive through the effect after this one.
+  useEffect(() => {
+    const attached = attachParticle(ref.current!, options);
+    attachment.current = attached;
+    return () => {
+      attached.detach();
+      attachment.current = null;
+    };
+  }, []);
+
+  // A changed option mutates the existing particle; nothing is recreated.
+  useEffect(() => {
+    attachment.current?.update(options);
+  }, [mass, radius, collides, fixed]);
+
+  return (
+    <div {...rest} style={{ width: "fit-content", ...style }} ref={ref}>
+      {children}
+    </div>
+  );
+}

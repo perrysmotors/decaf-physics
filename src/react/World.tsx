@@ -1,0 +1,68 @@
+import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import { WORLD_ATTRIBUTE } from "./registry.js";
+import {
+  startWorld,
+  type Edges,
+  type RunningWorld,
+  type WorldSettings,
+} from "./running-world.js";
+
+export type WorldProps = ComponentPropsWithoutRef<"div"> & {
+  /** How quickly particles slow down. Zero is none. Defaults to 1. */
+  drag?: number;
+  /** In px/s², y pointing down. Defaults to none. */
+  gravity?: { x: number; y: number };
+  /** What happens at the World element's bounds. Defaults to bounce. */
+  edges?: Edges;
+  /** Whether particles collide with each other. Defaults to true. */
+  collisions?: boolean;
+};
+
+const NO_GRAVITY = { x: 0, y: 0 };
+
+/**
+ * A World element: its box is the World's bounds, and Particles anywhere
+ * inside it take part. It owns one simulation, which runs outside React: the
+ * element renders once and the World's loop moves the particles.
+ */
+export function World({
+  drag = 1,
+  gravity = NO_GRAVITY,
+  edges = "bounce",
+  collisions = true,
+  children,
+  ...rest
+}: WorldProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const world = useRef<RunningWorld>(null);
+  const settings: WorldSettings = { drag, gravity, edges, collisions };
+
+  // Started with the settings of the render that mounted it; later changes
+  // arrive through the effect after this one.
+  useEffect(() => {
+    const running = startWorld(ref.current!, settings, {
+      still: prefersReducedMotion(),
+    });
+    world.current = running;
+    return () => {
+      running.stop();
+      world.current = null;
+    };
+  }, []);
+
+  // A changed prop mutates the running World; nothing is rebuilt.
+  useEffect(() => {
+    world.current?.update(settings);
+  }, [drag, gravity.x, gravity.y, edges, collisions]);
+
+  return (
+    <div {...rest} {...{ [WORLD_ATTRIBUTE]: "" }} ref={ref}>
+      {children}
+    </div>
+  );
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof matchMedia !== "function") return false;
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}

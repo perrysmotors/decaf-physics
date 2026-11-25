@@ -1,0 +1,213 @@
+// Stand-ins for the parts of a browser jsdom does not provide or cannot
+// measure: animation frames, resize and intersection observers, layout boxes
+// and the reduced-motion preference. Each test calls `fakeBrowser()` and gets
+// handles to drive them and to see what was left running.
+
+import { act } from "react";
+import { afterEach, vi } from "vitest";
+
+type Box = { x: number; y: number; width: number; height: number };
+
+// React only checks for this flag to know that `act` is in use.
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+
+export function fakeBrowser() {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+  // Animation frames: queued, then run when a test says time has passed.
+  let nextFrame = 1;
+  const frames = new Map<number, FrameRequestCallback>();
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    frames.set(nextFrame, callback);
+    return nextFrame++;
+  });
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  let now = 0;
+
+  /** Runs one animation frame, `ms` after the last. */
+  function frame(ms = 1000 / 60) {
+    now += ms;
+    const due = [...frames.values()];
+    frames.clear();
+    act(() => due.forEach((callback) => callback(now)));
+  }
+
+  // Observers: each records what it watches until it is disconnected.
+  const resizeObservers = new Set<FakeResizeObserver>();
+  class FakeResizeObserver {
+    watching = new Set<Element>();
+    constructor(public callback: ResizeObserverCallback) {
+      resizeObservers.add(this);
+    }
+    observe(target: Element) {
+      this.watching.add(target);
+    }
+    unobserve(target: Element) {
+      this.watching.delete(target);
+    }
+    disconnect() {
+      this.watching.clear();
+      resizeObservers.delete(this);
+    }
+  }
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+
+  const intersectionObservers = new Set<FakeIntersectionObserver>();
+  class FakeIntersectionObserver {
+    watching = new Set<Element>();
+    constructor(public callback: IntersectionObserverCallback) {
+      intersectionObservers.add(this);
+    }
+    observe(target: Element) {
+      this.watching.add(target);
+    }
+    unobserve(target: Element) {
+      this.watching.delete(target);
+    }
+    disconnect() {
+      this.watching.clear();
+      intersectionObservers.delete(this);
+    }
+    takeRecords() {
+      return [];
+    }
+  }
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+
+  // Layout boxes, in viewport coordinates, found by CSS selector so they can
+  // be given before React has rendered anything. As in a browser, an
+  // element's box includes any `translate` written on it.
+  const boxes = new Map<string, Box>();
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      let box = { x: 0, y: 0, width: 0, height: 0 };
+      for (const [selector, given] of boxes) {
+        if (this.matches(selector)) box = given;
+      }
+      const { x: dx, y: dy } = translation(this);
+      return DOMRect.fromRect({ ...box, x: box.x + dx, y: box.y + dy });
+    },
+  );
+
+  /** Sets where layout puts the element matching `selector`. */
+  function layout(selector: string, box: Box) {
+    boxes.set(selector, box);
+  }
+
+  /** Lays an element out again and tells whoever watches its size. */
+  function resize(selector: string, box: Box) {
+    layout(selector, box);
+    const element = document.querySelector(selector);
+    for (const observer of [...resizeObservers]) {
+      if (element && observer.watching.has(element)) {
+        act(() =>
+          observer.callback(
+            [{ target: element } as ResizeObserverEntry],
+            observer as unknown as ResizeObserver,
+          ),
+        );
+      }
+    }
+  }
+
+  /** Scrolls an element into or out of view. */
+  function scroll(selector: string, inView: boolean) {
+    const element = document.querySelector(selector);
+    for (const observer of [...intersectionObservers]) {
+      if (element && observer.watching.has(element)) {
+        act(() =>
+          observer.callback(
+            [{ target: element, isIntersecting: inView } as never],
+            observer as unknown as IntersectionObserver,
+          ),
+        );
+      }
+    }
+  }
+
+  // The reduced-motion preference.
+  let reducedMotion = false;
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("prefers-reduced-motion") && reducedMotion,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  function preferReducedMotion() {
+    reducedMotion = true;
+  }
+
+  // Listeners on the document and window, counted by type.
+  const listeners = new Map<string, number>();
+  for (const target of [document, window]) {
+    const add = target.addEventListener.bind(target);
+    const remove = target.removeEventListener.bind(target);
+    vi.spyOn(target, "addEventListener").mockImplementation((type, ...rest) => {
+      listeners.set(type, (listeners.get(type) ?? 0) + 1);
+      add(type, ...rest);
+    });
+    vi.spyOn(target, "removeEventListener").mockImplementation(
+      (type, ...rest) => {
+        listeners.set(type, (listeners.get(type) ?? 0) - 1);
+        remove(type, ...rest);
+      },
+    );
+  }
+
+  /** What is still running: queued frames, live observers and listeners. */
+  function leftRunning() {
+    return {
+      frames: frames.size,
+      resizeObservers: [...resizeObservers].filter((o) => o.watching.size)
+        .length,
+      intersectionObservers: [...intersectionObservers].filter(
+        (o) => o.watching.size,
+      ).length,
+      listeners: [...listeners.values()].reduce((sum, n) => sum + n, 0),
+    };
+  }
+
+  /** Hides or shows the tab. */
+  function setTabHidden(hidden: boolean) {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => (hidden ? "hidden" : "visible"),
+    });
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+  }
+
+  return {
+    frame,
+    layout,
+    resize,
+    scroll,
+    preferReducedMotion,
+    leftRunning,
+    setTabHidden,
+    frameQueued: () => frames.size > 0,
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.innerHTML = "";
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => "visible",
+  });
+});
+
+/** Where an element has been moved to by `translate`, in px. */
+export function translation(element: Element | null): {
+  x: number;
+  y: number;
+} {
+  const value = (element as HTMLElement | null)?.style.translate ?? "";
+  const [x = 0, y = 0] = (value || "0px 0px")
+    .split(" ")
+    .map((part) => parseFloat(part));
+  return { x, y };
+}
