@@ -48,6 +48,11 @@ export type RunningWorld = {
   remove(attached: Attached): void;
   /** Changes settings in place; nothing is rebuilt. */
   update(settings: WorldSettings): void;
+  /**
+   * Calls `callback` at the start of every frame, before the World steps,
+   * until the returned function is called.
+   */
+  everyFrame(callback: () => void): () => void;
   stop(): void;
 };
 
@@ -114,7 +119,9 @@ export function startWorld(
   measureBounds();
 
   const timestep = createTimestep();
+  const frameCallbacks = new Set<() => void>();
   function frame(elapsed: number) {
+    for (const callback of frameCallbacks) callback();
     const fraction = advance(timestep, elapsed, (dt) => step(engine, dt));
     for (const attached of attachments) attached.show(fraction);
   }
@@ -146,6 +153,10 @@ export function startWorld(
       settings.gravity.y = next.gravity.y;
       settings.edges = next.edges;
       settings.collisions = next.collisions;
+    },
+    everyFrame(callback) {
+      frameCallbacks.add(callback);
+      return () => frameCallbacks.delete(callback);
     },
     stop() {
       closeWorld(element, running);
