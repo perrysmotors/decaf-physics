@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { Adoption } from "./Adoption.js";
 import { Falling } from "./Falling.js";
 
 export type Scene = {
@@ -19,5 +20,12 @@ export const scenes: Scene[] = [
     about:
       "Particles of different sizes fall under gravity, collide and bounce inside the World's edges.",
     Scene: Falling,
+  },
+  {
+    id: "adoption",
+    title: "Adoption",
+    about:
+      "The World adopts its direct children: text, cards and a link fall as particles with no wrapper each, sized by their own boxes. The dark circle is an explicit fixed Particle, skipped by adoption.",
+    Scene: Adoption,
   },
 ];
