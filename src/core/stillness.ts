@@ -1,3 +1,4 @@
+import { isFixed } from "./particle.js";
 import type { World } from "./world.js";
 
 /**
@@ -10,7 +11,7 @@ import type { World } from "./world.js";
  */
 export function isStill(world: World, speed: number): boolean {
   for (const particle of world.particles) {
-    if (particle.fixed) continue;
+    if (isFixed(particle)) continue;
     const dx = particle.x - particle.px;
     const dy = particle.y - particle.py;
     if (dx * dx + dy * dy >= speed * speed) return false;

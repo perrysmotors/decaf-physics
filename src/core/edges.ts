@@ -1,4 +1,4 @@
-import type { Particle } from "./particle.js";
+import { isFixed, type Particle } from "./particle.js";
 import type { Constraint } from "./world.js";
 
 /** A rectangle in World coordinates: its top-left corner and its size. */
@@ -21,7 +21,7 @@ export function edges(bounds: Bounds, mode: EdgeMode): Constraint {
   const keep = mode === "bounce" ? bounce : wrap;
   return (world) => {
     for (const particle of world.particles) {
-      if (!particle.fixed) keep(particle, bounds);
+      if (!isFixed(particle)) keep(particle, bounds);
     }
   };
 }

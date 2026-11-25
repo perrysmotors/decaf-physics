@@ -1,4 +1,4 @@
-import type { Particle } from "./particle.js";
+import { isFixed, shareOf, type Particle } from "./particle.js";
 import type { Constraint } from "./world.js";
 
 /**
@@ -65,7 +65,7 @@ export function collide(options: CollideOptions = {}): Constraint {
     let distance = Math.hypot(dx, dy);
     if (distance >= reach) return;
     touch(a, b);
-    if (a.fixed && b.fixed) return;
+    if (isFixed(a) && isFixed(b)) return;
     const push = (reach - distance) * STIFFNESS;
 
     if (distance === 0) {
@@ -115,16 +115,4 @@ function forEachPair(
       visit(particles[i]!, particles[j]!);
     }
   }
-}
-
-/**
- * The share of a correction that `a` takes, from 0 to 1; `b` takes the rest.
- * The lighter particle moves further, and a fixed one leaves it all to the
- * other. Two weightless particles share it evenly.
- */
-function shareOf(a: Particle, b: Particle): number {
-  if (a.fixed) return 0;
-  if (b.fixed) return 1;
-  const total = a.mass + b.mass;
-  return total > 0 ? b.mass / total : 0.5;
 }

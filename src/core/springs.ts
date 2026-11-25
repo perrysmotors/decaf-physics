@@ -1,4 +1,4 @@
-import type { Particle } from "./particle.js";
+import { isFixed, shareOf, type Particle } from "./particle.js";
 import type { Constraint } from "./world.js";
 
 export type SpringOptions = {
@@ -27,10 +27,7 @@ export function spring(
   return (_world, dt) => {
     const length = options.length ?? initialLength;
     const amount = correction(options.stiffness, dt);
-    const weightA = weight(a);
-    const weightB = weight(b);
-    const totalWeight = weightA + weightB;
-    if (amount === 0 || totalWeight === 0) return;
+    if (amount === 0 || (isFixed(a) && isFixed(b))) return;
 
     let dx = b.x - a.x;
     let dy = b.y - a.y;
@@ -46,10 +43,12 @@ export function spring(
     }
 
     const gap = (distance - length) * amount;
-    a.x += dx * gap * (weightA / totalWeight);
-    a.y += dy * gap * (weightA / totalWeight);
-    b.x -= dx * gap * (weightB / totalWeight);
-    b.y -= dy * gap * (weightB / totalWeight);
+    const shareA = shareOf(a, b);
+    const shareB = 1 - shareA;
+    a.x += dx * gap * shareA;
+    a.y += dy * gap * shareA;
+    b.x -= dx * gap * shareB;
+    b.y -= dy * gap * shareB;
   };
 }
 
@@ -71,7 +70,7 @@ export function tether(
   options: TetherOptions = {},
 ): Constraint {
   return (_world, dt) => {
-    if (particle.fixed) return;
+    if (isFixed(particle)) return;
     const amount = correction(options.stiffness, dt);
     particle.x += (home.x - particle.x) * amount;
     particle.y += (home.y - particle.y) * amount;
@@ -81,12 +80,4 @@ export function tether(
 /** The fraction of the gap to close this Step. */
 function correction(stiffness = 10, dt: number): number {
   return stiffness > 0 ? 1 - Math.exp(-stiffness * dt) : 0;
-}
-
-/**
- * How much of a shared correction a particle takes: the lighter, the more.
- * Fixed particles, and those without mass, as in integration, take none.
- */
-function weight(particle: Particle): number {
-  return !particle.fixed && particle.mass > 0 ? 1 / particle.mass : 0;
 }

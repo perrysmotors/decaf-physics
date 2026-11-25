@@ -17,6 +17,7 @@ export type Particle = {
   /** Force accumulated by Forces during the current Step, then cleared. */
   fx: number;
   fy: number;
+  /** A particle without mass (zero or less) is treated as fixed. */
   mass: number;
   radius: number;
   /** A fixed particle never moves, but others still collide with it. */
@@ -34,7 +35,26 @@ export type ParticleOptions = {
   collides?: boolean;
 };
 
-/** Makes a particle at rest. Add it to a World by pushing it onto `world.particles`. */
+/**
+ * Whether nothing in the simulation may move the particle: it is fixed, or it
+ * has no mass to be pushed by. Only its owner moves it.
+ */
+export function isFixed(particle: Particle): boolean {
+  return particle.fixed || !(particle.mass > 0);
+}
+
+/**
+ * The share of a correction between two particles that `a` takes, from 0 to
+ * 1; `b` takes the rest. The lighter particle moves further, and a fixed one
+ * leaves it all to the other. Callers leave a pair that are both fixed alone.
+ */
+export function shareOf(a: Particle, b: Particle): number {
+  if (isFixed(a)) return 0;
+  if (isFixed(b)) return 1;
+  return b.mass / (a.mass + b.mass);
+}
+
+/** Makes a particle that is not moving. Add it to a World by pushing it onto `world.particles`. */
 export function createParticle(options: ParticleOptions = {}): Particle {
   const { x = 0, y = 0 } = options;
   return {

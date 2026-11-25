@@ -1,4 +1,13 @@
-import { createParticle, createWorld, gravity, step } from "decaf-physics";
+import {
+  collide,
+  createParticle,
+  createWorld,
+  edges,
+  gravity,
+  spring,
+  step,
+  tether,
+} from "decaf-physics";
 import { expect, test } from "vitest";
 
 test("a particle under gravity falls by Verlet integration", () => {
@@ -49,6 +58,31 @@ test("zero mass produces finite numbers", () => {
 
   expect(Number.isFinite(weightless.x)).toBe(true);
   expect(Number.isFinite(weightless.y)).toBe(true);
+});
+
+test("a particle without mass is treated as fixed: nothing in the simulation moves it, but others still collide with it", () => {
+  for (const mass of [0, -1]) {
+    const world = createWorld({ drag: 1 });
+    // Overlapping the left edge, pushed by gravity, tied by a spring and a
+    // tether, and overlapped by another particle.
+    const weightless = createParticle({ x: 5, y: 50, radius: 10, mass });
+    const other = createParticle({ x: 15, y: 50, radius: 10 });
+    world.particles.push(weightless, other);
+    world.forces.push(gravity({ x: 0, y: 100 }));
+    world.constraints.push(
+      collide(),
+      spring(weightless, other, { length: 50 }),
+      tether(weightless, { x: 80, y: 80 }),
+      edges({ x: 0, y: 0, width: 100, height: 100 }, "bounce"),
+    );
+
+    for (let i = 0; i < 60; i++) step(world, 1 / 60);
+
+    expect(weightless.x).toBe(5);
+    expect(weightless.y).toBe(50);
+    // The other particle was pushed clear and pulled out to the spring's length.
+    expect(other.x - weightless.x).toBeGreaterThan(19);
+  }
 });
 
 test("Forces and Constraints are each called once per Step with the World and the timestep", () => {

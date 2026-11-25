@@ -1,3 +1,4 @@
+import { isFixed } from "./particle.js";
 import type { World } from "./world.js";
 
 /**
@@ -23,20 +24,18 @@ function integrate(world: World, dt: number): void {
   const kept = Math.exp(-world.drag * dt);
 
   for (const particle of world.particles) {
-    // A particle without mass cannot be pushed, which avoids dividing by zero.
-    const inverseMass = particle.mass > 0 ? 1 / particle.mass : 0;
-    const ax = particle.fx * inverseMass;
-    const ay = particle.fy * inverseMass;
+    const { fx, fy } = particle;
     particle.fx = 0;
     particle.fy = 0;
 
-    // A fixed particle is left exactly where its owner put it.
-    if (particle.fixed) continue;
+    // A fixed particle, or one without mass to divide by, is left exactly
+    // where its owner put it.
+    if (isFixed(particle)) continue;
 
     const x = particle.x;
     const y = particle.y;
-    particle.x += (x - particle.px) * kept + ax * dt * dt;
-    particle.y += (y - particle.py) * kept + ay * dt * dt;
+    particle.x += (x - particle.px) * kept + (fx / particle.mass) * dt * dt;
+    particle.y += (y - particle.py) * kept + (fy / particle.mass) * dt * dt;
     particle.px = x;
     particle.py = y;
   }
