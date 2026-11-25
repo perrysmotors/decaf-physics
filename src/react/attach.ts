@@ -2,7 +2,7 @@
 // particle, from the Particle component to a World adopting its children,
 // calls this; measuring and registering happen nowhere else.
 
-import { createParticle } from "decaf-physics";
+import { createParticle, tether, wander } from "decaf-physics";
 import { enterWorld, exitWorld, worldKeyFor } from "./registry.js";
 import type { Attached } from "./running-world.js";
 
@@ -15,6 +15,13 @@ export type AttachOptions = {
   collides?: boolean;
   /** A fixed particle never moves, but others still collide with it. */
   fixed?: boolean;
+  /** How hard the particle drifts about, in px/s². Zero, the default, is off. */
+  wander?: number;
+  /**
+   * How quickly the particle is pulled back to its Home, per second. Zero,
+   * the default, is off.
+   */
+  tether?: number;
 };
 
 export type Attachment = {
@@ -47,12 +54,17 @@ export function attachParticle(
   const home = { x: 0, y: 0 };
   // The offset last written to `translate`.
   const shown = { x: 0, y: 0 };
+  // Read by the particle's own Force and Constraint on every Step.
+  const drift = { strength: 0 };
+  const pull = { stiffness: 0 };
 
   function apply() {
     particle.mass = current.mass ?? 1;
     particle.radius = current.radius ?? automaticRadius;
     particle.collides = current.collides ?? true;
     particle.fixed = current.fixed ?? false;
+    drift.strength = current.wander ?? 0;
+    pull.stiffness = current.tether ?? 0;
   }
 
   function write(x: number, y: number) {
@@ -66,6 +78,8 @@ export function attachParticle(
     element,
     particle,
     home,
+    force: wander(particle, drift),
+    constraint: tether(particle, home, pull),
     measure(worldElement) {
       const world = worldElement.getBoundingClientRect();
       const box = element.getBoundingClientRect();

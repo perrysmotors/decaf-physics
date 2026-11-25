@@ -21,13 +21,22 @@ export function Particle({
   radius,
   collides,
   fixed,
+  wander,
+  tether,
   style,
   children,
   ...rest
 }: ParticleProps) {
   const ref = useRef<HTMLDivElement>(null);
   const attachment = useRef<Attachment>(null);
-  const options: AttachOptions = { mass, radius, collides, fixed };
+  const options: AttachOptions = {
+    mass,
+    radius,
+    collides,
+    fixed,
+    wander,
+    tether,
+  };
 
   // Attached with the options of the render that mounted it; later changes
   // arrive through the effect after this one.
@@ -43,7 +52,7 @@ export function Particle({
   // A changed option mutates the existing particle; nothing is recreated.
   useEffect(() => {
     attachment.current?.update(options);
-  }, [mass, radius, collides, fixed]);
+  }, [mass, radius, collides, fixed, wander, tether]);
 
   return (
     <div {...rest} style={{ ...FIT_CONTENT, ...style }} ref={ref}>

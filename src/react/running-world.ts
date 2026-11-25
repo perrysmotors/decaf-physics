@@ -10,6 +10,8 @@ import {
   gravity,
   step,
   type Bounds,
+  type Constraint,
+  type Force,
   type Particle,
   type World,
 } from "decaf-physics";
@@ -33,6 +35,10 @@ export type Attached = {
   readonly particle: Particle;
   /** Where layout placed the element's centre, relative to the World element. */
   readonly home: { x: number; y: number };
+  /** The particle's own Force (wander), run on every Step. */
+  readonly force: Force;
+  /** The particle's own Constraint (tether), run on every Step. */
+  readonly constraint: Constraint;
   /** Measures the element again, returning how far its Home moved. */
   measure(worldElement: Element): { x: number; y: number };
   /** Moves the element to the particle, blending its last two positions. */
@@ -82,6 +88,13 @@ export function startWorld(
   engine.constraints.push((world, dt) => {
     if (settings.edges === "bounce") bounce(world, dt);
     if (settings.edges === "wrap") wrap(world, dt);
+  });
+  // Each attached particle's own Force and Constraint.
+  engine.forces.push((world, dt) => {
+    for (const attached of attachments) attached.force(world, dt);
+  });
+  engine.constraints.push((world, dt) => {
+    for (const attached of attachments) attached.constraint(world, dt);
   });
 
   function measureBounds() {
