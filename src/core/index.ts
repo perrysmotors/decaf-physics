@@ -8,3 +8,4 @@ export { attract } from "./attract.js";
 export type { AttractOptions } from "./attract.js";
 export { wander } from "./wander.js";
 export type { WanderOptions } from "./wander.js";
+export { isStill } from "./stillness.js";
