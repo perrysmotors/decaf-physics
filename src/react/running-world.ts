@@ -16,6 +16,7 @@ import {
   type World,
 } from "decaf-physics";
 import { startLoop, type Loop } from "./loop.js";
+import { startPointer, type PointerSettings } from "./pointer.js";
 import { closeWorld, openWorld } from "./registry.js";
 import { watchSettling, type WorldEvents } from "./settling.js";
 
@@ -28,7 +29,13 @@ export type WorldSettings = {
   gravity: { x: number; y: number };
   edges: Edges;
   collisions: boolean;
+  /** Registers the World under this name too, for elements outside it. */
+  name?: string;
+  /** The built-in pointer force. Defaults to none. */
+  pointer?: PointerSettings;
 };
+
+const NO_POINTER: PointerSettings = { mode: "none", strength: 0, radius: 0 };
 
 /** One element attached to a World, as the World sees it. */
 export type Attached = {
@@ -59,6 +66,11 @@ export type RunningWorld = {
   remove(attached: Attached): void;
   /** Changes settings in place; nothing is rebuilt. */
   update(settings: WorldSettings): void;
+  /**
+   * Calls `callback` at the start of every frame, before the World steps,
+   * until the returned function is called.
+   */
+  everyFrame(callback: () => void): () => void;
   stop(): void;
   /** Input arrived: a settled World wakes. Call it for anything that moves particles. */
   wake(): void;
@@ -87,6 +99,8 @@ export function startWorld(
   };
   const bounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
   const attachments = new Set<Attached>();
+  // The name the World is registered under, besides its element.
+  let name: string | undefined;
 
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
@@ -148,7 +162,13 @@ export function startWorld(
   measureBounds();
 
   const timestep = createTimestep();
+  const frameCallbacks = new Set<() => void>();
+  function everyFrame(callback: () => void) {
+    frameCallbacks.add(callback);
+    return () => frameCallbacks.delete(callback);
+  }
   function frame(elapsed: number) {
+    for (const callback of frameCallbacks) callback();
     const fraction = advance(timestep, elapsed, (dt) => step(engine, dt));
     for (const attached of attachments) attached.show(fraction);
     settling.check(elapsed);
@@ -158,6 +178,10 @@ export function startWorld(
   const settling = watchSettling(engine, loop, events, () =>
     [...attachments].some((attached) => attached.restless),
   );
+  // Nothing moves when still, so the pointer is not listened to.
+  const pointer = still
+    ? undefined
+    : startPointer(element, engine, everyFrame, settling.wake);
 
   const running: RunningWorld = {
     engine,
@@ -188,14 +212,26 @@ export function startWorld(
       settings.gravity.y = next.gravity.y;
       settings.edges = next.edges;
       settings.collisions = next.collisions;
+      pointer?.update(next.pointer ?? NO_POINTER);
+      if (next.name !== name) {
+        if (name) closeWorld(name, running);
+        name = next.name;
+        if (name) openWorld(name, running);
+      }
       settling.wake();
     },
-    wake: () => settling.wake(),
+    everyFrame,
+    // A World being stopped is not woken by what leaves it.
+    wake: () => {
+      if (!stopped) settling.wake();
+    },
     keepAwake: () => settling.keepAwake(),
     stop() {
       stopped = true;
       closeWorld(element, running);
+      if (name) closeWorld(name, running);
       loop?.stop();
+      pointer?.stop();
       resizes.disconnect();
     },
   };

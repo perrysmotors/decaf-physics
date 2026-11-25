@@ -29,12 +29,14 @@ const members = new Map<WorldKey, Set<Attached>>();
 export function openWorld(key: WorldKey, world: RunningWorld): void {
   worlds.set(key, world);
   for (const attached of members.get(key) ?? []) world.add(attached);
+  for (const joiner of joiners.get(key) ?? []) joiner.join(world);
 }
 
 /** Unregisters a World, taking back its attachments to wait for its return. */
 export function closeWorld(key: WorldKey, world: RunningWorld): void {
   if (worlds.get(key) !== world) return;
   for (const attached of members.get(key) ?? []) world.remove(attached);
+  for (const joiner of joiners.get(key) ?? []) joiner.leave(world);
   worlds.delete(key);
 }
 
@@ -52,6 +54,36 @@ export function exitWorld(key: WorldKey, attached: Attached): void {
   if (!group?.delete(attached)) return;
   if (group.size === 0) members.delete(key);
   worlds.get(key)?.remove(attached);
+}
+
+/**
+ * Anything other than a particle that takes part in a World, such as an
+ * Attractor. It is told when its World starts and stops, as many times as
+ * that happens.
+ */
+export type Joiner = {
+  join(world: RunningWorld): void;
+  leave(world: RunningWorld): void;
+};
+
+const joiners = new Map<WorldKey, Set<Joiner>>();
+
+/** Joins `joiner` to the World under `key`, now or once it opens. */
+export function joinWorld(key: WorldKey, joiner: Joiner): void {
+  let group = joiners.get(key);
+  if (!group) joiners.set(key, (group = new Set()));
+  group.add(joiner);
+  const world = worlds.get(key);
+  if (world) joiner.join(world);
+}
+
+/** Takes `joiner` out of its World, or stops it waiting. */
+export function leaveWorld(key: WorldKey, joiner: Joiner): void {
+  const group = joiners.get(key);
+  if (!group?.delete(joiner)) return;
+  if (group.size === 0) joiners.delete(key);
+  const world = worlds.get(key);
+  if (world) joiner.leave(world);
 }
 
 /** The World running under `key`, if any. */

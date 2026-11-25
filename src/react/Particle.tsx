@@ -25,6 +25,7 @@ export function Particle({
   tether,
   onCollide,
   draggable,
+  world,
   style,
   children,
   ...rest
@@ -47,6 +48,7 @@ export function Particle({
     tether,
     onCollide: () => collided.current?.(),
     draggable,
+    world,
   };
 
   // Attached with the options of the render that mounted it; later changes

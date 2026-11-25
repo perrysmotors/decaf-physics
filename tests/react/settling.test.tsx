@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  Attractor,
   Particle,
   World,
   type ParticleProps,
@@ -221,6 +222,58 @@ test("picking up a particle wakes the World, which stays awake until it is let g
   frames(SETTLE * 3);
   expect(onSettle).toHaveBeenCalledTimes(2);
   expect(browser.frameQueued()).toBe(false);
+});
+
+test("pointer input wakes a settled World with a pointer force", () => {
+  const onWake = vi.fn();
+  mount(
+    <World data-world pointer="repel" onWake={onWake}>
+      <Particle id="a">a</Particle>
+    </World>,
+  );
+  frames(SETTLE);
+  expect(browser.frameQueued()).toBe(false);
+
+  act(() => {
+    window.dispatchEvent(
+      new PointerEvent("pointermove", {
+        clientX: 210,
+        clientY: 150,
+        pointerType: "mouse",
+      }),
+    );
+  });
+
+  expect(onWake).toHaveBeenCalledTimes(1);
+  expect(browser.frameQueued()).toBe(true);
+});
+
+test("a moving Attractor keeps the World awake; once it stops, the World settles", () => {
+  const onSettle = vi.fn();
+  browser.layout("#target", { x: 295, y: 145, width: 10, height: 10 });
+  mount(
+    <World data-world onSettle={onSettle}>
+      <Particle id="a">a</Particle>
+      <Attractor id="target" strength={10} radius={20} />
+    </World>,
+  );
+
+  // Moved a little every frame, as by a CSS animation, far from the particle.
+  for (let i = 0; i < SETTLE * 3; i++) {
+    browser.layout("#target", {
+      x: 295 + (i % 10),
+      y: 145,
+      width: 10,
+      height: 10,
+    });
+    browser.frame();
+  }
+  expect(onSettle).not.toHaveBeenCalled();
+  expect(browser.frameQueued()).toBe(true);
+
+  // Standing still, it is no reason to stay awake.
+  frames(SETTLE);
+  expect(onSettle).toHaveBeenCalledTimes(1);
 });
 
 describe("collisions", () => {

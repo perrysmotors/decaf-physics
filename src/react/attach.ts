@@ -34,6 +34,8 @@ export type AttachOptions = {
    * element claims touches on it, so the page does not scroll from there.
    */
   draggable?: boolean;
+  /** The name of the World to join, used when the element is not inside a World element. */
+  world?: string;
 };
 
 export type Attachment = {
@@ -69,7 +71,7 @@ export function attachParticle(
   // Read by the particle's own Force and Constraint on every Step.
   const drift = { strength: 0 };
   const pull = { stiffness: 0 };
-  const key = worldKeyFor(element);
+  const key = worldKeyFor(element) ?? options.world;
   let dragging: Dragging | undefined;
 
   function apply() {
