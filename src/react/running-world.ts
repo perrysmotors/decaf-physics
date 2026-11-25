@@ -49,8 +49,11 @@ export type Attached = {
   readonly constraint: Constraint;
   /** Measures the element again, returning how far its Home moved. */
   measure(worldElement: Element): { x: number; y: number };
-  /** Moves the element to the particle, blending its last two positions. */
-  show(fraction: number): void;
+  /**
+   * Moves the element to the particle, blending its last two positions, and
+   * keeping it within `bounds` when given, as they are while bouncing.
+   */
+  show(fraction: number, bounds?: Bounds): void;
   /** Puts the element back in its layout position. */
   hide(): void;
   /** Whether the particle moves by itself (wanders), so the World never settles. */
@@ -177,7 +180,8 @@ export function startWorld(
   function frame(elapsed: number) {
     for (const callback of frameCallbacks) callback();
     const fraction = advance(timestep, elapsed, (dt) => step(engine, dt));
-    for (const attached of attachments) attached.show(fraction);
+    const keepTo = settings.edges === "bounce" ? bounds : undefined;
+    for (const attached of attachments) attached.show(fraction, keepTo);
     settling.check(elapsed);
   }
   const loop: Loop | undefined = still

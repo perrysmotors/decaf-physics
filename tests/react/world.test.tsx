@@ -51,6 +51,21 @@ test("a Particle in a World falls under gravity, moved by translate alone", () =
   expect((element("#a") as HTMLElement).style.transform).toBe("");
 });
 
+test("a bouncing particle is never drawn outside the World's bounds", () => {
+  mount(
+    <World data-world gravity={{ x: 20000, y: 0 }}>
+      <Particle id="a">a</Particle>
+    </World>,
+  );
+
+  // Frames that do not line up with Steps, so drawing blends two positions.
+  for (let i = 0; i < 120; i++) {
+    browser.frame(10);
+    const box = element("#a")!.getBoundingClientRect();
+    expect(box.x + box.width).toBeLessThanOrEqual(400);
+  }
+});
+
 const nothingRunning = {
   frames: 0,
   resizeObservers: 0,

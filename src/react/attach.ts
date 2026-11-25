@@ -121,15 +121,25 @@ export function attachParticle(
       apply();
       return moved;
     },
-    show(fraction) {
+    show(fraction, bounds) {
       // A fixed particle is not stepped, so its previous position says
       // nothing about where it has been: it is shown where it is.
       const blend = particle.fixed ? 1 : fraction;
-      const x = particle.px + (particle.x - particle.px) * blend - home.x;
-      const y = particle.py + (particle.y - particle.py) * blend - home.y;
-      // Rounded to a hundredth of a pixel, so a resting element is not
-      // written to at all.
-      write(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
+      let x = particle.px + (particle.x - particle.px) * blend;
+      let y = particle.py + (particle.y - particle.py) * blend;
+      // A bounce sends a particle back by putting its previous position
+      // beyond the edge, which drawing must not blend towards.
+      if (bounds) {
+        const { radius } = particle;
+        x = within(x, bounds.x + radius, bounds.x + bounds.width - radius);
+        y = within(y, bounds.y + radius, bounds.y + bounds.height - radius);
+      }
+      // Rounded to a hundredth of a pixel, so an element that is not moving
+      // is not written to at all.
+      write(
+        Math.round((x - home.x) * 100) / 100,
+        Math.round((y - home.y) * 100) / 100,
+      );
     },
     hide() {
       write(0, 0);
@@ -160,4 +170,9 @@ export function attachParticle(
       element.removeAttribute(PARTICLE_ATTRIBUTE);
     },
   };
+}
+
+/** Clamps `value` to `min`–`max`, unless the range is empty. */
+function within(value: number, min: number, max: number): number {
+  return min > max ? value : Math.min(Math.max(value, min), max);
 }
