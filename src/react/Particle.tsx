@@ -24,6 +24,7 @@ export function Particle({
   wander,
   tether,
   onCollide,
+  draggable,
   style,
   children,
   ...rest
@@ -45,6 +46,7 @@ export function Particle({
     wander,
     tether,
     onCollide: () => collided.current?.(),
+    draggable,
   };
 
   // Attached with the options of the render that mounted it; later changes
@@ -61,7 +63,7 @@ export function Particle({
   // A changed option mutates the existing particle; nothing is recreated.
   useEffect(() => {
     attachment.current?.update(options);
-  }, [mass, radius, collides, fixed, wander, tether]);
+  }, [mass, radius, collides, fixed, wander, tether, draggable]);
 
   return (
     <div {...rest} style={{ ...FIT_CONTENT, ...style }} ref={ref}>

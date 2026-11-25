@@ -82,6 +82,62 @@ nav a[aria-current="true"] {
   padding: 16px;
 }
 
+/* Adoption: the World's own children are laid out, then moved. */
+.adopting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+  gap: 8px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--line);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.pill--link {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.card {
+  width: 140px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 13px;
+  user-select: none;
+}
+
+.card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.card--wide {
+  width: 200px;
+}
+
+.obstacle {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--background);
+  font-size: 12px;
+  font-weight: 600;
+  user-select: none;
+}
+
 .ball {
   display: grid;
   place-items: center;
@@ -116,4 +172,31 @@ nav a[aria-current="true"] {
 
 .status {
   font-variant-numeric: tabular-nums;
+}
+
+/* The Throwing scene. */
+.draggable {
+  cursor: grab;
+}
+
+.draggable:active {
+  cursor: grabbing;
+}
+
+.peg {
+  background: var(--muted);
+}
+
+.throw-link {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text);
+  user-select: none;
+}
+
+.throw-link:hover {
+  background: var(--line);
 }

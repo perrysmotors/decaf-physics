@@ -183,6 +183,46 @@ test("a World with a wandering particle never settles", () => {
   expect(onSettle).not.toHaveBeenCalled();
 });
 
+test("picking up a particle wakes the World, which stays awake until it is let go", () => {
+  const onSettle = vi.fn();
+  const onWake = vi.fn();
+  mount(
+    <World data-world onSettle={onSettle} onWake={onWake}>
+      <Particle id="a" draggable>
+        a
+      </Particle>
+    </World>,
+  );
+  frames(SETTLE);
+  expect(onSettle).toHaveBeenCalledTimes(1);
+
+  const press = (type: string) =>
+    act(() => {
+      element("#a")!.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          clientX: 200,
+          clientY: 150,
+          pointerId: 1,
+          isPrimary: true,
+          button: 0,
+        }),
+      );
+    });
+
+  press("pointerdown");
+  expect(onWake).toHaveBeenCalledTimes(1);
+  // Held still: nothing moves, but the World does not settle under the pointer.
+  frames(SETTLE * 3);
+  expect(browser.frameQueued()).toBe(true);
+  expect(onSettle).toHaveBeenCalledTimes(1);
+
+  press("pointerup");
+  frames(SETTLE * 3);
+  expect(onSettle).toHaveBeenCalledTimes(2);
+  expect(browser.frameQueued()).toBe(false);
+});
+
 describe("collisions", () => {
   // a and b side by side, centres 25 px apart: with radii of 10 they are not
   // touching. Text in a reflows to 40 px wide, its radius becomes 20, and the
