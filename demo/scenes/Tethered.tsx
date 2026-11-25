@@ -4,8 +4,10 @@ import { useRef, useState, type CSSProperties } from "react";
 const COUNT = 24;
 
 // Tethered chips in a loose grid, and one wandering ball that bumps through
-// them. Each chip is pushed aside, then springs back to its Home. With the
-// ball resting, nothing moves by itself and the World settles and sleeps.
+// them. Each chip is pushed aside, then springs back to its Home. The ball
+// has a very loose tether of its own, so it roams the middle of the World
+// instead of lingering at a wall. With the ball stopped, nothing moves by
+// itself and the World settles and sleeps.
 export function Tethered() {
   const [wandering, setWandering] = useState(true);
   const [settled, setSettled] = useState(false);
@@ -29,12 +31,8 @@ export function Tethered() {
           <span ref={bumps}>0</span> bumps
         </span>
       </div>
-      {/* Wrapped, so the ball drifts back in instead of pinning itself to a
-          wall: its heading turns too slowly to leave one quickly. */}
       <World
         className="world"
-        edges="wrap"
-        drag={3}
         onSettle={() => setSettled(true)}
         onWake={() => setSettled(false)}
       >
@@ -59,7 +57,8 @@ export function Tethered() {
         <Particle
           className="wanderer"
           mass={10}
-          wander={wandering ? 900 : 0}
+          wander={wandering ? 400 : 0}
+          tether={0.02}
           onCollide={() => {
             bumps.current!.textContent = String(++count.current);
           }}
