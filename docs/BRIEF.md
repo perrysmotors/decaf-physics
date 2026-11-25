@@ -121,7 +121,13 @@ You cannot run code inside Framer from here. Check every Framer API you use agai
 
 - TypeScript in strict mode. No `any` in public types.
 - Build to valid ES modules with type declarations and a correct `exports` map. Framer loads npm packages as ES modules, and coffee-physics-ts shipped output that Node could not import. Verify the built package imports cleanly in Node, and lint the package metadata with a tool such as publint.
-- Vitest for tests. Keep the toolchain minimal; justify anything beyond a bundler, the test runner and a formatter.
+- Vitest for tests. Keep the toolchain minimal; justify anything beyond a bundler, the test runner, a formatter and the tools listed below.
+- **Already in place:** pnpm (the version is pinned exactly in `package.json` because Corepack rejects a range), Prettier with the owner's `.prettierrc`, and Husky with lint-staged. The pre-commit hook currently runs only `pnpm exec lint-staged`, which formats staged files with Prettier. Use `pnpm exec`, not `npx`: npm refuses to run in this repo because `package.json` names pnpm as the package manager.
+- **ESLint is wanted.** Add it with a TypeScript-aware config. It is a natural home for the import-boundary check described under "Ownership and licensing".
+- **Finish the pre-commit hook** in the same commit that adds TypeScript and Vitest:
+  - Add `typecheck` and `test` scripts to `package.json`, replacing the placeholder `test` script.
+  - Make `.husky/pre-commit` run `pnpm typecheck`, then `pnpm test`, then `pnpm exec lint-staged`.
+  - Add this rule to `.lintstagedrc`, ahead of the existing `"*"` rule: `"*.{js,jsx,ts,tsx}": ["eslint --fix", "prettier --write"]`.
 - Licensing as described under "Ownership and licensing". Do not publish to npm or change the repo's visibility; the owner will do both.
 
 ## Tests
