@@ -1,40 +1,25 @@
 // @vitest-environment jsdom
 import { getWorld, Particle, World } from "decaf-physics/react";
-import { act, StrictMode, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { StrictMode, type ReactNode } from "react";
 import { beforeEach, describe, expect, test } from "vitest";
-import { fakeBrowser, translation } from "./browser.js";
+import {
+  element,
+  fakeBrowser,
+  mount,
+  rerender,
+  translation,
+  unmount,
+} from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
-let root: Root | undefined;
 
 beforeEach(() => {
   browser = fakeBrowser();
-  root = undefined;
   // A 400 × 300 World at the top-left of the page, with one 20 × 20 element
   // near its middle.
   browser.layout("[data-world]", { x: 0, y: 0, width: 400, height: 300 });
   browser.layout("#a", { x: 190, y: 140, width: 20, height: 20 });
 });
-
-function mount(ui: ReactNode) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  act(() => {
-    root = createRoot(container);
-    root.render(ui);
-  });
-}
-
-function rerender(ui: ReactNode) {
-  act(() => root!.render(ui));
-}
-
-function unmount() {
-  act(() => root!.unmount());
-}
-
-const element = (selector: string) => document.querySelector(selector);
 
 test("a Particle in a World falls under gravity, moved by translate alone", () => {
   mount(

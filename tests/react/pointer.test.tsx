@@ -1,44 +1,26 @@
 // @vitest-environment jsdom
 import { Particle, World, type WorldProps } from "decaf-physics/react";
 import { act, StrictMode, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { fakeBrowser, translation } from "./browser.js";
+import { beforeEach, describe, expect, test } from "vitest";
+import {
+  element,
+  fakeBrowser,
+  frames,
+  mount,
+  rerender,
+  translation,
+  unmount,
+} from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
-let root: Root | undefined;
 
 beforeEach(() => {
   browser = fakeBrowser();
-  root = undefined;
   // A 400 × 300 World 100 px down the page, with a 20 × 20 element centred
   // at (200, 150) in the World, which is (200, 250) on screen.
   browser.layout("[data-world]", { x: 0, y: 100, width: 400, height: 300 });
   browser.layout("#a", { x: 190, y: 240, width: 20, height: 20 });
 });
-
-afterEach(() => {
-  act(() => root?.unmount());
-});
-
-function mount(ui: ReactNode) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  act(() => {
-    root = createRoot(container);
-    root.render(ui);
-  });
-}
-
-function rerender(ui: ReactNode) {
-  act(() => root!.render(ui));
-}
-
-const element = (selector: string) => document.querySelector(selector);
-
-function frames(count: number) {
-  for (let i = 0; i < count; i++) browser.frame();
-}
 
 const scene = (props: WorldProps) => (
   <World data-world {...props}>
@@ -203,8 +185,7 @@ describe("listeners", () => {
     mount(wrap(scene({ pointer: "attract" })));
     expect(browser.leftRunning().listeners).toBeGreaterThan(loopListeners);
 
-    act(() => root!.unmount());
-    root = undefined;
+    unmount();
 
     expect(browser.leftRunning()).toEqual({
       frames: 0,

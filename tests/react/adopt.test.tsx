@@ -8,38 +8,25 @@ import {
   type Attachment,
 } from "decaf-physics/react";
 import { act, StrictMode, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, expect, test, vi } from "vitest";
-import { fakeBrowser, translation } from "./browser.js";
+import {
+  element,
+  fakeBrowser,
+  mount,
+  rerenderAndObserve,
+  translation,
+  unmount,
+} from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
-let root: Root | undefined;
 
 beforeEach(() => {
   browser = fakeBrowser();
-  root = undefined;
   // A 400 × 300 World with two 20 × 20 children side by side, well apart.
   browser.layout("[data-world]", { x: 0, y: 0, width: 400, height: 300 });
   browser.layout("#a", { x: 100, y: 140, width: 20, height: 20 });
   browser.layout("#b", { x: 200, y: 140, width: 20, height: 20 });
 });
-
-function mount(ui: ReactNode) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  act(() => {
-    root = createRoot(container);
-    root.render(ui);
-  });
-}
-
-// Children added or removed are noticed by a mutation observer, whose
-// callback runs as a microtask, so these renders wait for it.
-async function rerender(ui: ReactNode) {
-  await act(async () => root!.render(ui));
-}
-
-const element = (selector: string) => document.querySelector(selector);
 
 test("a World with adopt on moves its direct children as particles", () => {
   mount(
@@ -106,12 +93,12 @@ test("children added later are adopted, and children removed are let go", async 
     </World>
   );
   mount(scene(["a"]));
-  await rerender(scene(["a", "b"]));
+  await rerenderAndObserve(scene(["a", "b"]));
   for (let i = 0; i < 10; i++) browser.frame();
   expect(translation(element("#b")).y).toBeGreaterThan(5);
 
   const b = element("#b") as HTMLElement;
-  await rerender(scene(["a"]));
+  await rerenderAndObserve(scene(["a"]));
   expect(b.style.translate).toBe("");
   expect(b.hasAttribute("data-decaf-particle")).toBe(false);
   // Still falling: a is untouched.
@@ -165,7 +152,7 @@ test.each([
   );
   const a = element("#a") as HTMLElement;
 
-  act(() => root!.unmount());
+  unmount();
 
   expect(browser.mutationObservers()).toBe(0);
   expect(browser.leftRunning()).toEqual({
@@ -230,7 +217,7 @@ test("changing adopt's options updates each adopted particle in place, where it 
   const fallen = translation(element("#a"));
   expect(fallen.y).toBeGreaterThan(5);
 
-  await rerender(scene(2));
+  await rerenderAndObserve(scene(2));
 
   expect(getWorld(element("[data-world]")!)!.particles[0]).toBe(particle);
   expect(particle!.mass).toBe(2);
@@ -247,7 +234,7 @@ test("a changed onCollide in adopt's options is the one called", async () => {
     </World>
   );
   mount(scene(first));
-  await rerender(scene(second));
+  await rerenderAndObserve(scene(second));
 
   // a's text reflows wide enough to reach b.
   browser.resize("#a", { x: 10, y: 140, width: 200, height: 20 });

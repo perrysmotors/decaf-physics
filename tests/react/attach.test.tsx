@@ -6,9 +6,8 @@ import {
   type Attachment,
 } from "decaf-physics/react";
 import { act, useEffect, useRef } from "react";
-import { createRoot } from "react-dom/client";
 import { beforeEach, expect, test } from "vitest";
-import { fakeBrowser, translation } from "./browser.js";
+import { fakeBrowser, mount, translation } from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
 
@@ -30,17 +29,13 @@ function Attached({ onAttach }: { onAttach: (a: Attachment) => void }) {
 }
 
 function mountWorld(onAttach: (a: Attachment) => void) {
-  const container = document.createElement("div");
-  document.body.append(container);
   // The element attaches in its own effect, which runs before its World's.
-  act(() =>
-    createRoot(container).render(
-      <World data-world gravity={{ x: 0, y: 1000 }}>
-        <section>
-          <Attached onAttach={onAttach} />
-        </section>
-      </World>,
-    ),
+  mount(
+    <World data-world gravity={{ x: 0, y: 1000 }}>
+      <section>
+        <Attached onAttach={onAttach} />
+      </section>
+    </World>,
   );
 }
 

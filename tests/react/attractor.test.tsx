@@ -1,47 +1,27 @@
 // @vitest-environment jsdom
 import { Attractor, getWorld, Particle, World } from "decaf-physics/react";
-import { act, StrictMode, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { fakeBrowser, translation } from "./browser.js";
+import { StrictMode, type ReactNode } from "react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  element,
+  fakeBrowser,
+  frames,
+  mount,
+  rerender,
+  translation,
+  unmount,
+} from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
-let root: Root | undefined;
 
 beforeEach(() => {
   browser = fakeBrowser();
-  root = undefined;
   // A 400 × 300 World with a 20 × 20 element centred at (200, 150), and an
   // Attractor whose 10 × 10 element is centred 100 px to its right.
   browser.layout("[data-world]", { x: 0, y: 0, width: 400, height: 300 });
   browser.layout("#a", { x: 190, y: 140, width: 20, height: 20 });
   browser.layout("#target", { x: 295, y: 145, width: 10, height: 10 });
 });
-
-// Worlds are registered by name for the whole page, so each test unmounts
-// what it mounted rather than leave a named World for the next.
-afterEach(() => {
-  act(() => root?.unmount());
-});
-
-function mount(ui: ReactNode) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  act(() => {
-    root = createRoot(container);
-    root.render(ui);
-  });
-}
-
-function rerender(ui: ReactNode) {
-  act(() => root!.render(ui));
-}
-
-const element = (selector: string) => document.querySelector(selector);
-
-function frames(count: number) {
-  for (let i = 0; i < count; i++) browser.frame();
-}
 
 test("an Attractor pulls particles towards its element", () => {
   mount(
@@ -155,8 +135,7 @@ test("getWorld finds the engine World by element or by name", () => {
   expect(getWorld(element("#a")!)).toBe(byName);
   expect(getWorld("nowhere")).toBeUndefined();
 
-  act(() => root!.unmount());
-  root = undefined;
+  unmount();
   expect(getWorld("hero")).toBeUndefined();
 });
 
@@ -282,8 +261,7 @@ describe("a settled World with an Attractor", () => {
   ])("unmounting it leaves nothing running%s", (_, wrap) => {
     mount(wrap(scene()));
     frames(SETTLE);
-    act(() => root!.unmount());
-    root = undefined;
+    unmount();
 
     expect(browser.leftRunning()).toEqual({
       frames: 0,

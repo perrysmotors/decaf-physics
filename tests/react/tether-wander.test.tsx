@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { Particle, World } from "decaf-physics/react";
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, expect, test } from "vitest";
-import { fakeBrowser, translation } from "./browser.js";
+import {
+  element,
+  fakeBrowser,
+  frames,
+  mount,
+  rerender,
+  translation,
+} from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
-let root: Root | undefined;
 
 beforeEach(() => {
   browser = fakeBrowser();
@@ -14,24 +18,6 @@ beforeEach(() => {
   browser.layout("#a", { x: 190, y: 140, width: 20, height: 20 });
 });
 
-function mount(ui: ReactNode) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  act(() => {
-    root = createRoot(container);
-    root.render(ui);
-  });
-}
-
-function rerender(ui: ReactNode) {
-  act(() => root!.render(ui));
-}
-
-function frames(count: number) {
-  for (let i = 0; i < count; i++) browser.frame();
-}
-
-const element = (selector: string) => document.querySelector(selector);
 const distanceFromHome = (selector: string) => {
   const { x, y } = translation(element(selector));
   return Math.hypot(x, y);

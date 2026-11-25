@@ -1,9 +1,11 @@
 // Stand-ins for the parts of a browser jsdom does not provide or cannot
 // measure: animation frames, resize and intersection observers, layout boxes
 // and the reduced-motion preference. Each test calls `fakeBrowser()` and gets
-// handles to drive them and to see what was left running.
+// handles to drive them and to see what was left running. Below it are the
+// helpers every test uses to render and to run frames.
 
-import { act } from "react";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, vi } from "vitest";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -33,6 +35,7 @@ export function fakeBrowser() {
     frames.clear();
     act(() => due.forEach((callback) => callback(now)));
   }
+  runFrame = frame;
 
   // Observers: each records what it watches until it is disconnected.
   const resizeObservers = new Set<FakeResizeObserver>();
@@ -224,7 +227,52 @@ export function fakeBrowser() {
   };
 }
 
+// The latest fake browser's frame, and what the test has rendered.
+let runFrame: ((ms?: number) => void) | undefined;
+let root: Root | undefined;
+
+/** Renders `ui` into a fresh container on the page. */
+export function mount(ui: ReactNode) {
+  const container = document.createElement("div");
+  document.body.append(container);
+  act(() => {
+    root = createRoot(container);
+    root.render(ui);
+  });
+}
+
+/** Renders `ui` again in place of what was mounted. */
+export function rerender(ui: ReactNode) {
+  act(() => root!.render(ui));
+}
+
+/**
+ * Renders `ui` again and waits for mutation observers, whose callbacks run
+ * as a microtask, as adoption's does when children are added or removed.
+ */
+export async function rerenderAndObserve(ui: ReactNode) {
+  await act(async () => root!.render(ui));
+}
+
+/** Unmounts what was mounted, if anything still is. */
+export function unmount() {
+  act(() => root?.unmount());
+  root = undefined;
+}
+
+/** Runs `count` animation frames, a 60th of a second apart. */
+export function frames(count: number) {
+  for (let i = 0; i < count; i++) runFrame!();
+}
+
+/** The element matching `selector`, which the test expects to be there. */
+export const element = (selector: string) =>
+  document.querySelector<HTMLElement>(selector)!;
+
 afterEach(() => {
+  // Worlds can be registered by name for the whole page, so nothing a test
+  // mounted is left for the next.
+  unmount();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.innerHTML = "";

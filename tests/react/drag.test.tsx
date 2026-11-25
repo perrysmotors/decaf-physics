@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { Particle, World } from "decaf-physics/react";
 import { act, StrictMode, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, expect, test } from "vitest";
-import { fakeBrowser, translation } from "./browser.js";
+import {
+  element,
+  fakeBrowser,
+  mount,
+  translation,
+  unmount,
+} from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
-let root: Root | undefined;
 
 beforeEach(() => {
   browser = fakeBrowser();
@@ -15,18 +19,6 @@ beforeEach(() => {
   browser.layout("[data-world]", { x: 0, y: 0, width: 400, height: 300 });
   browser.layout("#a", { x: 190, y: 140, width: 20, height: 20 });
 });
-
-function mount(ui: ReactNode) {
-  const container = document.createElement("div");
-  document.body.append(container);
-  act(() => {
-    root = createRoot(container);
-    root.render(ui);
-  });
-}
-
-const element = (selector: string) =>
-  document.querySelector(selector) as HTMLElement;
 
 /** Sends a pointer event of `type` at viewport point (x, y) to `target`. */
 function pointer(
@@ -110,7 +102,7 @@ test.each([
   pointer(element("#a"), "pointerdown", 200, 150);
   expect(browser.leftRunning().listeners).toBeGreaterThan(before);
 
-  act(() => root!.unmount());
+  unmount();
   expect(browser.leftRunning().listeners).toBe(0);
 });
 
