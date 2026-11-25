@@ -1,0 +1,304 @@
+# decaf-physics
+
+A small 2D particle physics engine, and React bindings that let ordinary DOM elements move as particles: float, collide, get thrown about and spring back.
+
+It has two parts, each a separate entry point:
+
+- `decaf-physics`: the engine. Plain functions and plain objects of numbers, no dependencies, nothing that reads a clock or the DOM. You advance a World one Step at a time, so the same inputs always give the same results.
+- `decaf-physics/react`: a `World` element, `Particle` and `Attractor` components, and plain functions for attaching elements yourself. React renders each element once; one animation loop per World then moves the elements directly, with no re-renders.
+
+It is meant for tens to a couple of hundred elements per World. It is not a rigid-body engine: every particle is a circle, and there is no rotation or friction.
+
+Framer code components built on this package also exist; they are not part of the npm package.
+
+## Install
+
+```sh
+pnpm add decaf-physics
+```
+
+React 18 or later is a peer dependency, needed only for `decaf-physics/react`. The package is ES modules only, with type declarations.
+
+## Quick start with React
+
+```tsx
+import { Particle, World } from "decaf-physics/react";
+
+export function Tags() {
+  return (
+    <World
+      gravity={{ x: 0, y: 1000 }}
+      pointer="repel"
+      style={{ position: "relative", height: 400 }}
+    >
+      <Particle draggable>
+        <a href="/design">Design</a>
+      </Particle>
+      <Particle mass={3}>
+        <span className="tag">Physics</span>
+      </Particle>
+      <Particle tether={4}>
+        <span className="tag">Springs back</span>
+      </Particle>
+    </World>
+  );
+}
+```
+
+Lay the World and its contents out with CSS as usual. When the World starts, each Particle is measured where layout put it (its Home), and from then on the World's loop moves it. Here the tags fall under gravity, bounce off the World's edges, collide with each other and are pushed away from the mouse. The first can be thrown, the second is heavier, and the third is pulled back to its Home.
+
+To make every direct child a particle without wrapping each one, use `adopt`:
+
+```tsx
+<World adopt={{ tether: 4 }} pointer="attract">
+  <span className="tag">One</span>
+  <span className="tag">Two</span>
+  <Particle mass={5}>
+    <span className="tag">Heavy, with its own settings</span>
+  </Particle>
+</World>
+```
+
+### How elements are moved
+
+The loop writes each moving element's CSS `translate` property, never `transform`, so any transform, transition or hover effect the element already has keeps working. The World owns `translate` on the elements it moves: don't set it yourself. A `Particle` moves a wrapper `div` it renders around its content; an adopted element is moved itself.
+
+Each particle is a circle. Its radius is half the element's larger side, measured again whenever the element changes size, unless you give one.
+
+### What the World does by itself
+
+- It renders on the server without touching `window` or `document`. Everything starts in an effect.
+- Mounting and unmounting, including under StrictMode, leaves no loops or listeners behind.
+- The loop pauses while the World element is offscreen or the tab is hidden.
+- Once every particle has been nearly still for about half a second, the World settles: its loop sleeps until input (the pointer, a drag, a resize, a changed prop) wakes it. A World with a wandering particle or a moving Attractor never settles.
+- When the World element resizes, every Home is measured again. A moving particle keeps its offset from its Home, and a tether pulls towards the new Home.
+- If the visitor prefers reduced motion, nothing moves: every element stays in its layout position and no loop runs. This is read once, when the World starts. There is no opt-out.
+
+## API: `decaf-physics/react`
+
+Units throughout are CSS pixels and seconds. Positions are measured from the World element's top-left corner, with y pointing down. Strengths are accelerations in px/s². Drag and stiffness are rates per second.
+
+### `<World>`
+
+A `div` whose box is the World's bounds. Particles and Attractors anywhere inside it take part. It accepts every `div` prop except `ref`, plus:
+
+| Prop              | Type                             | Default    | What it does                                                                                                                                                                                                                                              |
+| ----------------- | -------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drag`            | `number`                         | `1`        | How quickly particles slow down, per second. Zero is none; at 1 a coasting particle loses about two thirds of its speed each second.                                                                                                                      |
+| `gravity`         | `{ x: number; y: number }`       | none       | Acceleration in px/s². `{ x: 0, y: 1000 }` falls down.                                                                                                                                                                                                    |
+| `edges`           | `"none" \| "bounce" \| "wrap"`   | `"bounce"` | What happens at the World element's bounds. Bounce keeps particles inside; wrap brings a particle that has fully left back in on the opposite side.                                                                                                       |
+| `collisions`      | `boolean`                        | `true`     | Whether particles collide with each other.                                                                                                                                                                                                                |
+| `pointer`         | `"none" \| "attract" \| "repel"` | `"none"`   | A force that follows the mouse anywhere in the viewport, including over elements above the World, or a finger while it is down. It never blocks scrolling.                                                                                                |
+| `pointerStrength` | `number`                         | `2000`     | The pointer's pull or push at its centre, in px/s².                                                                                                                                                                                                       |
+| `pointerRadius`   | `number`                         | `150`      | How far the pointer reaches, in px.                                                                                                                                                                                                                       |
+| `name`            | `string`                         | none       | Registers the World under a name, so a `Particle` or `Attractor` rendered outside the World element can join it.                                                                                                                                          |
+| `startInView`     | `boolean`                        | `false`    | Holds every particle at its Home until the World is first well in view (half of it, or half the screen if it is taller), so its opening motion is seen. Read when the World starts.                                                                       |
+| `still`           | `boolean`                        | `false`    | Runs no simulation: elements stay in their layout positions and cannot be dragged, but are still measured, so `getWorld` reports each particle at its Home with its radius (useful for drawing guides in an editor). Changing it starts the World afresh. |
+| `adopt`           | `boolean \| AttachOptions`       | `false`    | Makes each direct child a particle, with these options (or the defaults when `true`). See `adoptChildren`.                                                                                                                                                |
+| `onSettle`        | `() => void`                     | none       | Called when the World settles and its loop goes to sleep.                                                                                                                                                                                                 |
+| `onWake`          | `() => void`                     | none       | Called when input wakes a settled World.                                                                                                                                                                                                                  |
+
+Changing `drag`, `gravity`, `edges`, `collisions`, `name` or any pointer prop updates the running World in place; nothing is rebuilt. Changing `adopt`'s options adopts the children again with the new options.
+
+### `<Particle>`
+
+Makes its content a particle in the World it sits inside. It renders a wrapper `div` sized to fit its content (`width` and `height` are `fit-content`) and moves that wrapper. It accepts every `div` prop, plus the `AttachOptions`:
+
+| Prop        | Type         | Default   | What it does                                                                                                                                                                                                     |
+| ----------- | ------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mass`      | `number`     | `1`       | Heavier particles push lighter ones aside. Gravity, attraction and wander accelerate all masses alike.                                                                                                           |
+| `radius`    | `number`     | automatic | The collision radius in px. Left out, it is half the element's larger side, and follows the element's size.                                                                                                      |
+| `collides`  | `boolean`    | `true`    | Whether it collides with other particles.                                                                                                                                                                        |
+| `fixed`     | `boolean`    | `false`   | A fixed particle never moves, but others still collide with it.                                                                                                                                                  |
+| `wander`    | `number`     | `0`       | How hard it drifts about in a slowly turning random direction, in px/s². Zero is off.                                                                                                                            |
+| `tether`    | `number`     | `0`       | How quickly it is pulled back to its Home, per second: each second it closes all but about e^-tether of the gap. Zero is off.                                                                                    |
+| `draggable` | `boolean`    | `false`   | Whether a pointer can pick it up and throw it. A held particle pushes others aside. A draggable element claims touches on it, so the page does not scroll from there, and a click that ends a drag is swallowed. |
+| `world`     | `string`     | none      | The name of a World to join, used only when the element is not inside a World element. Read once, when it mounts.                                                                                                |
+| `onCollide` | `() => void` | none      | Called when it starts touching another particle: once per contact, not on every frame they stay touching. Called from the World's loop; it causes no render by itself.                                           |
+
+Changing an option updates the existing particle in place.
+
+### `<Attractor>`
+
+A `div` whose current position on screen pulls the particles of its World towards it, or pushes them away. Its element is measured every frame, so a CSS animation, layout or anything else that moves it moves the pull. It does not move itself and is not a particle; adoption skips it, and any child that holds it. It accepts every `div` prop, plus:
+
+| Prop       | Type     | Default | What it does                                                                                                         |
+| ---------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `strength` | `number` | `2000`  | The pull at the element's centre, in px/s², fading linearly to nothing at the radius. Negative pushes away.          |
+| `radius`   | `number` | `200`   | How far the pull reaches from the element's centre, in px.                                                           |
+| `world`    | `string` | none    | The name of a World to pull in, used only when the element is not inside a World element. Read once, when it mounts. |
+
+### `attachParticle(element, options?)`
+
+```ts
+function attachParticle(
+  element: HTMLElement,
+  options?: AttachOptions,
+): Attachment;
+
+type Attachment = {
+  update(options: AttachOptions): void;
+  detach(): void;
+};
+```
+
+The function `Particle` and adoption are built on, for code that is not a component. It makes `element` a particle in the World element it sits inside, or in the World named by `options.world`. The World need not be running yet: the element joins it once it starts. From then on the loop moves the element by writing its `translate`.
+
+`update` replaces all the options: anything left out goes back to its default. `detach` ends the attachment and puts the element back in its layout position. Call `attachParticle` from an effect or event handler, never during render.
+
+### `adoptChildren(container, options?)`
+
+```ts
+function adoptChildren(
+  container: HTMLElement,
+  options?: AttachOptions,
+): () => void;
+```
+
+Attaches each element child of `container` with `options`, and keeps doing so as children are added or removed. It goes one level deep, so a child's own contents always move together. A child that is, or contains, an element already attached (such as a `Particle`), or an `Attractor`, is skipped and keeps its own settings. Returns a cleanup that detaches every adopted child and stops watching. `<World adopt>` calls this on its own element.
+
+### `getWorld(elementOrName)`
+
+```ts
+function getWorld(elementOrName: Element | string): World | undefined;
+```
+
+The engine World running for a World element, any element inside one, or a World name, or `undefined` if none is running. Use it to add your own Forces and Constraints, such as a spring between two particles. Call it from an effect or event handler, never during render.
+
+```tsx
+import { spring } from "decaf-physics";
+import { getWorld, Particle, World } from "decaf-physics/react";
+import { useEffect } from "react";
+
+export function Pair() {
+  useEffect(() => {
+    const world = getWorld("pair");
+    const [a, b] = world?.particles ?? [];
+    if (!world || !a || !b) return;
+    const link = spring(a, b, { length: 120, stiffness: 5 });
+    world.constraints.push(link);
+    return () => {
+      world.constraints.splice(world.constraints.indexOf(link), 1);
+    };
+  }, []);
+
+  return (
+    <World name="pair" style={{ position: "relative", height: 300 }}>
+      <Particle draggable>A</Particle>
+      <Particle draggable>B</Particle>
+    </World>
+  );
+}
+```
+
+A World starts in its own effect, after the effects of the components inside it, so a parent's effect (as here) sees it running. If the World starts again (for example when `still` changes) the engine World is a new one.
+
+### Types
+
+`WorldProps`, `ParticleProps`, `AttractorProps`, `AttractorOptions`, `AttachOptions`, `Attachment`, `Edges` (`"none" | "bounce" | "wrap"`) and `PointerMode` (`"none" | "attract" | "repel"`).
+
+## API: `decaf-physics`
+
+The engine. A World is a plain object holding particles, Forces and Constraints; you add and remove them by changing its arrays. A Force pushes particles during a Step; a Constraint corrects their positions afterwards. Both are closures called once per Step with the World and the timestep, made by the factory functions below, and you can write your own in a few lines.
+
+The objects you pass to factories (a gravity vector, a target, bounds, a home, options) are read on every Step, so you change behaviour by changing them.
+
+```ts
+import {
+  advance,
+  collide,
+  createParticle,
+  createTimestep,
+  createWorld,
+  edges,
+  gravity,
+  step,
+} from "decaf-physics";
+
+const world = createWorld({ drag: 1, seed: 42 });
+world.forces.push(gravity({ x: 0, y: 1000 }));
+world.constraints.push(
+  collide({ onCollide: () => console.log("touch") }),
+  edges({ x: 0, y: 0, width: 400, height: 300 }, "bounce"),
+);
+for (let i = 0; i < 10; i++) {
+  world.particles.push(createParticle({ x: 40 + i * 30, y: 50, radius: 12 }));
+}
+
+// Fixed Steps from real time, in a requestAnimationFrame loop:
+const timestep = createTimestep();
+let last = performance.now();
+function frame(now: number) {
+  const fraction = advance(timestep, (now - last) / 1000, (dt) =>
+    step(world, dt),
+  );
+  last = now;
+  for (const p of world.particles) {
+    // Blend the last two positions for smooth drawing.
+    const x = p.px + (p.x - p.px) * fraction;
+    const y = p.py + (p.y - p.py) * fraction;
+    // ...draw the particle at (x, y), radius p.radius.
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+```
+
+### World and particles
+
+- **`createWorld(options?)`** returns a `World`: `{ particles, forces, constraints, drag, random }`. Options: `drag` (per second, default `0`) and `seed` (default `1`). `random()` is the World's seeded generator; anything random, such as wander, draws from it, so the same seed always plays out the same way.
+- **`createParticle(options?)`** returns a `Particle` at rest. Options: `x`, `y` (default `0`), `mass` (default `1`), `radius` (default `0`), `fixed` (default `false`), `collides` (default `true`). It does not add the particle to a World: push it onto `world.particles`. Remove it by splicing it out; collisions pick up the change on the next Step.
+- **`Particle`** is a plain object of numbers you can read and change: `x`, `y` (position), `px`, `py` (position at the previous Step), `fx`, `fy` (force accumulated this Step), `mass`, `radius`, `fixed`, `collides`. There is no velocity: integration is Verlet, so how far a particle moved last Step is its velocity. To move a particle without giving it speed, change both its position and its previous position.
+- **`step(world, dt)`** advances the World by `dt` seconds: Forces, then movement (with drag), then Constraints. A particle with no mass cannot be pushed, and a fixed particle is never moved by a Step.
+
+### Forces
+
+- **`gravity(vector)`** accelerates every particle by `vector` in px/s².
+- **`attract(target, { strength, radius })`** pulls every particle towards `target` (`{ x, y }`): `strength` px/s² at the target, fading linearly to nothing at `radius` px, and nothing beyond. A negative strength pushes away.
+- **`wander(particle, { strength })`** pushes one particle with `strength` px/s² in a slowly turning random direction, drawn from the World's seeded generator. Zero is off.
+
+Gravity, attraction and wander accelerate heavy and light particles alike.
+
+### Constraints
+
+- **`collide({ onCollide? })`** pushes overlapping particles apart as circles. The correction is shared by mass and spread over a few Steps, so overlapping particles ease apart instead of popping. Fixed particles never move, and particles with `collides` off are left out. Two particles at exactly the same spot separate cleanly. `onCollide(a, b)` is called once when a pair starts touching, not on every Step they stay in contact.
+- **`edges(bounds, mode)`** keeps particles to `bounds`, a `{ x, y, width, height }` rectangle. `"bounce"` keeps each particle inside, radius and all, and sends it back the way it came; `"wrap"` moves a particle that is fully outside one edge to just outside the opposite one, keeping its movement. Collisions are not checked across the wrap seam. Fixed particles are left alone.
+- **`spring(a, b, { length?, stiffness? })`** pulls two particles towards `length` px apart (default: their distance when made), sharing the correction by mass. `stiffness` (default `10`) is a rate per second: each second the spring closes all but about e^-stiffness of the gap. Zero is slack.
+- **`tether(particle, home, { stiffness? })`** is a spring of no length between a particle and `home` (`{ x, y }`), so it returns after being pushed. `stiffness` as for a spring, default `10`; zero is off.
+
+### Stillness and time
+
+- **`isStill(world, speed)`** is true when every particle that can move covered less than `speed` px in the last Step. It is a snapshot: how long a World must stay still to count as settled is up to you.
+- **`createTimestep({ step?, maxFrame? })`** returns a `Timestep`: Steps of `step` seconds (default `1/60`), and at most `maxFrame` seconds (default `0.25`) spent per call, so a long gap such as a hidden tab is dropped rather than caught up.
+- **`advance(timestep, elapsed, tick)`** spends `elapsed` seconds on fixed Steps, calling `tick(dt)` for each, and returns how far the leftover time reaches into the next Step, from 0 up to 1. Use it to blend each particle's previous and current position when drawing.
+
+### Types
+
+`World`, `WorldOptions`, `Particle`, `ParticleOptions`, `Force`, `Constraint`, `AttractOptions`, `WanderOptions`, `CollideOptions`, `Bounds`, `EdgeMode` (`"bounce" | "wrap"`), `SpringOptions`, `TetherOptions`, `Timestep`, `TimestepOptions`.
+
+A Force or Constraint is `(world: World, dt: number) => void`, called once per Step. A Force adds to each particle's `fx` and `fy` (force, so multiply an acceleration by `mass`); a Constraint changes positions directly.
+
+## Limits
+
+- Every particle is a circle. There is no rotation, no rectangle or polygon collision, and no friction or restitution model.
+- It draws by moving DOM elements, for tens to a couple of hundred particles per World. There is no canvas or WebGL rendering, and it is not built for thousands of particles. Collision checks every pair.
+- Springs between two elements are not exposed as components; use `getWorld` and `spring`.
+- Collisions are not checked across the wrap seam.
+- Reduced motion cannot be overridden.
+- No device-tilt gravity.
+
+## Development
+
+```sh
+pnpm install
+pnpm dev     # the demo, with a scene per behaviour and a frame-time readout
+pnpm check   # every check: typecheck, tests, lint, builds, Node import check and publint
+```
+
+## Credits
+
+decaf-physics is a redesign inspired by [coffee-physics-ts](https://github.com/perrysmotors/coffee-physics-ts), a TypeScript port of [Coffee-Physics](https://github.com/soulwire/Coffee-Physics) by Justin Windle (soulwire).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
