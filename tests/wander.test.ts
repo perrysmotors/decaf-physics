@@ -53,6 +53,50 @@ test("the direction of wander turns slowly", () => {
   expect(Math.abs(cross)).toBeGreaterThan(1);
 });
 
+/**
+ * How far, in radians, the direction of wander's push has turned after
+ * `seconds`, as a root mean square over many seeds.
+ */
+function typicalTurn(dt: number, seconds: number): number {
+  let sum = 0;
+  const seeds = 200;
+  for (let seed = 1; seed <= seeds; seed++) {
+    const world = createWorld({ seed });
+    const particle = createParticle();
+    world.particles.push(particle);
+    world.forces.push(wander(particle, { strength: 100 }));
+    // Reads the push wander has just added, before the Step clears it.
+    let first: number | undefined;
+    let last = 0;
+    let turned = 0;
+    world.forces.push(() => {
+      const heading = Math.atan2(particle.fy, particle.fx);
+      if (first === undefined) first = heading;
+      else {
+        let turn = heading - last;
+        if (turn > Math.PI) turn -= 2 * Math.PI;
+        if (turn < -Math.PI) turn += 2 * Math.PI;
+        turned += turn;
+      }
+      last = heading;
+    });
+    for (let i = 0; i < Math.round(seconds / dt); i++) step(world, dt);
+    sum += turned * turned;
+  }
+  return Math.sqrt(sum / seeds);
+}
+
+test("over a couple of seconds the direction of wander turns visibly, at a rate that does not depend on the Step length", () => {
+  const coarse = typicalTurn(1 / 60, 2);
+  const fine = typicalTurn(1 / 240, 2);
+
+  // Typically more than a radian over two seconds.
+  expect(coarse).toBeGreaterThan(1);
+  expect(fine).toBeGreaterThan(1);
+  expect(fine / coarse).toBeGreaterThan(0.85);
+  expect(fine / coarse).toBeLessThan(1.15);
+});
+
 test("wander draws only from the World's seeded generator", () => {
   const original = Math.random;
   Math.random = () => {

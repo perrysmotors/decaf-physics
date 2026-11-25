@@ -6,8 +6,13 @@ export type WanderOptions = {
   strength: number;
 };
 
-/** The most the heading can turn in a second, in radians. */
-const TURN_RATE = 2;
+/**
+ * How quickly the heading wanders. It takes a random turn every Step, sized
+ * by the square root of the Step's length, so however long the Steps are, in
+ * `t` seconds it has typically turned about √t radians: one radian in a
+ * second, two in four.
+ */
+const TURN = Math.sqrt(3);
 
 /**
  * Makes one particle drift in a slowly turning random direction.
@@ -26,7 +31,7 @@ export function wander(particle: Particle, options: WanderOptions): Force {
     if (heading === undefined) {
       heading = world.random() * 2 * Math.PI;
     } else {
-      heading += (world.random() * 2 - 1) * TURN_RATE * dt;
+      heading += (world.random() * 2 - 1) * TURN * Math.sqrt(dt);
     }
 
     const push = options.strength * particle.mass;
