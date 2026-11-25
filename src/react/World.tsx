@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
 import type { PointerMode } from "./pointer.js";
-import { adoptChildren } from "./adopt.js";
+import { adoptChildren, type Adoption } from "./adopt.js";
 import type { AttachOptions } from "./attach.js";
 import { WORLD_ATTRIBUTE } from "./registry.js";
 import {
@@ -128,11 +128,31 @@ export function World({
   ]);
 
   // Adoption runs after the effects of any Particles inside, so they are
-  // already attached and are skipped. Changed options adopt the children
-  // again.
+  // already attached and are skipped. Only turning it off and on adopts the
+  // children afresh; changed options update the adopted particles in place.
   const adopting = adopt === false ? undefined : adopt === true ? {} : adopt;
+  // The latest callback, kept up to date without waking the World.
+  const adoptedCollided = useRef(adopting?.onCollide);
   useEffect(() => {
-    if (adopting) return adoptChildren(ref.current!, adopting);
+    adoptedCollided.current = adopting?.onCollide;
+  });
+  const adoptOptions: AttachOptions = {
+    ...adopting,
+    onCollide: () => adoptedCollided.current?.(),
+  };
+  const adoption = useRef<Adoption>(null);
+  useEffect(() => {
+    if (!adopting) return;
+    const started = adoptChildren(ref.current!, adoptOptions);
+    adoption.current = started;
+    return () => {
+      started();
+      adoption.current = null;
+    };
+  }, [adopting !== undefined]);
+  // Functions are left out of the key; the callback is followed above.
+  useEffect(() => {
+    adoption.current?.update(adoptOptions);
   }, [JSON.stringify(adopting)]);
 
   return (

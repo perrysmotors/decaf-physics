@@ -10,6 +10,17 @@ import {
 } from "./attach.js";
 import { ATTRACTOR_ATTRIBUTE } from "./Attractor.js";
 
+/** What `adoptChildren` returns: call it to stop adopting. */
+export type Adoption = {
+  /** Detaches every adopted child and stops watching for more. */
+  (): void;
+  /**
+   * Changes the options of every adopted child in place, keeping each
+   * particle where it is, and adopts children added later with them.
+   */
+  update(options: AttachOptions): void;
+};
+
 /**
  * Attaches each element child of `container` as a particle with `options`,
  * one level deep, and keeps doing so as children are added or removed. Each
@@ -17,12 +28,13 @@ import { ATTRACTOR_ATTRIBUTE } from "./Attractor.js";
  * already attached, or an Attractor, is skipped and keeps its own settings.
  *
  * Call it from an effect, never during render. Returns a cleanup that
- * detaches every adopted child and stops watching.
+ * detaches every adopted child and stops watching, and that also carries
+ * `update`, to change the options of every adopted child in place.
  */
 export function adoptChildren(
   container: HTMLElement,
   options: AttachOptions = {},
-): () => void {
+): Adoption {
   const adopted = new Map<Element, Attachment>();
 
   function adopt(child: Element) {
@@ -78,11 +90,18 @@ export function adoptChildren(
     attributeFilter: [PARTICLE_ATTRIBUTE],
   });
 
-  return () => {
+  function stop() {
     observer.disconnect();
     for (const attachment of adopted.values()) attachment.detach();
     adopted.clear();
-  };
+  }
+
+  return Object.assign(stop, {
+    update(next: AttachOptions) {
+      options = next;
+      for (const attachment of adopted.values()) attachment.update(next);
+    },
+  });
 }
 
 function isOrHolds(element: Element, attribute: string): boolean {

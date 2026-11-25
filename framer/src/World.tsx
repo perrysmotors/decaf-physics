@@ -97,22 +97,30 @@ export default function World({
   const host = useRef<HTMLDivElement>(null);
   const angle = (direction * Math.PI) / 180;
 
+  // Changed particle settings update the adopted layers in place, where they
+  // are; only turning Adopt layers off and on adopts them afresh.
+  const adopting = JSON.stringify(attachOptions(particles));
+  const options = useRef(adopting);
+  const adoption = useRef<ReturnType<typeof adoptChildren>>(null);
+  useEffect(() => {
+    options.current = adopting;
+    adoption.current?.update(JSON.parse(adopting));
+  }, [adopting]);
+
   // Adopts the Stage's children, and the children of whichever frame is
   // connected next. The Stage is the host's only element child.
-  const adopting = JSON.stringify(attachOptions(particles));
   useEffect(() => {
     const element = host.current;
     if (!element || !adopt) return;
     let stageElement: Element | null = null;
-    let release: (() => void) | undefined;
     function follow() {
       const next = element!.firstElementChild;
       if (next === stageElement) return;
-      release?.();
-      release = undefined;
+      adoption.current?.();
+      adoption.current = null;
       stageElement = next;
       if (next instanceof HTMLElement) {
-        release = adoptChildren(next, JSON.parse(adopting));
+        adoption.current = adoptChildren(next, JSON.parse(options.current));
       }
     }
     follow();
@@ -120,9 +128,10 @@ export default function World({
     observer.observe(element, { childList: true });
     return () => {
       observer.disconnect();
-      release?.();
+      adoption.current?.();
+      adoption.current = null;
     };
-  }, [adopt, adopting]);
+  }, [adopt]);
 
   const connected = fillWith(stage);
 

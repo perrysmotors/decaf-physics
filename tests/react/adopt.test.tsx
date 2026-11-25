@@ -2,13 +2,14 @@
 import {
   adoptChildren,
   attachParticle,
+  getWorld,
   Particle,
   World,
   type Attachment,
 } from "decaf-physics/react";
 import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { fakeBrowser, translation } from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
@@ -215,6 +216,65 @@ test("each adopted particle's radius comes from its own size", () => {
   expect(translation(element("#b")).x).toBeGreaterThan(0);
   expect(translation(element("#c"))).toEqual({ x: 0, y: 0 });
   expect(translation(element("#d"))).toEqual({ x: 0, y: 0 });
+});
+
+test("changing adopt's options updates each adopted particle in place, where it is", async () => {
+  const scene = (mass: number) => (
+    <World data-world adopt={{ mass }} gravity={{ x: 0, y: 1000 }}>
+      <div id="a">a</div>
+    </World>
+  );
+  mount(scene(1));
+  for (let i = 0; i < 10; i++) browser.frame();
+  const [particle] = getWorld(element("[data-world]")!)!.particles;
+  const fallen = translation(element("#a"));
+  expect(fallen.y).toBeGreaterThan(5);
+
+  await rerender(scene(2));
+
+  expect(getWorld(element("[data-world]")!)!.particles[0]).toBe(particle);
+  expect(particle!.mass).toBe(2);
+  expect(translation(element("#a"))).toEqual(fallen);
+});
+
+test("a changed onCollide in adopt's options is the one called", async () => {
+  const first = vi.fn();
+  const second = vi.fn();
+  const scene = (onCollide: () => void) => (
+    <World data-world adopt={{ onCollide }}>
+      <div id="a">a</div>
+      <div id="b">b</div>
+    </World>
+  );
+  mount(scene(first));
+  await rerender(scene(second));
+
+  // a's text reflows wide enough to reach b.
+  browser.resize("#a", { x: 10, y: 140, width: 200, height: 20 });
+  for (let i = 0; i < 10; i++) browser.frame();
+
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalled();
+});
+
+test("adoptChildren's cleanup also carries an update", () => {
+  mount(<World data-world gravity={{ x: 0, y: 1000 }} />);
+  const world = element("[data-world]") as HTMLElement;
+  const child = document.createElement("div");
+  child.id = "a";
+  world.append(child);
+
+  const adoption = adoptChildren(world, { fixed: true });
+  for (let i = 0; i < 10; i++) browser.frame();
+  expect(translation(child)).toEqual({ x: 0, y: 0 });
+
+  adoption.update({});
+  for (let i = 0; i < 10; i++) browser.frame();
+  expect(translation(child).y).toBeGreaterThan(5);
+
+  adoption();
+  expect(child.hasAttribute("data-decaf-particle")).toBe(false);
+  expect(translation(child)).toEqual({ x: 0, y: 0 });
 });
 
 test("adopted children use the World's default particle options", () => {

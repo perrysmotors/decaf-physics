@@ -98,7 +98,7 @@ A `div` whose box is the World's bounds. Particles and Attractors anywhere insid
 | `onSettle`        | `() => void`                     | none       | Called when the World settles and its loop goes to sleep.                                                                                                                                                                                                 |
 | `onWake`          | `() => void`                     | none       | Called when input wakes a settled World.                                                                                                                                                                                                                  |
 
-Changing `drag`, `gravity`, `edges`, `collisions`, `name` or any pointer prop updates the running World in place; nothing is rebuilt. Changing `adopt`'s options adopts the children again with the new options.
+Changing `drag`, `gravity`, `edges`, `collisions`, `name` or any pointer prop updates the running World in place; nothing is rebuilt. Changing `adopt`'s options updates every adopted particle in place, where it is; only turning `adopt` off and on adopts the children afresh.
 
 ### `<Particle>`
 
@@ -152,10 +152,15 @@ The function `Particle` and adoption are built on, for code that is not a compon
 function adoptChildren(
   container: HTMLElement,
   options?: AttachOptions,
-): () => void;
+): Adoption;
+
+type Adoption = {
+  (): void;
+  update(options: AttachOptions): void;
+};
 ```
 
-Attaches each element child of `container` with `options`, and keeps doing so as children are added or removed. It goes one level deep, so a child's own contents always move together. A child that is, or contains, an element already attached (such as a `Particle`), or an `Attractor`, is skipped and keeps its own settings. Returns a cleanup that detaches every adopted child and stops watching. `<World adopt>` calls this on its own element.
+Attaches each element child of `container` with `options`, and keeps doing so as children are added or removed. It goes one level deep, so a child's own contents always move together. A child that is, or contains, an element already attached (such as a `Particle`), or an `Attractor`, is skipped and keeps its own settings. Returns a cleanup that detaches every adopted child and stops watching, so it can be returned from an effect as it is. The cleanup also carries `update`, which replaces the options of every adopted child in place, as `Attachment.update` does, and is used for children adopted later. `<World adopt>` calls this on its own element.
 
 ### `getWorld(elementOrName)`
 
@@ -195,7 +200,7 @@ A World starts in its own effect, after the effects of the components inside it,
 
 ### Types
 
-`WorldProps`, `ParticleProps`, `AttractorProps`, `AttractorOptions`, `AttachOptions`, `Attachment`, `Edges` (`"none" | "bounce" | "wrap"`) and `PointerMode` (`"none" | "attract" | "repel"`).
+`WorldProps`, `ParticleProps`, `AttractorProps`, `AttractorOptions`, `AttachOptions`, `Attachment`, `Adoption`, `Edges` (`"none" | "bounce" | "wrap"`) and `PointerMode` (`"none" | "attract" | "repel"`).
 
 ## API: `decaf-physics`
 
