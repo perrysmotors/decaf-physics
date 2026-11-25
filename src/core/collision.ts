@@ -14,14 +14,49 @@ const STIFFNESS = 0.25;
  */
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+export type CollideOptions = {
+  /**
+   * Called with both particles when a pair starts touching: once per contact,
+   * not on every Step they stay in contact.
+   */
+  onCollide?: (a: Particle, b: Particle) => void;
+};
+
 /**
- * Pushes overlapping particles apart, treating each one as a circle.
+ * Pushes overlapping particles apart, treating each one as a circle. The
+ * correction is shared by mass and spread over a few Steps; fixed particles
+ * never move, and particles with `collides` off are left out.
+ *
+ * The options are read on every Step, so the callback can be swapped at any
+ * time.
  */
-export function collide(): Constraint {
+export function collide(options: CollideOptions = {}): Constraint {
   // How many coincident pairs this Constraint has separated, which picks the
   // direction for the next. Counting keeps it deterministic without drawing
   // on the World's random numbers.
   let coincident = 0;
+
+  // Steps are counted so each touching pair can be stamped with the last Step
+  // it touched on. A pair touching now that was not touching on the Step
+  // before has just started, which is a Collision. A pair whose particles were
+  // removed or opted out simply misses a stamp, so nothing needs tidying up,
+  // and the weak maps let go of particles that are gone for good.
+  let steps = 0;
+  const touched = new WeakMap<Particle, WeakMap<Particle, number>>();
+
+  function stamp(a: Particle, b: Particle): void {
+    let stamps = touched.get(a);
+    if (!stamps) touched.set(a, (stamps = new WeakMap()));
+    stamps.set(b, steps);
+  }
+
+  function touch(a: Particle, b: Particle): void {
+    const startedTouching = touched.get(a)?.get(b) !== steps - 1;
+    // Stamped both ways round, since pairs may be visited in either order.
+    stamp(a, b);
+    stamp(b, a);
+    if (startedTouching) options.onCollide?.(a, b);
+  }
 
   function separate(a: Particle, b: Particle): void {
     let dx = b.x - a.x;
@@ -29,6 +64,7 @@ export function collide(): Constraint {
     const reach = a.radius + b.radius;
     let distance = Math.hypot(dx, dy);
     if (distance >= reach) return;
+    touch(a, b);
     if (a.fixed && b.fixed) return;
     const push = (reach - distance) * STIFFNESS;
 
@@ -54,6 +90,7 @@ export function collide(): Constraint {
   const colliding: Particle[] = [];
 
   return (world) => {
+    steps++;
     // Read fresh every Step, so particles can be added, removed or opted out
     // at any time.
     colliding.length = 0;

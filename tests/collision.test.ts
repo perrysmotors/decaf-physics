@@ -1,4 +1,10 @@
-import { collide, createParticle, createWorld, step } from "decaf-physics";
+import {
+  collide,
+  createParticle,
+  createWorld,
+  gravity,
+  step,
+} from "decaf-physics";
 import type { Particle, ParticleOptions } from "decaf-physics";
 import { expect, test } from "vitest";
 
@@ -178,4 +184,87 @@ test("adding and removing particles mid-simulation misses no pairs", () => {
   // its pair was checked.
   expect(first.x).toBeLessThan(start);
   expect(newcomer.x).toBeGreaterThan(newcomerBefore);
+});
+
+test("a Collision is reported once when a pair starts touching, and again only after they part", () => {
+  // Two fixed particles that overlap stay touching for as long as they are
+  // left there.
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10, fixed: true },
+    { x: 15, y: 0, radius: 10, fixed: true },
+  );
+  const [a, b] = particles as [Particle, Particle];
+  const collisions: [Particle, Particle][] = [];
+  world.constraints.push(
+    collide({ onCollide: (a, b) => collisions.push([a, b]) }),
+  );
+
+  for (let i = 0; i < 60; i++) step(world, dt);
+  expect(collisions).toEqual([[a, b]]);
+
+  // Parted for one Step, then together again: a second contact.
+  b.x = b.px = 50;
+  step(world, dt);
+  b.x = b.px = 15;
+  for (let i = 0; i < 60; i++) step(world, dt);
+  expect(collisions).toEqual([
+    [a, b],
+    [a, b],
+  ]);
+});
+
+test("a particle resting on another reports no more Collisions while it rests", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10, fixed: true },
+    { x: 0, y: -30, radius: 10 },
+  );
+  const [floor, ball] = particles as [Particle, Particle];
+  let collisions = 0;
+  world.forces.push(gravity({ x: 0, y: 500 }));
+  world.constraints.push(collide({ onCollide: () => collisions++ }));
+
+  // The ball lands, bounces, and settles on top.
+  for (let i = 0; i < 100; i++) step(world, dt);
+  const landings = collisions;
+  expect(landings).toBeGreaterThan(0);
+
+  // Many Steps in resting contact add nothing.
+  for (let i = 0; i < 300; i++) {
+    step(world, dt);
+    expect(gap(floor, ball)).toBeLessThan(0);
+  }
+  expect(collisions).toBe(landings);
+});
+
+test("no Collision is reported for particles that never touch", () => {
+  const { world } = worldWith(
+    { x: 0, y: 0, radius: 10 },
+    { x: 20, y: 0, radius: 10 },
+    { x: 40, y: 0, radius: 10, collides: false },
+    { x: 45, y: 0, radius: 10 },
+  );
+  let collisions = 0;
+  world.constraints.push(collide({ onCollide: () => collisions++ }));
+
+  for (let i = 0; i < 10; i++) step(world, dt);
+
+  // The first two only just meet, and the last overlaps one that opted out.
+  expect(collisions).toBe(0);
+});
+
+test("the on-collide callback is read live on every Step", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10 },
+    { x: 100, y: 0, radius: 10 },
+  );
+  const [, mover] = particles as [Particle, Particle];
+  const options: { onCollide?: () => void } = {};
+  world.constraints.push(collide(options));
+  let collisions = 0;
+  options.onCollide = () => collisions++;
+
+  mover.x = mover.px = 15;
+  step(world, dt);
+
+  expect(collisions).toBe(1);
 });
