@@ -9,3 +9,5 @@ export type { AttractOptions } from "./attract.js";
 export { wander } from "./wander.js";
 export type { WanderOptions } from "./wander.js";
 export { isStill } from "./stillness.js";
+export { advance, createTimestep } from "./timestep.js";
+export type { Timestep, TimestepOptions } from "./timestep.js";
