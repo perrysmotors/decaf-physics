@@ -76,6 +76,20 @@ export function fakeBrowser() {
   }
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
 
+  // Mutation observers are jsdom's own, counted while they observe.
+  const mutationObservers = new Set<MutationObserver>();
+  class CountedMutationObserver extends MutationObserver {
+    override observe(target: Node, options?: MutationObserverInit) {
+      mutationObservers.add(this);
+      super.observe(target, options);
+    }
+    override disconnect() {
+      mutationObservers.delete(this);
+      super.disconnect();
+    }
+  }
+  vi.stubGlobal("MutationObserver", CountedMutationObserver);
+
   // Layout boxes, in viewport coordinates, found by CSS selector so they can
   // be given before React has rendered anything. As in a browser, an
   // element's box includes any `translate` written on it.
@@ -187,6 +201,8 @@ export function fakeBrowser() {
     leftRunning,
     setTabHidden,
     frameQueued: () => frames.size > 0,
+    /** How many mutation observers are observing. */
+    mutationObservers: () => mutationObservers.size,
   };
 }
 

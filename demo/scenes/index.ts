@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { Adoption } from "./Adoption.js";
 import { Falling } from "./Falling.js";
 import { Attraction } from "./Attraction.js";
 import { PointerRepel } from "./PointerRepel.js";
@@ -43,5 +44,12 @@ export const scenes: Scene[] = [
     about:
       "An Attractor rides an element moved by a CSS animation, dragging particles round after it.",
     Scene: Orbit,
+  },
+  {
+    id: "adoption",
+    title: "Adoption",
+    about:
+      "The World adopts its direct children: text, cards and a link fall as particles with no wrapper each, sized by their own boxes. The dark circle is an explicit fixed Particle, skipped by adoption.",
+    Scene: Adoption,
   },
 ];
