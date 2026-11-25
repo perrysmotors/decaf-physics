@@ -92,3 +92,28 @@ nav a[aria-current="true"] {
   font-weight: 600;
   user-select: none;
 }
+
+/* Tethered: chips spaced so their collision circles do not touch at Home. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 48px);
+  justify-content: center;
+  gap: 40px;
+  padding: 48px 32px 24px;
+}
+
+.wanderer {
+  margin: 0 auto;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+
+.status {
+  font-variant-numeric: tabular-nums;
+}

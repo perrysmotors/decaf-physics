@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { Falling } from "./Falling.js";
+import { Tethered } from "./Tethered.js";
 
 export type Scene = {
   /** Used in the address, as `#id`. */
@@ -19,5 +20,12 @@ export const scenes: Scene[] = [
     about:
       "Particles of different sizes fall under gravity, collide and bounce inside the World's edges.",
     Scene: Falling,
+  },
+  {
+    id: "tethered",
+    title: "Tethered",
+    about:
+      "Chips tethered to their Home spring back after the wandering ball pushes past. Stop the ball and the World settles and sleeps.",
+    Scene: Tethered,
   },
 ];
