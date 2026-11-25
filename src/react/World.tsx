@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import type { PointerMode } from "./pointer.js";
 import { WORLD_ATTRIBUTE } from "./registry.js";
 import {
   startWorld,
@@ -18,6 +19,12 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   collisions?: boolean;
   /** A name that Attractors and Particles outside the World element can find it by. */
   name?: string;
+  /** A force that follows the mouse, or a finger while it is down. Defaults to none. */
+  pointer?: PointerMode;
+  /** The pointer's pull or push at its centre, in px/s². Defaults to 2000. */
+  pointerStrength?: number;
+  /** How far the pointer reaches, in px. Defaults to 150. */
+  pointerRadius?: number;
 };
 
 const NO_GRAVITY = { x: 0, y: 0 };
@@ -33,12 +40,26 @@ export function World({
   edges = "bounce",
   collisions = true,
   name,
+  pointer = "none",
+  pointerStrength = 2000,
+  pointerRadius = 150,
   children,
   ...rest
 }: WorldProps) {
   const ref = useRef<HTMLDivElement>(null);
   const world = useRef<RunningWorld>(null);
-  const settings: WorldSettings = { drag, gravity, edges, collisions, name };
+  const settings: WorldSettings = {
+    drag,
+    gravity,
+    edges,
+    collisions,
+    name,
+    pointer: {
+      mode: pointer,
+      strength: pointerStrength,
+      radius: pointerRadius,
+    },
+  };
 
   // Started with the settings of the render that mounted it; later changes
   // arrive through the effect after this one.
@@ -56,7 +77,17 @@ export function World({
   // A changed prop mutates the running World; nothing is rebuilt.
   useEffect(() => {
     world.current?.update(settings);
-  }, [drag, gravity.x, gravity.y, edges, collisions, name]);
+  }, [
+    drag,
+    gravity.x,
+    gravity.y,
+    edges,
+    collisions,
+    name,
+    pointer,
+    pointerStrength,
+    pointerRadius,
+  ]);
 
   return (
     <div {...rest} {...{ [WORLD_ATTRIBUTE]: "" }} ref={ref}>

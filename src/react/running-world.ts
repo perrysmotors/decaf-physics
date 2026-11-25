@@ -14,6 +14,7 @@ import {
   type World,
 } from "decaf-physics";
 import { startLoop, type Loop } from "./loop.js";
+import { startPointer, type PointerSettings } from "./pointer.js";
 import { closeWorld, openWorld } from "./registry.js";
 
 /** What happens at the World's bounds: nothing, bounce or wrap. */
@@ -27,7 +28,11 @@ export type WorldSettings = {
   collisions: boolean;
   /** Registers the World under this name too, for elements outside it. */
   name?: string;
+  /** The built-in pointer force. Defaults to none. */
+  pointer?: PointerSettings;
 };
+
+const NO_POINTER: PointerSettings = { mode: "none", strength: 0, radius: 0 };
 
 /** One element attached to a World, as the World sees it. */
 export type Attached = {
@@ -124,12 +129,18 @@ export function startWorld(
 
   const timestep = createTimestep();
   const frameCallbacks = new Set<() => void>();
+  function everyFrame(callback: () => void) {
+    frameCallbacks.add(callback);
+    return () => frameCallbacks.delete(callback);
+  }
   function frame(elapsed: number) {
     for (const callback of frameCallbacks) callback();
     const fraction = advance(timestep, elapsed, (dt) => step(engine, dt));
     for (const attached of attachments) attached.show(fraction);
   }
   const loop: Loop | undefined = still ? undefined : startLoop(element, frame);
+  // Nothing moves when still, so the pointer is not listened to.
+  const pointer = still ? undefined : startPointer(element, engine, everyFrame);
 
   const running: RunningWorld = {
     engine,
@@ -157,20 +168,19 @@ export function startWorld(
       settings.gravity.y = next.gravity.y;
       settings.edges = next.edges;
       settings.collisions = next.collisions;
+      pointer?.update(next.pointer ?? NO_POINTER);
       if (next.name !== name) {
         if (name) closeWorld(name, running);
         name = next.name;
         if (name) openWorld(name, running);
       }
     },
-    everyFrame(callback) {
-      frameCallbacks.add(callback);
-      return () => frameCallbacks.delete(callback);
-    },
+    everyFrame,
     stop() {
       closeWorld(element, running);
       if (name) closeWorld(name, running);
       loop?.stop();
+      pointer?.stop();
       resizes.disconnect();
     },
   };
