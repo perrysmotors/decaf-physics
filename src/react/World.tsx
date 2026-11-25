@@ -6,6 +6,7 @@ import {
   type RunningWorld,
   type WorldSettings,
 } from "./running-world.js";
+import type { WorldEvents } from "./settling.js";
 
 export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   /** How quickly particles slow down. Zero is none. Defaults to 1. */
@@ -16,7 +17,7 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   edges?: Edges;
   /** Whether particles collide with each other. Defaults to true. */
   collisions?: boolean;
-};
+} & WorldEvents;
 
 const NO_GRAVITY = { x: 0, y: 0 };
 
@@ -30,6 +31,8 @@ export function World({
   gravity = NO_GRAVITY,
   edges = "bounce",
   collisions = true,
+  onSettle,
+  onWake,
   children,
   ...rest
 }: WorldProps) {
@@ -37,11 +40,19 @@ export function World({
   const world = useRef<RunningWorld>(null);
   const settings: WorldSettings = { drag, gravity, edges, collisions };
 
+  // The latest callbacks, kept up to date without waking the World.
+  const events = useRef<WorldEvents>({});
+  useEffect(() => {
+    events.current = { onSettle, onWake };
+  });
+
   // Started with the settings of the render that mounted it; later changes
   // arrive through the effect after this one.
   useEffect(() => {
     const running = startWorld(ref.current!, settings, {
       still: prefersReducedMotion(),
+      onSettle: () => events.current.onSettle?.(),
+      onWake: () => events.current.onWake?.(),
     });
     world.current = running;
     return () => {

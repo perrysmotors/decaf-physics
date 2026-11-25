@@ -17,6 +17,7 @@ import {
 } from "decaf-physics";
 import { startLoop, type Loop } from "./loop.js";
 import { closeWorld, openWorld } from "./registry.js";
+import { watchSettling, type WorldEvents } from "./settling.js";
 
 /** What happens at the World's bounds: nothing, bounce or wrap. */
 export type Edges = "none" | "bounce" | "wrap";
@@ -45,6 +46,10 @@ export type Attached = {
   show(fraction: number): void;
   /** Puts the element back in its layout position. */
   hide(): void;
+  /** Whether the particle moves by itself (wanders), so the World never settles. */
+  readonly restless: boolean;
+  /** Called once when the particle starts touching another. */
+  collided(): void;
 };
 
 export type RunningWorld = {
@@ -55,6 +60,13 @@ export type RunningWorld = {
   /** Changes settings in place; nothing is rebuilt. */
   update(settings: WorldSettings): void;
   stop(): void;
+  /** Input arrived: a settled World wakes. Call it for anything that moves particles. */
+  wake(): void;
+  /**
+   * Keeps the World awake, never settling, until the returned release is
+   * called, as for a moving Attractor or a held particle. Holders are counted.
+   */
+  keepAwake(): () => void;
 };
 
 /**
@@ -65,7 +77,7 @@ export type RunningWorld = {
 export function startWorld(
   element: HTMLElement,
   initial: WorldSettings,
-  { still = false } = {},
+  { still = false, ...events }: { still?: boolean } & WorldEvents = {},
 ): RunningWorld {
   // A fresh seed per mount: chosen here, in an effect, never during render.
   const engine = createWorld({ seed: Math.floor(Math.random() * 2 ** 32) });
@@ -79,7 +91,15 @@ export function startWorld(
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
   engine.forces.push(gravity(settings.gravity));
-  const collisions = collide();
+  const collisions = collide({
+    onCollide(a, b) {
+      for (const attached of attachments) {
+        if (attached.particle === a || attached.particle === b) {
+          attached.collided();
+        }
+      }
+    },
+  });
   const bounce = edges(bounds, "bounce");
   const wrap = edges(bounds, "wrap");
   engine.constraints.push((world, dt) => {
@@ -122,6 +142,7 @@ export function startWorld(
         remeasure(attached);
       }
     }
+    settling.wake();
   });
   resizes.observe(element);
   measureBounds();
@@ -130,8 +151,13 @@ export function startWorld(
   function frame(elapsed: number) {
     const fraction = advance(timestep, elapsed, (dt) => step(engine, dt));
     for (const attached of attachments) attached.show(fraction);
+    settling.check(elapsed);
   }
   const loop: Loop | undefined = still ? undefined : startLoop(element, frame);
+  let stopped = false;
+  const settling = watchSettling(engine, loop, events, () =>
+    [...attachments].some((attached) => attached.restless),
+  );
 
   const running: RunningWorld = {
     engine,
@@ -145,6 +171,7 @@ export function startWorld(
       particle.y = particle.py = home.y;
       engine.particles.push(particle);
       resizes.observe(attached.element);
+      settling.wake();
     },
     remove(attached) {
       if (!attachments.delete(attached)) return;
@@ -152,6 +179,8 @@ export function startWorld(
       if (index >= 0) engine.particles.splice(index, 1);
       resizes.unobserve(attached.element);
       attached.hide();
+      // Others may now have room to move; but a World stopping stays asleep.
+      if (!stopped) settling.wake();
     },
     update(next) {
       engine.drag = next.drag;
@@ -159,8 +188,12 @@ export function startWorld(
       settings.gravity.y = next.gravity.y;
       settings.edges = next.edges;
       settings.collisions = next.collisions;
+      settling.wake();
     },
+    wake: () => settling.wake(),
+    keepAwake: () => settling.keepAwake(),
     stop() {
+      stopped = true;
       closeWorld(element, running);
       loop?.stop();
       resizes.disconnect();

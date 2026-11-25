@@ -1,10 +1,14 @@
 // One animation-frame loop per World. It runs only while the World element is
 // on screen and the tab is visible, so a page with a World out of sight costs
-// nothing.
+// nothing. It can also be put to sleep, as when the World has settled.
 
 export type Loop = {
   /** Stops the loop for good, letting go of every frame and listener. */
   stop(): void;
+  /** Asks for no more frames until woken, as when the World has settled. */
+  sleep(): void;
+  /** Runs again after sleeping, if the World is in view. */
+  wake(): void;
 };
 
 /**
@@ -18,6 +22,7 @@ export function startLoop(
 ): Loop {
   let inView = true;
   let tabVisible = document.visibilityState !== "hidden";
+  let asleep = false;
   let request: number | undefined;
   let last: number | undefined;
 
@@ -32,7 +37,7 @@ export function startLoop(
   // Asks for a frame if the loop should be running, or cancels the one
   // asked for if not.
   function resume() {
-    if (inView && tabVisible) {
+    if (inView && tabVisible && !asleep) {
       request ??= requestAnimationFrame(run);
       return;
     }
@@ -61,6 +66,14 @@ export function startLoop(
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (request !== undefined) cancelAnimationFrame(request);
       request = undefined;
+    },
+    sleep() {
+      asleep = true;
+      resume();
+    },
+    wake() {
+      asleep = false;
+      resume();
     },
   };
 }

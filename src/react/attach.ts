@@ -3,7 +3,7 @@
 // calls this; measuring and registering happen nowhere else.
 
 import { createParticle, tether, wander } from "decaf-physics";
-import { enterWorld, exitWorld, worldKeyFor } from "./registry.js";
+import { enterWorld, exitWorld, findWorld, worldKeyFor } from "./registry.js";
 import type { Attached } from "./running-world.js";
 
 export type AttachOptions = {
@@ -22,6 +22,12 @@ export type AttachOptions = {
    * the default, is off.
    */
   tether?: number;
+  /**
+   * Called when the particle starts touching another: once per contact, not
+   * on every frame they stay touching. It is called from the World's loop,
+   * outside React, and causes no render by itself.
+   */
+  onCollide?: () => void;
 };
 
 export type Attachment = {
@@ -106,6 +112,12 @@ export function attachParticle(
     hide() {
       write(0, 0);
     },
+    get restless() {
+      return drift.strength !== 0;
+    },
+    collided() {
+      current.onCollide?.();
+    },
   };
 
   apply();
@@ -117,6 +129,7 @@ export function attachParticle(
     update(options) {
       current = options;
       apply();
+      if (key) findWorld(key)?.wake();
     },
     detach() {
       if (key) exitWorld(key, attached);

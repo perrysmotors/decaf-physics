@@ -23,12 +23,20 @@ export function Particle({
   fixed,
   wander,
   tether,
+  onCollide,
   style,
   children,
   ...rest
 }: ParticleProps) {
   const ref = useRef<HTMLDivElement>(null);
   const attachment = useRef<Attachment>(null);
+
+  // The latest callback, kept up to date without waking the World.
+  const collided = useRef(onCollide);
+  useEffect(() => {
+    collided.current = onCollide;
+  });
+
   const options: AttachOptions = {
     mass,
     radius,
@@ -36,6 +44,7 @@ export function Particle({
     fixed,
     wander,
     tether,
+    onCollide: () => collided.current?.(),
   };
 
   // Attached with the options of the render that mounted it; later changes
