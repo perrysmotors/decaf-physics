@@ -1,4 +1,10 @@
-import { createParticle, createWorld, spring, step } from "decaf-physics";
+import {
+  createParticle,
+  createWorld,
+  spring,
+  step,
+  tether,
+} from "decaf-physics";
 import { expect, test } from "vitest";
 
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
@@ -91,4 +97,55 @@ test("a spring's length defaults to the distance when made, and its options are 
   const before = distance(a, b);
   step(world, 1 / 60);
   expect(distance(a, b)).toBeCloseTo(before, 3);
+});
+
+test("a tethered particle that is displaced returns to its Home", () => {
+  const world = createWorld();
+  const home = { x: 100, y: 50 };
+  const particle = createParticle({ x: 100, y: 50 });
+  world.particles.push(particle);
+  world.constraints.push(tether(particle, home, { stiffness: 8 }));
+
+  // Pushed away and sent off at speed.
+  particle.x = 160;
+  particle.y = 10;
+  particle.px = 150;
+  particle.py = 20;
+  for (let i = 0; i < 600; i++) step(world, 1 / 60);
+
+  expect(particle.x).toBeCloseTo(100, 3);
+  expect(particle.y).toBeCloseTo(50, 3);
+});
+
+test("a tether's Home and stiffness are read live on every Step", () => {
+  const world = createWorld({ drag: 2 });
+  const home = { x: 0, y: 0 };
+  const options = { stiffness: 8 };
+  const particle = createParticle();
+  world.particles.push(particle);
+  world.constraints.push(tether(particle, home, options));
+
+  home.x = 40;
+  home.y = -30;
+  for (let i = 0; i < 600; i++) step(world, 1 / 60);
+  expect(particle.x).toBeCloseTo(40, 3);
+  expect(particle.y).toBeCloseTo(-30, 3);
+
+  // Zero stiffness turns the tether off.
+  options.stiffness = 0;
+  home.x = 500;
+  step(world, 1 / 60);
+  expect(particle.x).toBeCloseTo(40, 3);
+});
+
+test("a tether never moves a fixed particle", () => {
+  const world = createWorld();
+  const particle = createParticle({ x: 10, y: 20, fixed: true });
+  world.particles.push(particle);
+  world.constraints.push(tether(particle, { x: 90, y: 90 }, { stiffness: 8 }));
+
+  for (let i = 0; i < 10; i++) step(world, 1 / 60);
+
+  expect(particle.x).toBe(10);
+  expect(particle.y).toBe(20);
 });

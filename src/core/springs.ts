@@ -53,6 +53,31 @@ export function spring(
   };
 }
 
+export type TetherOptions = {
+  /** As for a spring: how quickly the particle is pulled home. Zero is off. */
+  stiffness?: number;
+};
+
+/**
+ * A spring of no length between a particle and its Home, so it returns after
+ * being pushed. A fixed particle is never moved.
+ *
+ * The home and options objects are read on every Step, so move the home to
+ * move where the particle returns to.
+ */
+export function tether(
+  particle: Particle,
+  home: { x: number; y: number },
+  options: TetherOptions = {},
+): Constraint {
+  return (_world, dt) => {
+    if (particle.fixed) return;
+    const amount = correction(options.stiffness, dt);
+    particle.x += (home.x - particle.x) * amount;
+    particle.y += (home.y - particle.y) * amount;
+  };
+}
+
 /** The fraction of the gap to close this Step. */
 function correction(stiffness = 10, dt: number): number {
   return stiffness > 0 ? 1 - Math.exp(-stiffness * dt) : 0;

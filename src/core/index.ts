@@ -6,5 +6,5 @@ export { step } from "./step.js";
 export { gravity } from "./forces.js";
 export { edges } from "./edges.js";
 export type { Bounds, EdgeMode } from "./edges.js";
-export { spring } from "./springs.js";
-export type { SpringOptions } from "./springs.js";
+export { spring, tether } from "./springs.js";
+export type { SpringOptions, TetherOptions } from "./springs.js";
