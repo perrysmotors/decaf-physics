@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022"],
+    "module": "nodenext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "noEmit": true,
+    "paths": {
+      "decaf-physics": ["./src/core/index.ts"],
+      "decaf-physics/react": ["./src/react/index.ts"]
+    }
+  },
+  "include": ["src", "tests", "vitest.config.ts"]
+}
