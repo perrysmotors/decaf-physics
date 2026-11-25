@@ -28,11 +28,26 @@ function separate(a: Particle, b: Particle): void {
   const distance = Math.hypot(dx, dy);
   if (distance >= reach) return;
 
+  if (a.fixed && b.fixed) return;
+  const shareA = shareOf(a, b);
+  const shareB = 1 - shareA;
+
   const push = (reach - distance) * STIFFNESS;
   const nx = dx / distance;
   const ny = dy / distance;
-  a.x -= nx * push * 0.5;
-  a.y -= ny * push * 0.5;
-  b.x += nx * push * 0.5;
-  b.y += ny * push * 0.5;
+  a.x -= nx * push * shareA;
+  a.y -= ny * push * shareA;
+  b.x += nx * push * shareB;
+  b.y += ny * push * shareB;
+}
+
+/**
+ * The share of a correction that `a` takes, from 0 to 1; `b` takes the rest.
+ * The lighter particle moves further, and a fixed one leaves it all to the
+ * other.
+ */
+function shareOf(a: Particle, b: Particle): number {
+  if (a.fixed) return 0;
+  if (b.fixed) return 1;
+  return b.mass / (a.mass + b.mass);
 }

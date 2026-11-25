@@ -36,3 +36,56 @@ test("overlapping particles push apart gradually, not in one jump", () => {
   expect(a.x).toBeLessThan(0);
   expect(b.x).toBeGreaterThan(12);
 });
+
+test("mass decides how the correction is shared", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10, mass: 3 },
+    { x: 12, y: 0, radius: 10, mass: 1 },
+  );
+  const [heavy, light] = particles as [Particle, Particle];
+  world.constraints.push(collide());
+
+  step(world, dt);
+
+  // Three times the mass, a third of the distance.
+  expect(heavy.x).toBeLessThan(0);
+  expect(light.x - 12).toBeCloseTo(-heavy.x * 3, 10);
+});
+
+test("a fixed particle never moves and the other takes the whole correction", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10, fixed: true },
+    { x: 12, y: 0, radius: 10, mass: 1 },
+    // Even far heavier than what it is fixed against.
+    { x: -12, y: 0, radius: 10, mass: 1000 },
+  );
+  const [fixed, light, heavy] = particles as [Particle, Particle, Particle];
+  world.constraints.push(collide());
+
+  step(world, dt);
+  const lightMoved = light.x - 12;
+  const heavyMoved = heavy.x + 12;
+  expect(lightMoved).toBeGreaterThan(0);
+  expect(heavyMoved).toBeCloseTo(-lightMoved, 10);
+
+  for (let i = 0; i < 60; i++) step(world, dt);
+  expect(fixed.x).toBe(0);
+  expect(fixed.y).toBe(0);
+  expect(gap(fixed, light)).toBeGreaterThanOrEqual(0);
+  expect(gap(fixed, heavy)).toBeGreaterThanOrEqual(0);
+});
+
+test("two fixed particles that overlap both stay put", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10, fixed: true },
+    { x: 5, y: 0, radius: 10, fixed: true },
+  );
+  world.constraints.push(collide());
+
+  step(world, dt);
+
+  expect(particles.map(({ x, y }) => [x, y])).toEqual([
+    [0, 0],
+    [5, 0],
+  ]);
+});
