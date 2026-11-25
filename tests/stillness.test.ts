@@ -2,7 +2,7 @@ import * as engine from "decaf-physics";
 import { createParticle, createWorld, isStill, step } from "decaf-physics";
 import { expect, test } from "vitest";
 
-test("a World whose particles are at rest is still", () => {
+test("a World whose particles are not moving is still", () => {
   const world = createWorld();
   world.particles.push(createParticle({ x: 1 }), createParticle({ x: 2 }));
   step(world, 1 / 60);

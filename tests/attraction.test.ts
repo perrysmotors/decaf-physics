@@ -1,7 +1,7 @@
 import { attract, createParticle, createWorld, step } from "decaf-physics";
 import { expect, test } from "vitest";
 
-/** The distance a particle at rest moves in one Step of `dt` under `attract`. */
+/** The distance a particle starting still moves in one Step of `dt` under `attract`. */
 function firstStepPull(
   distance: number,
   options: { strength: number; radius: number },
@@ -31,7 +31,7 @@ test("attraction pulls a particle towards its target", () => {
 
 test("the pull is strongest at the centre, fades linearly to zero at the radius, and is nothing beyond", () => {
   const options = { strength: 100, radius: 100 };
-  // With dt = 0.1 s, a pull of a px/s² moves a particle at rest a/100 px.
+  // With dt = 0.1 s, a pull of a px/s² moves a particle starting still a/100 px.
   expect(firstStepPull(1, options)).toBeCloseTo(0.99, 10);
   expect(firstStepPull(25, options)).toBeCloseTo(0.75, 10);
   expect(firstStepPull(50, options)).toBeCloseTo(0.5, 10);

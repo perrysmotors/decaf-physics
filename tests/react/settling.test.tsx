@@ -41,10 +41,10 @@ function frames(count: number) {
 
 const element = (selector: string) => document.querySelector(selector);
 
-// One second of frames is plenty for a World at rest to settle.
+// One second of frames is plenty for a World with nothing moving to settle.
 const SETTLE = 60;
 
-test("a World at rest settles after about half a second and asks for no more frames", () => {
+test("a World with nothing moving settles after about half a second and asks for no more frames", () => {
   const onSettle = vi.fn();
   mount(
     <World data-world onSettle={onSettle}>

@@ -125,7 +125,7 @@ test("changing a Particle's option keeps the particle where it is", () => {
   rerender(scene(2));
   browser.frame();
 
-  // A recreated particle would start again from its Home, at rest.
+  // A recreated particle would start again from its Home, not moving.
   expect(translation(element("#a")).y).toBeGreaterThan(before);
 });
 
