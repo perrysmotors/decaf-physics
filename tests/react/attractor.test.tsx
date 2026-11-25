@@ -71,6 +71,23 @@ test("a World adopting its children leaves an Attractor alone", () => {
   expect((element("#target") as HTMLElement).style.translate).toBe("");
 });
 
+test("a World adopting its children leaves a child holding an Attractor alone", () => {
+  // As Framer renders a code component instance: inside a container of its own.
+  mount(
+    <World data-world adopt>
+      <div id="a">a</div>
+      <div id="holder">
+        <Attractor id="target" strength={2000} radius={200} />
+      </div>
+    </World>,
+  );
+  frames(10);
+
+  expect(getWorld(element("[data-world]")!)!.particles).toHaveLength(1);
+  expect(translation(element("#a")).x).toBeGreaterThan(1);
+  expect((element("#holder") as HTMLElement).style.translate).toBe("");
+});
+
 describe("outside its World", () => {
   test.each([
     ["", (ui: ReactNode) => ui],

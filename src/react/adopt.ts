@@ -14,7 +14,7 @@ import { ATTRACTOR_ATTRIBUTE } from "./Attractor.js";
  * Attaches each element child of `container` as a particle with `options`,
  * one level deep, and keeps doing so as children are added or removed. Each
  * adopted element is moved itself. A child that is, or contains, an element
- * already attached is skipped and keeps its own settings.
+ * already attached, or an Attractor, is skipped and keeps its own settings.
  *
  * Call it from an effect, never during render. Returns a cleanup that
  * detaches every adopted child and stops watching.
@@ -27,9 +27,10 @@ export function adoptChildren(
 
   function adopt(child: Element) {
     if (!(child instanceof HTMLElement) || adopted.has(child)) return;
-    if (isOrHoldsParticle(child)) return;
-    // An Attractor pulls; it is never a particle itself.
-    if (child.hasAttribute(ATTRACTOR_ATTRIBUTE)) return;
+    if (isOrHolds(child, PARTICLE_ATTRIBUTE)) return;
+    // An Attractor pulls; it is never a particle itself, nor is a child
+    // holding one, as Framer's container round a component instance is.
+    if (isOrHolds(child, ATTRACTOR_ATTRIBUTE)) return;
     adopted.set(child, attachParticle(child, options));
   }
 
@@ -84,7 +85,7 @@ export function adoptChildren(
   };
 }
 
-function isOrHoldsParticle(element: Element): boolean {
-  const selector = `[${PARTICLE_ATTRIBUTE}]`;
+function isOrHolds(element: Element, attribute: string): boolean {
+  const selector = `[${attribute}]`;
   return element.matches(selector) || element.querySelector(selector) !== null;
 }
