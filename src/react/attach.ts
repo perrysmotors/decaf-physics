@@ -80,10 +80,13 @@ export function attachParticle(
       return moved;
     },
     show(fraction) {
+      // A fixed particle is not stepped, so its previous position says
+      // nothing about where it has been: it is shown where it is.
+      const blend = particle.fixed ? 1 : fraction;
+      const x = particle.px + (particle.x - particle.px) * blend - home.x;
+      const y = particle.py + (particle.y - particle.py) * blend - home.y;
       // Rounded to a hundredth of a pixel, so a resting element is not
       // written to at all.
-      const x = particle.px + (particle.x - particle.px) * fraction - home.x;
-      const y = particle.py + (particle.y - particle.py) * fraction - home.y;
       write(Math.round(x * 100) / 100, Math.round(y * 100) / 100);
     },
     hide() {
