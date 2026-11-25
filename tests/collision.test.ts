@@ -89,3 +89,46 @@ test("two fixed particles that overlap both stay put", () => {
     [5, 0],
   ]);
 });
+
+test("particles at exactly the same position separate the same way every time, with no NaN", () => {
+  const run = () => {
+    const { world, particles } = worldWith(
+      { x: 50, y: 50, radius: 10 },
+      { x: 50, y: 50, radius: 10 },
+      { x: 50, y: 50, radius: 10 },
+    );
+    world.constraints.push(collide());
+    for (let i = 0; i < 60; i++) step(world, dt);
+    return particles;
+  };
+
+  const particles = run();
+  const [a, b, c] = particles as [Particle, Particle, Particle];
+  expect(particles.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(
+    true,
+  );
+  expect(gap(a, b)).toBeGreaterThanOrEqual(0);
+  expect(gap(a, c)).toBeGreaterThanOrEqual(0);
+  expect(gap(b, c)).toBeGreaterThanOrEqual(0);
+  expect(run().map(({ x, y }) => [x, y])).toEqual(
+    particles.map(({ x, y }) => [x, y]),
+  );
+});
+
+test("zero mass and zero radius produce finite numbers", () => {
+  const { world, particles } = worldWith(
+    { x: 0, y: 0, radius: 10, mass: 0 },
+    { x: 5, y: 0, radius: 10, mass: 0 },
+    { x: 5, y: 0, radius: 10, mass: 1 },
+    { x: 3, y: 3, radius: 0 },
+    { x: 3, y: 3, radius: 0, mass: 0 },
+    { x: 0, y: 0, radius: 0, mass: 0 },
+  );
+  world.constraints.push(collide());
+
+  for (let i = 0; i < 60; i++) step(world, dt);
+
+  expect(particles.flatMap(({ x, y }) => [x, y]).every(Number.isFinite)).toBe(
+    true,
+  );
+});
