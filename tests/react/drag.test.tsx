@@ -85,6 +85,20 @@ test("a held particle follows the pointer exactly, and falls once released", () 
   expect(released.y).toBeGreaterThan(-45);
 });
 
+test("in a still World a draggable particle is not picked up", () => {
+  mount(
+    <World data-world still>
+      <Particle id="a" draggable>
+        a
+      </Particle>
+    </World>,
+  );
+
+  pointer(element("#a"), "pointerdown", 200, 150);
+
+  expect(browser.leftRunning().listeners).toBe(0);
+});
+
 test.each([
   ["", (ui: ReactNode) => ui],
   [" under StrictMode", (ui: ReactNode) => <StrictMode>{ui}</StrictMode>],

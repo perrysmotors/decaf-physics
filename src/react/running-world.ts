@@ -62,6 +62,8 @@ export type Attached = {
 export type RunningWorld = {
   readonly engine: World;
   readonly element: HTMLElement;
+  /** Whether the World runs no simulation, leaving everything in layout. */
+  readonly still: boolean;
   add(attached: Attached): void;
   remove(attached: Attached): void;
   /** Changes settings in place; nothing is rebuilt. */
@@ -193,6 +195,7 @@ export function startWorld(
   const running: RunningWorld = {
     engine,
     element,
+    still,
     add(attached) {
       if (attachments.has(attached)) return;
       attachments.add(attached);

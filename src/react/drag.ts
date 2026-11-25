@@ -86,7 +86,8 @@ export function startDragging(
   function onPointerDown(event: PointerEvent) {
     if (hold || !event.isPrimary || event.button !== 0) return;
     const running = world();
-    if (!running) return;
+    // A still World moves nothing, so nothing is picked up in it.
+    if (!running || running.still) return;
     const at = inWorld(running, event);
     hold = {
       pointerId: event.pointerId,

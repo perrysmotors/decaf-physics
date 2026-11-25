@@ -36,6 +36,14 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
    */
   startInView?: boolean;
   /**
+   * Runs no simulation: every element stays in its layout position, as when
+   * reduced motion is preferred, and no pointer can pick a particle up. The
+   * particles are still measured, so `getWorld` reports each at its Home with
+   * its radius, as for drawing guides in an editor. Changing it starts the
+   * World afresh. Defaults to off.
+   */
+  still?: boolean;
+  /**
    * Makes each direct child a particle, given these default particle options
    * or the defaults when true. Defaults to off.
    */
@@ -59,6 +67,7 @@ export function World({
   pointerStrength = 2000,
   pointerRadius = 150,
   startInView = false,
+  still = false,
   adopt = false,
   onSettle,
   onWake,
@@ -87,10 +96,11 @@ export function World({
   });
 
   // Started with the settings of the render that mounted it; later changes
-  // arrive through the effect after this one.
+  // arrive through the effect after this one. Only becoming still or moving
+  // again starts it afresh.
   useEffect(() => {
     const running = startWorld(ref.current!, settings, {
-      still: prefersReducedMotion(),
+      still: still || prefersReducedMotion(),
       startInView,
       onSettle: () => events.current.onSettle?.(),
       onWake: () => events.current.onWake?.(),
@@ -100,7 +110,7 @@ export function World({
       running.stop();
       world.current = null;
     };
-  }, []);
+  }, [still]);
 
   // A changed prop mutates the running World; nothing is rebuilt.
   useEffect(() => {

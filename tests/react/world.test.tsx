@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Particle, World } from "decaf-physics/react";
+import { getWorld, Particle, World } from "decaf-physics/react";
 import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, describe, expect, test } from "vitest";
@@ -159,6 +159,57 @@ test("with reduced motion preferred no loop runs and elements stay in layout", (
 
   expect(browser.frameQueued()).toBe(false);
   expect((element("#a") as HTMLElement).style.translate).toBe("");
+});
+
+describe("a still World", () => {
+  test("runs no simulation, yet has each particle at its Home with its radius", () => {
+    mount(
+      <World data-world still gravity={{ x: 0, y: 1000 }}>
+        <Particle id="a">a</Particle>
+        <Particle id="b" radius={30}>
+          b
+        </Particle>
+      </World>,
+    );
+    browser.frame();
+
+    expect(browser.frameQueued()).toBe(false);
+    expect((element("#a") as HTMLElement).style.translate).toBe("");
+    const particles = getWorld(element("[data-world]")!)!.particles;
+    expect(particles.map(({ x, y, radius }) => ({ x, y, radius }))).toEqual([
+      { x: 200, y: 150, radius: 10 },
+      { x: 0, y: 0, radius: 30 },
+    ]);
+  });
+
+  test("follows its elements' layout as they resize", () => {
+    mount(
+      <World data-world still>
+        <Particle id="a">a</Particle>
+      </World>,
+    );
+
+    browser.resize("#a", { x: 100, y: 100, width: 60, height: 40 });
+
+    const [particle] = getWorld(element("[data-world]")!)!.particles;
+    expect(particle).toMatchObject({ x: 130, y: 120, radius: 30 });
+  });
+
+  test("made still while running, puts its elements back in layout and stops", () => {
+    const scene = (still: boolean) => (
+      <World data-world still={still} gravity={{ x: 0, y: 1000 }}>
+        <Particle id="a">a</Particle>
+      </World>
+    );
+    mount(scene(false));
+    for (let i = 0; i < 10; i++) browser.frame();
+    expect(translation(element("#a")).y).toBeGreaterThan(5);
+
+    rerender(scene(true));
+
+    expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
+    expect(browser.frameQueued()).toBe(false);
+  });
 });
 
 test("the loop pauses while the World is offscreen or the tab is hidden", () => {
