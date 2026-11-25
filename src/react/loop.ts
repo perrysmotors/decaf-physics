@@ -6,10 +6,20 @@
 export type Loop = {
   /** Stops the loop for good, letting go of every frame and listener. */
   stop(): void;
-  /** Asks for no more frames until woken, as when the World has settled. */
+  /**
+   * Runs nothing but the watchers until woken, as when the World has
+   * settled. With no watchers it asks for no frames at all.
+   */
   sleep(): void;
   /** Runs again after sleeping, if the World is in view. */
   wake(): void;
+  /**
+   * Calls `watcher` at the start of every frame until the returned function
+   * is called. Watchers also run while the loop sleeps, in place of the
+   * frame, to look for anything that should wake it, such as an Attractor's
+   * element moving. They should read the page, never write to it.
+   */
+  watch(watcher: () => void): () => void;
 };
 
 /**
@@ -20,8 +30,8 @@ const START_SHOWING = 0.5;
 
 /**
  * Calls `frame` once per animation frame with the seconds since the last
- * one. After a pause the first frame reports no time passing, so the World
- * picks up where it left off instead of jumping.
+ * one. After a pause or a sleep the first frame reports no time passing, so
+ * the World picks up where it left off instead of jumping.
  *
  * With `startInView`, no frame runs until the element has first come well
  * into view, so its opening motion is seen; after that it runs as usual.
@@ -37,19 +47,26 @@ export function startLoop(
   let asleep = false;
   let request: number | undefined;
   let last: number | undefined;
+  const watchers = new Set<() => void>();
 
   function run(time: number) {
     request = undefined;
-    const elapsed = last === undefined ? 0 : (time - last) / 1000;
-    last = time;
-    frame(elapsed);
+    for (const watcher of watchers) watcher();
+    // Asleep, only the watchers run. One of them may just have woken the
+    // loop, and then the frame runs too, with no time passed.
+    if (!asleep) {
+      const elapsed = last === undefined ? 0 : (time - last) / 1000;
+      last = time;
+      frame(elapsed);
+    }
     resume();
   }
 
   // Asks for a frame if the loop should be running, or cancels the one
   // asked for if not.
   function resume() {
-    if (started && inView && tabVisible && !asleep) {
+    const wanted = !asleep || watchers.size > 0;
+    if (started && inView && tabVisible && wanted) {
       request ??= requestAnimationFrame(run);
       return;
     }
@@ -83,16 +100,27 @@ export function startLoop(
     stop() {
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      watchers.clear();
       if (request !== undefined) cancelAnimationFrame(request);
       request = undefined;
     },
     sleep() {
       asleep = true;
+      // Time spent asleep is not simulated.
+      last = undefined;
       resume();
     },
     wake() {
       asleep = false;
       resume();
+    },
+    watch(watcher) {
+      watchers.add(watcher);
+      resume();
+      return () => {
+        watchers.delete(watcher);
+        resume();
+      };
     },
   };
 }

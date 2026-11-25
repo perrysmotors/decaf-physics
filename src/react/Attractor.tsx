@@ -96,13 +96,14 @@ function attachAttractor(
         const origin = world.element.getBoundingClientRect();
         const x = box.x + box.width / 2 - origin.x;
         const y = box.y + box.height / 2 - origin.y;
-        // While the element moves the World is kept from settling.
+        // While the element moves the World is kept from settling, and a
+        // settled World is woken when it starts moving again.
         if (x !== target.x || y !== target.y) world.wake();
         target.x = x;
         target.y = y;
       };
       follow();
-      stopFollowing = world.everyFrame(follow);
+      stopFollowing = world.watch(follow);
       world.wake();
     },
     leave(world) {

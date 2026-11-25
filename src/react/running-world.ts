@@ -76,6 +76,13 @@ export type RunningWorld = {
    * until the returned function is called.
    */
   everyFrame(callback: () => void): () => void;
+  /**
+   * Like `everyFrame`, but also called on every frame while the World is
+   * settled, when nothing else runs, to notice anything that should wake it,
+   * as an Attractor watches its element. It should read the page and never
+   * write to it. Frames are asked for only while the World is in view.
+   */
+  watch(callback: () => void): () => void;
   stop(): void;
   /** Input arrived: a settled World wakes. Call it for anything that moves particles. */
   wake(): void;
@@ -241,6 +248,8 @@ export function startWorld(
       settling.wake();
     },
     everyFrame,
+    // A still World has no loop, and nothing to watch for.
+    watch: (callback) => loop?.watch(callback) ?? (() => {}),
     // A World being stopped is not woken by what leaves it.
     wake: () => {
       if (!stopped) settling.wake();

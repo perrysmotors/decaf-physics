@@ -2,7 +2,7 @@
 import { Attractor, getWorld, Particle, World } from "decaf-physics/react";
 import { act, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { fakeBrowser, translation } from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
@@ -212,4 +212,84 @@ test("changing strength or radius changes the running pull in place", () => {
   expect(translation(element("#a")).x).toBeLessThan(0);
   // The same Force throughout: none added or replaced.
   expect(getWorld(element("[data-world]")!)!.forces).toHaveLength(forces);
+});
+
+describe("a settled World with an Attractor", () => {
+  // Plenty of frames for a World with nothing moving to settle.
+  const SETTLE = 60;
+  // Out of the particle's reach where it starts: a is 100 px away.
+  const scene = (
+    events: { onSettle?: () => void; onWake?: () => void } = {},
+  ) => (
+    <World data-world {...events}>
+      <Particle id="a">a</Particle>
+      <Attractor id="target" strength={2000} radius={50} />
+    </World>
+  );
+  const moveTarget = (x: number) =>
+    browser.layout("#target", { x, y: 145, width: 10, height: 10 });
+
+  test("wakes when the Attractor's element starts moving, and the pull follows it", () => {
+    const onSettle = vi.fn();
+    const onWake = vi.fn();
+    mount(scene({ onSettle, onWake }));
+    frames(SETTLE);
+    expect(onSettle).toHaveBeenCalledTimes(1);
+
+    // Dragged, or started looping, next to the particle.
+    moveTarget(225);
+    frames(30);
+
+    expect(onWake).toHaveBeenCalledTimes(1);
+    expect(translation(element("#a")).x).toBeGreaterThan(1);
+  });
+
+  test("while settled and the Attractor stands still, it runs no Steps and writes no styles", () => {
+    const onSettle = vi.fn();
+    mount(scene({ onSettle }));
+    frames(SETTLE);
+    expect(onSettle).toHaveBeenCalledTimes(1);
+
+    let steps = 0;
+    getWorld(element("[data-world]")!)!.forces.push(() => steps++);
+    const style = (element("#a") as HTMLElement).style.cssText;
+    frames(SETTLE);
+
+    expect(steps).toBe(0);
+    expect((element("#a") as HTMLElement).style.cssText).toBe(style);
+  });
+
+  test("it watches nothing while the World is offscreen or the tab is hidden", () => {
+    mount(scene());
+    frames(SETTLE);
+
+    browser.scroll("[data-world]", false);
+    expect(browser.frameQueued()).toBe(false);
+    browser.scroll("[data-world]", true);
+    browser.setTabHidden(true);
+    expect(browser.frameQueued()).toBe(false);
+
+    // Back in view, it notices the Attractor has moved.
+    browser.setTabHidden(false);
+    moveTarget(225);
+    frames(30);
+    expect(translation(element("#a")).x).toBeGreaterThan(1);
+  });
+
+  test.each([
+    ["", (ui: ReactNode) => ui],
+    [" under StrictMode", (ui: ReactNode) => <StrictMode>{ui}</StrictMode>],
+  ])("unmounting it leaves nothing running%s", (_, wrap) => {
+    mount(wrap(scene()));
+    frames(SETTLE);
+    act(() => root!.unmount());
+    root = undefined;
+
+    expect(browser.leftRunning()).toEqual({
+      frames: 0,
+      resizeObservers: 0,
+      intersectionObservers: 0,
+      listeners: 0,
+    });
+  });
 });
