@@ -197,6 +197,28 @@ test("let go while moving, a particle is thrown in the direction it was moving",
   expect(translation(element("#a")).y).toBeCloseTo(0, 5);
 });
 
+test("a throw survives a frame that ran two Steps after the last move", () => {
+  mount(
+    <World data-world>
+      <Particle id="a" draggable>
+        a
+      </Particle>
+    </World>,
+  );
+  browser.frame();
+
+  pointer(element("#a"), "pointerdown", 200, 150);
+  for (let x = 210; x <= 240; x += 10) {
+    pointer(element("#a"), "pointermove", x, 150);
+    // A slow frame: two Steps run, the second with no pointer movement.
+    browser.frame(1000 / 30);
+  }
+  pointer(element("#a"), "pointerup", 240, 150);
+  for (let i = 0; i < 10; i++) browser.frame();
+
+  expect(translation(element("#a")).x).toBeGreaterThan(60);
+});
+
 test("a particle held still before being let go is not thrown", () => {
   mount(
     <World data-world>

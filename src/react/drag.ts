@@ -54,19 +54,26 @@ export function startDragging(
   // run two Steps, so only two Steps in a row without movement count as the
   // pointer having stopped.
   const follow: Force = () => {
-    if (!hold) return;
-    const { last } = hold;
-    if (particle.x !== last.x || particle.y !== last.y) {
-      particle.px = last.x;
-      particle.py = last.y;
-      last.x = particle.x;
-      last.y = particle.y;
-      hold.stillSteps = 0;
-    } else if (++hold.stillSteps >= 2) {
+    if (!hold || catchUp()) return;
+    if (++hold.stillSteps >= 2) {
       particle.px = particle.x;
       particle.py = particle.y;
     }
   };
+
+  // If the pointer has moved since the last Step, makes that movement the
+  // particle's latest, and says so.
+  function catchUp(): boolean {
+    if (!hold) return false;
+    const { last } = hold;
+    if (particle.x === last.x && particle.y === last.y) return false;
+    particle.px = last.x;
+    particle.py = last.y;
+    last.x = particle.x;
+    last.y = particle.y;
+    hold.stillSteps = 0;
+    return true;
+  }
 
   // A pointer event's position relative to the World element.
   function inWorld(running: RunningWorld, event: PointerEvent) {
@@ -121,9 +128,9 @@ export function startDragging(
 
   function release() {
     if (!hold) return;
-    // Letting go counts as a Step boundary, so the throw is the movement
-    // since the last Step rather than over the last two.
-    follow(hold.running.engine, 0);
+    // A move since the last Step is the throw, rather than that move and the
+    // one before together. Without one, the throw is the last Step's.
+    catchUp();
     const forces = hold.running.engine.forces;
     const index = forces.indexOf(follow);
     if (index >= 0) forces.splice(index, 1);
