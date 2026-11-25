@@ -22,6 +22,7 @@ export function Particle({
   collides,
   fixed,
   draggable,
+  world,
   style,
   children,
   ...rest
@@ -34,6 +35,7 @@ export function Particle({
     collides,
     fixed,
     draggable,
+    world,
   };
 
   // Attached with the options of the render that mounted it; later changes

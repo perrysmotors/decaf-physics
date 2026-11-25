@@ -2,6 +2,9 @@ import type { ComponentType } from "react";
 import { Adoption } from "./Adoption.js";
 import { Falling } from "./Falling.js";
 import { Throwing } from "./Throwing.js";
+import { Attraction } from "./Attraction.js";
+import { PointerRepel } from "./PointerRepel.js";
+import { Orbit } from "./Orbit.js";
 
 export type Scene = {
   /** Used in the address, as `#id`. */
@@ -21,6 +24,27 @@ export const scenes: Scene[] = [
     about:
       "Particles of different sizes fall under gravity, collide and bounce inside the World's edges.",
     Scene: Falling,
+  },
+  {
+    id: "attraction",
+    title: "Attraction",
+    about:
+      "An Attractor at the World's centre pulls particles into a cluster, where they collide and pack together.",
+    Scene: Attraction,
+  },
+  {
+    id: "pointer",
+    title: "Pointer",
+    about:
+      "The World's pointer force repels: move the mouse, or drag a finger, through the grid, including over the card above it.",
+    Scene: PointerRepel,
+  },
+  {
+    id: "orbit",
+    title: "Orbit",
+    about:
+      "An Attractor rides an element moved by a CSS animation, dragging particles round after it.",
+    Scene: Orbit,
   },
   {
     id: "adoption",

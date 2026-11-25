@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import type { PointerMode } from "./pointer.js";
 import { adoptChildren } from "./adopt.js";
 import type { AttachOptions } from "./attach.js";
 import { WORLD_ATTRIBUTE } from "./registry.js";
@@ -18,6 +19,14 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   edges?: Edges;
   /** Whether particles collide with each other. Defaults to true. */
   collisions?: boolean;
+  /** A name that Attractors and Particles outside the World element can find it by. */
+  name?: string;
+  /** A force that follows the mouse, or a finger while it is down. Defaults to none. */
+  pointer?: PointerMode;
+  /** The pointer's pull or push at its centre, in px/s². Defaults to 2000. */
+  pointerStrength?: number;
+  /** How far the pointer reaches, in px. Defaults to 150. */
+  pointerRadius?: number;
   /**
    * Makes each direct child a particle, given these default particle options
    * or the defaults when true. Defaults to off.
@@ -37,13 +46,28 @@ export function World({
   gravity = NO_GRAVITY,
   edges = "bounce",
   collisions = true,
+  name,
+  pointer = "none",
+  pointerStrength = 2000,
+  pointerRadius = 150,
   adopt = false,
   children,
   ...rest
 }: WorldProps) {
   const ref = useRef<HTMLDivElement>(null);
   const world = useRef<RunningWorld>(null);
-  const settings: WorldSettings = { drag, gravity, edges, collisions };
+  const settings: WorldSettings = {
+    drag,
+    gravity,
+    edges,
+    collisions,
+    name,
+    pointer: {
+      mode: pointer,
+      strength: pointerStrength,
+      radius: pointerRadius,
+    },
+  };
 
   // Started with the settings of the render that mounted it; later changes
   // arrive through the effect after this one.
@@ -61,7 +85,17 @@ export function World({
   // A changed prop mutates the running World; nothing is rebuilt.
   useEffect(() => {
     world.current?.update(settings);
-  }, [drag, gravity.x, gravity.y, edges, collisions]);
+  }, [
+    drag,
+    gravity.x,
+    gravity.y,
+    edges,
+    collisions,
+    name,
+    pointer,
+    pointerStrength,
+    pointerRadius,
+  ]);
 
   // Adoption runs after the effects of any Particles inside, so they are
   // already attached and are skipped. Changed options adopt the children
