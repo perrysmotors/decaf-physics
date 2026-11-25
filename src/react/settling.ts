@@ -1,8 +1,9 @@
-// When a World has settled its loop sleeps, so an idle page uses no CPU, and
-// input wakes it. Anything that keeps particles moving with no input of its
-// own, such as wander or a moving Attractor, keeps the World awake instead.
+// When a World has settled its loop sleeps, so a page whose Worlds have all
+// settled uses no CPU, and input wakes it. Anything that keeps particles
+// moving with no input of its own, such as wander or a moving Attractor, keeps
+// the World awake instead.
 
-import type { Particle, World } from "decaf-physics";
+import { isStill, type World } from "decaf-physics";
 import type { Loop } from "./loop.js";
 
 /** What a World reports to whoever started it. Neither is called per frame. */
@@ -25,45 +26,13 @@ export type Settling = {
   keepAwake(): () => void;
 };
 
-/** How fast, in px/s, a particle may move and still count as still. */
-const STILL = 1;
+/**
+ * How far, in px, a particle may move in one Step and still count as still:
+ * about 1 px/s at the usual 60 Steps a second.
+ */
+const STILL = 0.02;
 /** How long, in seconds, a World must stay still to settle. */
 const SETTLE_AFTER = 0.5;
-
-/**
- * Whether every particle that can move has moved less than `STILL` allows
- * since the last frame. Fixed particles are left out, since only their owner
- * moves them.
- *
- * This measures where particles are from frame to frame, not the engine's
- * `isStill`, which reads how far each moved in the last Step from its previous
- * position. A particle resting on a bouncing edge has its previous position
- * put back beyond the edge on every Step, so it never reads as still there,
- * though it does not move.
- */
-function stillSince(
-  world: World,
-  seen: WeakMap<Particle, { x: number; y: number }>,
-  elapsed: number,
-): boolean {
-  const limit = STILL * elapsed;
-  let still = true;
-  for (const particle of world.particles) {
-    if (particle.fixed) continue;
-    const last = seen.get(particle);
-    if (!last) {
-      seen.set(particle, { x: particle.x, y: particle.y });
-      still = false;
-      continue;
-    }
-    const dx = particle.x - last.x;
-    const dy = particle.y - last.y;
-    if (dx * dx + dy * dy > limit * limit) still = false;
-    last.x = particle.x;
-    last.y = particle.y;
-  }
-  return still;
-}
 
 /**
  * Watches `world` for settling. `restless` says whether anything in it moves
@@ -78,8 +47,6 @@ export function watchSettling(
   let asleep = false;
   let stillFor = 0;
   let holders = 0;
-  // Where each particle was at the end of the last frame.
-  const seen = new WeakMap<Particle, { x: number; y: number }>();
 
   function wake() {
     stillFor = 0;
@@ -91,7 +58,7 @@ export function watchSettling(
 
   return {
     check(elapsed) {
-      stillFor = stillSince(world, seen, elapsed) ? stillFor + elapsed : 0;
+      stillFor = isStill(world, STILL) ? stillFor + elapsed : 0;
       if (stillFor < SETTLE_AFTER || holders > 0 || restless()) return;
       asleep = true;
       loop?.sleep();

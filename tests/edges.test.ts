@@ -3,6 +3,7 @@ import {
   createWorld,
   edges,
   gravity,
+  isStill,
   step,
 } from "decaf-physics";
 import { expect, test } from "vitest";
@@ -40,8 +41,8 @@ test("bounce keeps every particle within bounds, accounting for its radius", () 
 
 test("a bouncing particle turns back from the edge it hits", () => {
   const world = createWorld();
-  const particle = createParticle({ x: 95, y: 50, radius: 10 });
-  particle.px = 85; // moving 10 px per Step to the right
+  const particle = createParticle({ x: 85, y: 50, radius: 10 });
+  particle.px = 75; // moving 10 px per Step to the right
   world.particles.push(particle);
   world.constraints.push(
     edges({ x: 0, y: 0, width: 100, height: 100 }, "bounce"),
@@ -51,6 +52,36 @@ test("a bouncing particle turns back from the edge it hits", () => {
   expect(particle.x).toBe(90);
   step(world, 1 / 60);
   expect(particle.x).toBeLessThan(90);
+});
+
+test("bounce leaves a particle that is already moving back inside on its way", () => {
+  const world = createWorld();
+  // Overlapping the left edge, but moving 3 px per Step to the right.
+  const particle = createParticle({ x: -5, y: 50, radius: 10 });
+  particle.px = -8;
+  world.particles.push(particle);
+  world.constraints.push(
+    edges({ x: 0, y: 0, width: 100, height: 100 }, "bounce"),
+  );
+
+  step(world, 1 / 60);
+  expect(particle.x).toBe(10);
+  expect(particle.x - particle.px).toBe(3);
+});
+
+test("a particle resting on a bouncing edge under gravity is still", () => {
+  const world = createWorld({ drag: 1 });
+  const particle = createParticle({ x: 50, y: 50, radius: 10 });
+  world.particles.push(particle);
+  world.forces.push(gravity({ x: 0, y: 2000 }));
+  world.constraints.push(
+    edges({ x: 0, y: 0, width: 100, height: 100 }, "bounce"),
+  );
+
+  for (let i = 0; i < 600; i++) step(world, 1 / 60);
+
+  expect(particle.y).toBe(90);
+  expect(isStill(world, 0.001)).toBe(true);
 });
 
 test("wrap teleports a particle to the opposite side once it is fully outside", () => {

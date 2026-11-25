@@ -366,10 +366,10 @@ test("edges and collisions can be turned off and on while the World runs", () =>
   for (let i = 0; i < 300; i++) browser.frame();
   const a = element("#a")!.getBoundingClientRect();
   const b = element("#b")!.getBoundingClientRect();
-  // Back inside, and stacked rather than overlapping (in either order, since
+  // Back inside, and no longer overlapping (side by side or stacked, since
   // the floor brought both back to the same place).
   expect(Math.max(a.y + a.height, b.y + b.height)).toBeCloseTo(300, 0);
-  expect(Math.abs(b.y - a.y)).toBeGreaterThan(15);
+  expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThan(19);
 });
 
 describe("radius", () => {

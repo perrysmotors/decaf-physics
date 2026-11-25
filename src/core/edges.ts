@@ -27,36 +27,57 @@ export function edges(bounds: Bounds, mode: EdgeMode): Constraint {
 }
 
 /**
- * Moves a particle that overlaps an edge back inside, radius and all, and
- * reverses its movement across that edge. Verlet keeps no velocity, so the
- * reversal is made by putting the previous position on the far side.
+ * Moves a particle that overlaps an edge back inside, radius and all. One
+ * heading out through the edge is sent back the way it came, unless it was
+ * already touching that edge a Step ago: then it is resting there, pressed
+ * against it by gravity or a push, and it stops instead of jittering. One
+ * already heading back in keeps going.
  */
 function bounce(particle: Particle, bounds: Bounds): void {
   const { radius } = particle;
-  const x = keepBetween(
-    particle.x,
+  bounceAlong(
+    particle,
+    "x",
     bounds.x + radius,
     bounds.x + bounds.width - radius,
   );
-  const y = keepBetween(
-    particle.y,
+  bounceAlong(
+    particle,
+    "y",
     bounds.y + radius,
     bounds.y + bounds.height - radius,
   );
-  if (x !== particle.x) {
-    particle.px = x + (particle.x - particle.px);
-    particle.x = x;
-  }
-  if (y !== particle.y) {
-    particle.py = y + (particle.y - particle.py);
-    particle.y = y;
-  }
 }
 
-/** Clamps `value` to `min`–`max`, or centres it when the range is too small. */
-function keepBetween(value: number, min: number, max: number): number {
-  if (min > max) return (min + max) / 2;
-  return Math.min(Math.max(value, min), max);
+/**
+ * Bounces along one axis, keeping the particle's centre from `min` to `max`.
+ * Verlet keeps no velocity, so speed is set through the previous position.
+ */
+function bounceAlong(
+  particle: Particle,
+  axis: "x" | "y",
+  min: number,
+  max: number,
+): void {
+  const previous = axis === "x" ? "px" : "py";
+  const position = particle[axis];
+  const was = particle[previous];
+
+  // Bounds too small for the particle: it is held at their centre.
+  if (min > max) {
+    particle[axis] = particle[previous] = (min + max) / 2;
+    return;
+  }
+  if (position >= min && position <= max) return;
+
+  const wall = position < min ? min : max;
+  const moved = position - was;
+  const outward = wall === min ? moved < 0 : moved > 0;
+  const touching = wall === min ? was <= min : was >= max;
+  particle[axis] = wall;
+  if (!outward) particle[previous] = wall - moved;
+  else if (touching) particle[previous] = wall;
+  else particle[previous] = wall + moved;
 }
 
 /**
