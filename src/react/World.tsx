@@ -29,6 +29,13 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   /** How far the pointer reaches, in px. Defaults to 150. */
   pointerRadius?: number;
   /**
+   * Holds every particle at its Home until the World is first well in view
+   * (half of it, or half the screen), so its opening motion is seen. Read
+   * when the World starts. Defaults to off: the World starts as soon as any
+   * of it shows.
+   */
+  startInView?: boolean;
+  /**
    * Makes each direct child a particle, given these default particle options
    * or the defaults when true. Defaults to off.
    */
@@ -51,6 +58,7 @@ export function World({
   pointer = "none",
   pointerStrength = 2000,
   pointerRadius = 150,
+  startInView = false,
   adopt = false,
   onSettle,
   onWake,
@@ -83,6 +91,7 @@ export function World({
   useEffect(() => {
     const running = startWorld(ref.current!, settings, {
       still: prefersReducedMotion(),
+      startInView,
       onSettle: () => events.current.onSettle?.(),
       onWake: () => events.current.onWake?.(),
     });

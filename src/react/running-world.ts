@@ -84,12 +84,17 @@ export type RunningWorld = {
 /**
  * Starts a World on `element` and registers it, so attachments inside it
  * join. With `still` set, as when reduced motion is preferred, no loop runs
- * and elements stay in their layout positions.
+ * and elements stay in their layout positions. With `startInView`, nothing
+ * moves until the element is first well in view.
  */
 export function startWorld(
   element: HTMLElement,
   initial: WorldSettings,
-  { still = false, ...events }: { still?: boolean } & WorldEvents = {},
+  {
+    still = false,
+    startInView = false,
+    ...events
+  }: { still?: boolean; startInView?: boolean } & WorldEvents = {},
 ): RunningWorld {
   // A fresh seed per mount: chosen here, in an effect, never during render.
   const engine = createWorld({ seed: Math.floor(Math.random() * 2 ** 32) });
@@ -173,7 +178,9 @@ export function startWorld(
     for (const attached of attachments) attached.show(fraction);
     settling.check(elapsed);
   }
-  const loop: Loop | undefined = still ? undefined : startLoop(element, frame);
+  const loop: Loop | undefined = still
+    ? undefined
+    : startLoop(element, frame, { startInView });
   let stopped = false;
   const settling = watchSettling(engine, loop, events, () =>
     [...attachments].some((attached) => attached.restless),

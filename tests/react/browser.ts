@@ -126,14 +126,32 @@ export function fakeBrowser() {
     }
   }
 
-  /** Scrolls an element into or out of view. */
-  function scroll(selector: string, inView: boolean) {
+  /**
+   * Scrolls an element into or out of view. `visible` is how much of its
+   * height is in view, from 0 to 1; in view means all of it.
+   */
+  function scroll(selector: string, inView: boolean, visible = 1) {
     const element = document.querySelector(selector);
+    const shown = inView ? visible : 0;
     for (const observer of [...intersectionObservers]) {
       if (element && observer.watching.has(element)) {
+        const box = element.getBoundingClientRect();
+        const entry = {
+          target: element,
+          isIntersecting: inView,
+          intersectionRatio: shown,
+          boundingClientRect: box,
+          intersectionRect: DOMRect.fromRect({
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height * shown,
+          }),
+          rootBounds: null,
+        };
         act(() =>
           observer.callback(
-            [{ target: element, isIntersecting: inView } as never],
+            [entry as never],
             observer as unknown as IntersectionObserver,
           ),
         );

@@ -180,6 +180,60 @@ test("the loop pauses while the World is offscreen or the tab is hidden", () => 
   expect(browser.frameQueued()).toBe(true);
 });
 
+describe("start in view", () => {
+  const scene = (
+    <World data-world gravity={{ x: 0, y: 1000 }} startInView>
+      <Particle id="a">a</Particle>
+    </World>
+  );
+
+  test("the World waits, asking for no frames, until it is scrolled into view", () => {
+    mount(scene);
+    for (let i = 0; i < 10; i++) browser.frame();
+
+    expect(browser.frameQueued()).toBe(false);
+    expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
+
+    browser.scroll("[data-world]", true);
+    for (let i = 0; i < 10; i++) browser.frame();
+
+    expect(translation(element("#a")).y).toBeGreaterThan(5);
+  });
+
+  test("a sliver showing at the edge of the screen does not start it; half of it does", () => {
+    mount(scene);
+
+    browser.scroll("[data-world]", true, 0.1);
+    expect(browser.frameQueued()).toBe(false);
+
+    browser.scroll("[data-world]", true, 0.5);
+    expect(browser.frameQueued()).toBe(true);
+  });
+
+  test("once started, it pauses offscreen and carries on in view as usual", () => {
+    mount(scene);
+    browser.scroll("[data-world]", true);
+    browser.frame();
+
+    browser.scroll("[data-world]", true, 0.1);
+    expect(browser.frameQueued()).toBe(true);
+    browser.scroll("[data-world]", false);
+    expect(browser.frameQueued()).toBe(false);
+    browser.scroll("[data-world]", true, 0.1);
+    expect(browser.frameQueued()).toBe(true);
+  });
+
+  test("a World taller than the screen starts once it fills half the screen", () => {
+    browser.layout("[data-world]", { x: 0, y: 0, width: 400, height: 3000 });
+    mount(scene);
+
+    // A fifth of 3000px is more than half of jsdom's 768px-high window.
+    browser.scroll("[data-world]", true, 0.2);
+
+    expect(browser.frameQueued()).toBe(true);
+  });
+});
+
 test("after a pause the World carries on without jumping", () => {
   mount(
     <World data-world gravity={{ x: 0, y: 1000 }}>
