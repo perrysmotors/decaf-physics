@@ -115,19 +115,25 @@ export function startWorld(
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
   engine.forces.push(gravity(settings.gravity));
-  const collisions = collide({
-    onCollide(a, b) {
-      for (const attached of attachments) {
-        if (attached.particle === a || attached.particle === b) {
-          attached.collided();
-        }
+  const reportCollision = (a: Particle, b: Particle) => {
+    for (const attached of attachments) {
+      if (attached.particle === a || attached.particle === b) {
+        attached.collided();
       }
-    },
-  });
+    }
+  };
+  // Made afresh each time collisions are turned on: one left over from
+  // before would remember pairs as still touching and miss their Collision.
+  let collisions: Constraint | undefined;
   const bounce = edges(bounds, "bounce");
   const wrap = edges(bounds, "wrap");
   engine.constraints.push((world, dt) => {
-    if (settings.collisions) collisions(world, dt);
+    if (!settings.collisions) {
+      collisions = undefined;
+      return;
+    }
+    collisions ??= collide({ onCollide: reportCollision });
+    collisions(world, dt);
   });
   engine.constraints.push((world, dt) => {
     if (settings.edges === "bounce") bounce(world, dt);

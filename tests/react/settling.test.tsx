@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   Attractor,
+  getWorld,
   Particle,
   World,
   type ParticleProps,
@@ -309,6 +310,37 @@ describe("collisions", () => {
     expect(translation(element("#a")).x).toBeLessThan(-10);
     expect(onCollideA).toHaveBeenCalledTimes(1);
     expect(onCollideB).toHaveBeenCalledTimes(1);
+  });
+
+  test("a pair that starts touching again after collisions are turned off and on is reported again", () => {
+    // b is fixed just below a, and a falls onto it and stays touching.
+    browser.layout("#b", { x: 190, y: 165, width: 20, height: 20 });
+    const onCollide = vi.fn();
+    const scene = (collisions: boolean) => (
+      <World data-world collisions={collisions} gravity={{ x: 0, y: 1000 }}>
+        <Particle id="a" onCollide={onCollide}>
+          a
+        </Particle>
+        <Particle id="b" fixed>
+          b
+        </Particle>
+      </World>
+    );
+    mount(scene(true));
+    frames(SETTLE);
+    expect(onCollide).toHaveBeenCalledTimes(1);
+
+    // Off while touching: a falls away from b. It is then put back on b.
+    rerender(scene(false));
+    frames(10);
+    const a = getWorld(element("#a")!)!.particles.find((p) => !p.fixed)!;
+    a.x = a.px = 200;
+    a.y = a.py = 160;
+
+    // On again: they have just started touching.
+    rerender(scene(true));
+    browser.frame();
+    expect(onCollide).toHaveBeenCalledTimes(2);
   });
 
   test("the latest onCollide is called, and changing it does not wake the World", () => {
