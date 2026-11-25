@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { Falling } from "./Falling.js";
+import { Throwing } from "./Throwing.js";
 
 export type Scene = {
   /** Used in the address, as `#id`. */
@@ -19,5 +20,12 @@ export const scenes: Scene[] = [
     about:
       "Particles of different sizes fall under gravity, collide and bounce inside the World's edges.",
     Scene: Falling,
+  },
+  {
+    id: "throwing",
+    title: "Throwing",
+    about:
+      "Pick up a particle with a mouse or finger, drag it through the others and throw it. The grey one is fixed: it can be moved but stays where it is put. The link still works when clicked.",
+    Scene: Throwing,
   },
 ];
