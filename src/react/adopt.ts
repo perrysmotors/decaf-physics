@@ -30,9 +30,52 @@ export function adoptChildren(
     adopted.set(child, attachParticle(child, options));
   }
 
+  function release(child: Node) {
+    const attachment = adopted.get(child as Element);
+    if (!attachment) return;
+    adopted.delete(child as Element);
+    attachment.detach();
+  }
+
   for (const child of container.children) adopt(child);
 
+  // Someone else attached an element on or inside an adopted child, as a
+  // Particle added later does when its effect runs after this observer has
+  // seen it: adoption lets the child go, leaving the other attachment's mark.
+  function yieldTo(marked: Element) {
+    for (const child of adopted.keys()) {
+      if (!child.contains(marked)) continue;
+      release(child);
+      if (child === marked) marked.setAttribute(PARTICLE_ATTRIBUTE, "");
+      return;
+    }
+  }
+
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      record.removedNodes.forEach(release);
+      record.addedNodes.forEach((node) => {
+        if (node.parentNode === container) adopt(node as Element);
+      });
+      const target = record.target as Element;
+      if (
+        record.type === "attributes" &&
+        target.hasAttribute(PARTICLE_ATTRIBUTE)
+      ) {
+        yieldTo(target);
+      }
+    }
+    // Drops the marks adoption itself just wrote or removed.
+    observer.takeRecords();
+  });
+  observer.observe(container, {
+    childList: true,
+    subtree: true,
+    attributeFilter: [PARTICLE_ATTRIBUTE],
+  });
+
   return () => {
+    observer.disconnect();
     for (const attachment of adopted.values()) attachment.detach();
     adopted.clear();
   };
