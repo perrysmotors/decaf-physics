@@ -1,6 +1,7 @@
 import { attract, type AttractOptions, type Force } from "decaf-physics";
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
-import { joinWorld, leaveWorld, worldKeyFor, type Joiner } from "./registry.js";
+import { joinWorld, worldKeyFor } from "./registry.js";
+import { removeFrom } from "./remove-from.js";
 import type { RunningWorld } from "./running-world.js";
 
 export type AttractorOptions = {
@@ -85,39 +86,35 @@ function attachAttractor(
   }
   apply(options);
 
-  let stopFollowing: (() => void) | undefined;
   let joined: RunningWorld | undefined;
-  const joiner: Joiner = {
-    join(world) {
-      joined = world;
-      world.engine.forces.push(force);
-      const follow = () => {
-        const box = element.getBoundingClientRect();
-        const origin = world.element.getBoundingClientRect();
-        const x = box.x + box.width / 2 - origin.x;
-        const y = box.y + box.height / 2 - origin.y;
-        // While the element moves the World is kept from settling, and a
-        // settled World is woken when it starts moving again.
-        if (x !== target.x || y !== target.y) world.wake();
-        target.x = x;
-        target.y = y;
-      };
-      follow();
-      stopFollowing = world.watch(follow);
-      world.wake();
-    },
-    leave(world) {
+  function join(world: RunningWorld) {
+    joined = world;
+    world.engine.forces.push(force);
+    const follow = () => {
+      const box = element.getBoundingClientRect();
+      const origin = world.element.getBoundingClientRect();
+      const x = box.x + box.width / 2 - origin.x;
+      const y = box.y + box.height / 2 - origin.y;
+      // While the element moves the World is kept from settling, and a
+      // settled World is woken when it starts moving again.
+      if (x !== target.x || y !== target.y) world.wake();
+      target.x = x;
+      target.y = y;
+    };
+    follow();
+    const stopFollowing = world.watch(follow);
+    world.wake();
+
+    return () => {
       joined = undefined;
-      const index = world.engine.forces.indexOf(force);
-      if (index >= 0) world.engine.forces.splice(index, 1);
-      stopFollowing?.();
-      stopFollowing = undefined;
+      removeFrom(world.engine.forces, force);
+      stopFollowing();
       world.wake();
-    },
-  };
+    };
+  }
 
   const key = worldKeyFor(element) ?? options.world;
-  if (key) joinWorld(key, joiner);
+  const leave = key ? joinWorld(key, join) : undefined;
 
   return {
     update(next) {
@@ -125,7 +122,7 @@ function attachAttractor(
       joined?.wake();
     },
     detach() {
-      if (key) leaveWorld(key, joiner);
+      leave?.();
     },
   };
 }

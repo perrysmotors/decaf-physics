@@ -4,6 +4,7 @@
 // the World, and its listeners exist only while the World is on screen.
 
 import { attract, type AttractOptions, type World } from "decaf-physics";
+import { removeFrom } from "./remove-from.js";
 
 /** Whether the pointer pulls particles, pushes them, or does nothing. */
 export type PointerMode = "none" | "attract" | "repel";
@@ -137,8 +138,7 @@ export function startPointer(
       listen(false);
       observer.disconnect();
       stopFollowing();
-      const index = engine.forces.indexOf(force);
-      if (index >= 0) engine.forces.splice(index, 1);
+      removeFrom(engine.forces, force);
     },
   };
 }

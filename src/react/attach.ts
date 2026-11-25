@@ -4,8 +4,8 @@
 
 import { createParticle, tether, wander } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
-import { enterWorld, exitWorld, findWorld, worldKeyFor } from "./registry.js";
-import type { Attached } from "./running-world.js";
+import { findWorld, joinWorld, worldKeyFor } from "./registry.js";
+import type { MovedElement } from "./running-world.js";
 
 export type AttachOptions = {
   /** Defaults to 1. */
@@ -69,8 +69,8 @@ export function attachParticle(
   // The offset last written to `translate`.
   const shown = { x: 0, y: 0 };
   // Read by the particle's own Force and Constraint on every Step.
-  const drift = { strength: 0 };
-  const pull = { stiffness: 0 };
+  const wanderOptions = { strength: 0 };
+  const tetherOptions = { stiffness: 0 };
   const key = worldKeyFor(element) ?? options.world;
   let dragging: Dragging | undefined;
 
@@ -78,8 +78,8 @@ export function attachParticle(
     particle.mass = current.mass ?? 1;
     particle.radius = current.radius ?? automaticRadius;
     particle.collides = current.collides ?? true;
-    drift.strength = current.wander ?? 0;
-    pull.stiffness = current.tether ?? 0;
+    wanderOptions.strength = current.wander ?? 0;
+    tetherOptions.stiffness = current.tether ?? 0;
     // A held particle stays fixed until it is let go.
     particle.fixed = (current.fixed ?? false) || !!dragging?.holding;
     if (current.draggable && !dragging) {
@@ -102,24 +102,34 @@ export function attachParticle(
     element.style.translate = x === 0 && y === 0 ? "" : `${x}px ${y}px`;
   }
 
-  const attached: Attached = {
+  // Measures the element's Home and size again, moving the particle by as
+  // much as its Home moved, so it keeps its offset from it.
+  function measure(worldElement: Element) {
+    const world = worldElement.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    // The box includes the offset this attachment wrote, so take it off.
+    const x = box.x + box.width / 2 - world.x - shown.x;
+    const y = box.y + box.height / 2 - world.y - shown.y;
+    particle.x += x - home.x;
+    particle.px += x - home.x;
+    particle.y += y - home.y;
+    particle.py += y - home.y;
+    home.x = x;
+    home.y = y;
+    automaticRadius = Math.max(box.width, box.height) / 2;
+    apply();
+  }
+
+  const moved: MovedElement = {
     element,
     particle,
-    home,
-    force: wander(particle, drift),
-    constraint: tether(particle, home, pull),
-    measure(worldElement) {
-      const world = worldElement.getBoundingClientRect();
-      const box = element.getBoundingClientRect();
-      // The box includes the offset this attachment wrote, so take it off.
-      const x = box.x + box.width / 2 - world.x - shown.x;
-      const y = box.y + box.height / 2 - world.y - shown.y;
-      const moved = { x: x - home.x, y: y - home.y };
-      home.x = x;
-      home.y = y;
-      automaticRadius = Math.max(box.width, box.height) / 2;
-      apply();
-      return moved;
+    force: wander(particle, wanderOptions),
+    constraint: tether(particle, home, tetherOptions),
+    measure,
+    placeAtHome(worldElement) {
+      measure(worldElement);
+      particle.x = particle.px = home.x;
+      particle.y = particle.py = home.y;
     },
     show(fraction, bounds) {
       // A fixed particle is not stepped, so its previous position says
@@ -145,7 +155,7 @@ export function attachParticle(
       write(0, 0);
     },
     get restless() {
-      return drift.strength !== 0;
+      return wanderOptions.strength !== 0;
     },
     collided() {
       current.onCollide?.();
@@ -154,7 +164,12 @@ export function attachParticle(
 
   apply();
   element.setAttribute(PARTICLE_ATTRIBUTE, "");
-  if (key) enterWorld(key, attached);
+  const leave = key
+    ? joinWorld(key, (world) => {
+        world.add(moved);
+        return () => world.remove(moved);
+      })
+    : undefined;
 
   return {
     update(options) {
@@ -165,8 +180,8 @@ export function attachParticle(
     detach() {
       dragging?.stop();
       dragging = undefined;
-      if (key) exitWorld(key, attached);
-      attached.hide();
+      leave?.();
+      moved.hide();
       element.removeAttribute(PARTICLE_ATTRIBUTE);
     },
   };

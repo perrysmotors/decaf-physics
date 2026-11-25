@@ -11,6 +11,7 @@ import {
   step,
   type Bounds,
   type Constraint,
+  type EdgeMode,
   type Force,
   type Particle,
   type World,
@@ -18,10 +19,11 @@ import {
 import { startLoop, type Loop } from "./loop.js";
 import { startPointer, type PointerSettings } from "./pointer.js";
 import { closeWorld, openWorld } from "./registry.js";
+import { removeFrom } from "./remove-from.js";
 import { watchSettling, type WorldEvents } from "./settling.js";
 
 /** What happens at the World's bounds: nothing, bounce or wrap. */
-export type Edges = "none" | "bounce" | "wrap";
+export type Edges = "none" | EdgeMode;
 
 export type WorldSettings = {
   drag: number;
@@ -37,18 +39,21 @@ export type WorldSettings = {
 
 const NO_POINTER: PointerSettings = { mode: "none", strength: 0, radius: 0 };
 
-/** One element attached to a World, as the World sees it. */
-export type Attached = {
+/** An element moved as a particle by an attachment, as the World sees it. */
+export type MovedElement = {
   readonly element: HTMLElement;
   readonly particle: Particle;
-  /** Where layout placed the element's centre, relative to the World element. */
-  readonly home: { x: number; y: number };
   /** The particle's own Force (wander), run on every Step. */
   readonly force: Force;
   /** The particle's own Constraint (tether), run on every Step. */
   readonly constraint: Constraint;
-  /** Measures the element again, returning how far its Home moved. */
-  measure(worldElement: Element): { x: number; y: number };
+  /**
+   * Measures the element's Home and size again, relative to the World
+   * element. The particle moves with its Home, keeping its offset from it.
+   */
+  measure(worldElement: Element): void;
+  /** Measures the element and puts the particle at its Home, not moving. */
+  placeAtHome(worldElement: Element): void;
   /**
    * Moves the element to the particle, blending its last two positions, and
    * keeping it within `bounds` when given, as they are while bouncing.
@@ -67,8 +72,8 @@ export type RunningWorld = {
   readonly element: HTMLElement;
   /** Whether the World runs no simulation, leaving everything in layout. */
   readonly still: boolean;
-  add(attached: Attached): void;
-  remove(attached: Attached): void;
+  add(attached: MovedElement): void;
+  remove(attached: MovedElement): void;
   /** Changes settings in place; nothing is rebuilt. */
   update(settings: WorldSettings): void;
   /**
@@ -115,7 +120,7 @@ export function startWorld(
     gravity: { ...initial.gravity },
   };
   const bounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
-  const attachments = new Set<Attached>();
+  const attachments = new Set<MovedElement>();
   // The name the World is registered under, besides its element.
   let name: string | undefined;
 
@@ -160,23 +165,13 @@ export function startWorld(
     bounds.height = box.height;
   }
 
-  // Re-measures an element, keeping its particle's offset from Home.
-  function remeasure(attached: Attached) {
-    const moved = attached.measure(element);
-    const { particle } = attached;
-    particle.x += moved.x;
-    particle.px += moved.x;
-    particle.y += moved.y;
-    particle.py += moved.y;
-  }
-
   // One observer watches the World element and every attached element.
   const resizes = new ResizeObserver((entries) => {
     const resized = new Set(entries.map((entry) => entry.target));
     if (resized.has(element)) measureBounds();
     for (const attached of attachments) {
       if (resized.has(element) || resized.has(attached.element)) {
-        remeasure(attached);
+        attached.measure(element);
       }
     }
     settling.wake();
@@ -216,18 +211,14 @@ export function startWorld(
     add(attached) {
       if (attachments.has(attached)) return;
       attachments.add(attached);
-      attached.measure(element);
-      const { particle, home } = attached;
-      particle.x = particle.px = home.x;
-      particle.y = particle.py = home.y;
-      engine.particles.push(particle);
+      attached.placeAtHome(element);
+      engine.particles.push(attached.particle);
       resizes.observe(attached.element);
       settling.wake();
     },
     remove(attached) {
       if (!attachments.delete(attached)) return;
-      const index = engine.particles.indexOf(attached.particle);
-      if (index >= 0) engine.particles.splice(index, 1);
+      removeFrom(engine.particles, attached.particle);
       resizes.unobserve(attached.element);
       attached.hide();
       // Others may now have room to move; but a World stopping stays asleep.

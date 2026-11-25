@@ -6,6 +6,7 @@
 // Step leaves fixed particles entirely alone.
 
 import type { Force, Particle } from "decaf-physics";
+import { removeFrom } from "./remove-from.js";
 import type { RunningWorld } from "./running-world.js";
 
 export type Dragging = {
@@ -136,9 +137,7 @@ export function startDragging(
     // A move since the last Step is the throw, rather than that move and the
     // one before together. Without one, the throw is the last Step's.
     catchUp();
-    const forces = hold.running.engine.forces;
-    const index = forces.indexOf(follow);
-    if (index >= 0) forces.splice(index, 1);
+    removeFrom(hold.running.engine.forces, follow);
     hold.letSettle();
     hold = undefined;
     window.removeEventListener("pointermove", onPointerMove);
