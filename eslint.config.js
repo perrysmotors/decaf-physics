@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 import framerBoundary from "./tooling/framer-boundary.js";
 
 export default tseslint.config(
-  { ignores: ["dist/", "demo/dist/", ".claude/"] },
+  { ignores: ["dist/", "demo/dist/", ".claude/", "**/generated/"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {

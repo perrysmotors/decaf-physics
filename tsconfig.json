@@ -16,5 +16,6 @@
       "decaf-physics/react": ["./src/react/index.ts"]
     }
   },
-  "include": ["src", "tests", "demo", "vitest.config.ts"]
+  "include": ["src", "tests", "demo", "framer", "vitest.config.ts"],
+  "exclude": ["**/generated"]
 }
