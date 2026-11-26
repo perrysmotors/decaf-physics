@@ -69,6 +69,8 @@ test("a World settles once its particles come to rest", () => {
   expect(box.y + box.height).toBeCloseTo(300, 0);
 });
 
+// Every input that can move particles wakes a settled World. This table is
+// the list of them: anything new that moves particles gets a row here.
 describe("a settled World wakes", () => {
   const onSettle = vi.fn();
   const onWake = vi.fn();
@@ -77,52 +79,121 @@ describe("a settled World wakes", () => {
     onWake.mockReset();
   });
 
-  const scene = (
-    world: WorldProps = {},
-    a: ParticleProps = {},
-    more?: ReactNode,
-  ) => (
+  type Setup = {
+    world?: WorldProps;
+    a?: ParticleProps;
+    more?: ReactNode;
+    /** In place of the usual Particle a. */
+    children?: ReactNode;
+  };
+  const scene = ({ world = {}, a = {}, more, children }: Setup = {}) => (
     <World data-world onSettle={onSettle} onWake={onWake} {...world}>
-      <Particle id="a" {...a}>
-        a
-      </Particle>
+      {children ?? (
+        <Particle id="a" {...a}>
+          a
+        </Particle>
+      )}
       {more}
     </World>
   );
+  const press = (type: string) =>
+    act(() => {
+      element("#a")!.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          clientX: 200,
+          clientY: 150,
+          pointerId: 1,
+          isPrimary: true,
+          button: 0,
+        }),
+      );
+    });
 
-  test.each<[string, () => void]>([
-    [
-      "when a World prop changes",
-      () => rerender(scene({ gravity: { x: 0, y: 1000 } })),
-    ],
-    ["when a Particle option changes", () => rerender(scene({}, { mass: 2 }))],
-    [
-      "when a particle attaches",
-      () => rerender(scene({}, {}, <Particle id="b">b</Particle>)),
-    ],
-    [
-      "when the World resizes",
-      () =>
+  const attractor = <Attractor id="target" strength={2000} radius={50} />;
+  const adopted = (mass: number) => ({
+    world: { adopt: { mass } },
+    children: <div id="a">a</div>,
+  });
+
+  test.each<{ name: string; setup?: Setup; input: () => void }>([
+    {
+      name: "when a World prop changes",
+      input: () => rerender(scene({ world: { gravity: { x: 0, y: 1000 } } })),
+    },
+    {
+      name: "when a Particle option changes",
+      input: () => rerender(scene({ a: { mass: 2 } })),
+    },
+    {
+      name: "when a particle attaches",
+      input: () => rerender(scene({ more: <Particle id="b">b</Particle> })),
+    },
+    {
+      name: "when the World resizes",
+      input: () =>
         browser.resize("[data-world]", {
           x: 0,
           y: 0,
           width: 600,
           height: 300,
         }),
-    ],
-  ])("%s", (_, input) => {
-    mount(scene());
+    },
+    {
+      name: "when a particle is picked up and let go",
+      setup: { a: { draggable: true } },
+      input: () => {
+        press("pointerdown");
+        press("pointerup");
+      },
+    },
+    {
+      name: "when the pointer moves over a World with a pointer force",
+      setup: { world: { pointer: "repel" } },
+      input: () =>
+        act(() => {
+          window.dispatchEvent(
+            new PointerEvent("pointermove", {
+              clientX: 210,
+              clientY: 150,
+              pointerType: "mouse",
+            }),
+          );
+        }),
+    },
+    {
+      name: "when an Attractor's element moves",
+      setup: { more: attractor },
+      input: () => {
+        // Still out of a's reach, so the World can settle again after.
+        browser.layout("#target", { x: 285, y: 145, width: 10, height: 10 });
+        // An Attractor is noticed by its watcher, at the start of a frame.
+        browser.frame();
+      },
+    },
+    {
+      name: "when the adopt options change",
+      setup: adopted(1),
+      input: () => rerender(scene(adopted(2))),
+    },
+  ])("$name", ({ setup, input }) => {
+    browser.layout("#target", { x: 295, y: 145, width: 10, height: 10 });
+    mount(scene(setup));
     frames(SETTLE);
-    expect(browser.frameQueued()).toBe(false);
     expect(onSettle).toHaveBeenCalledTimes(1);
 
     input();
 
-    expect(browser.frameQueued()).toBe(true);
     expect(onWake).toHaveBeenCalledTimes(1);
+    expect(browser.frameQueued()).toBe(true);
     // Awake, then settled again once nothing more happens.
     frames(SETTLE * 10);
     expect(onSettle).toHaveBeenCalledTimes(2);
+  });
+
+  test("a settled World with nothing to watch asks for no frames", () => {
+    mount(scene());
+    frames(SETTLE);
     expect(browser.frameQueued()).toBe(false);
   });
 });
