@@ -76,7 +76,7 @@ Each particle is a circle. Its radius is half the element's larger side, measure
 
 ## API: `decaf-physics/react`
 
-Units throughout are CSS pixels and seconds. Positions are measured from the World element's top-left corner, with y pointing down. Strengths are accelerations in px/s². Drag and stiffness are rates per second.
+Units throughout are CSS pixels and seconds. Positions are measured from the World element's top-left corner, with y pointing down. Strengths are accelerations in px/s². Drag is a rate per second, and stiffness is bounces per second.
 
 ### `<World>`
 
@@ -111,7 +111,7 @@ Makes its content a particle in the World it sits inside. It renders a wrapper `
 | `collides`  | `boolean`    | `true`    | Whether it collides with other particles.                                                                                                                                                                        |
 | `fixed`     | `boolean`    | `false`   | A fixed particle never moves, but others still collide with it.                                                                                                                                                  |
 | `wander`    | `number`     | `0`       | How hard it drifts about in a slowly turning random direction, in px/s². Zero is off.                                                                                                                            |
-| `tether`    | `number`     | `0`       | How quickly it is pulled back to its Home, per second: each second it closes all but about e^-tether of the gap. Zero is off.                                                                                    |
+| `tether`    | `number`     | `0`       | How many times a second it bounces about its Home after being pushed away, until the World's drag settles it. Zero is off.                                                                                       |
 | `draggable` | `boolean`    | `false`   | Whether a pointer can pick it up and throw it. A held particle pushes others aside. A draggable element claims touches on it, so the page does not scroll from there, and a click that ends a drag is swallowed. |
 | `world`     | `string`     | none      | The name of a World to join, used only when the element is not inside a World element. Read once, when it mounts.                                                                                                |
 | `onCollide` | `() => void` | none      | Called when it starts touching another particle: once per contact, not on every frame they stay touching. Called from the World's loop; it causes no render by itself.                                           |
@@ -180,10 +180,10 @@ export function Pair() {
     const world = getWorld("pair");
     const [a, b] = world?.particles ?? [];
     if (!world || !a || !b) return;
-    const link = spring(a, b, { length: 120, stiffness: 5 });
-    world.constraints.push(link);
+    const link = spring(a, b, { length: 120, stiffness: 3 });
+    world.forces.push(link);
     return () => {
-      world.constraints.splice(world.constraints.indexOf(link), 1);
+      world.forces.splice(world.forces.indexOf(link), 1);
     };
   }, []);
 
@@ -262,15 +262,15 @@ requestAnimationFrame(frame);
 - **`gravity(vector)`** accelerates every particle by `vector` in px/s².
 - **`attract(target, { strength, radius })`** pulls every particle towards `target` (`{ x, y }`): `strength` px/s² at the target, fading linearly to nothing at `radius` px, and nothing beyond. A negative strength pushes away.
 - **`wander(particle, { strength })`** pushes one particle with `strength` px/s² in a slowly turning random direction, drawn from the World's seeded generator. The direction wanders by about √t radians in t seconds (a radian in one second, two in four), whatever the Step length. Zero is off.
+- **`spring(a, b, { length?, stiffness? })`** pulls two particles towards `length` px apart (default: their distance when made). `stiffness` (default `4`) is how many times a second the spring bounces when stretched and let go. It keeps its momentum, swinging past its length and back, so only World drag settles it. The pull is shared by mass, so the lighter end moves further; a fixed end never moves. Very high values are held to the stiffest a Step can take, so a spring never goes unsteady. Zero is slack.
+- **`tether(particle, home, { stiffness? })`** is a spring of no length between a particle and `home` (`{ x, y }`), so it springs back after being pushed. `stiffness` as for a spring, default `4`; zero is off.
 
-Gravity, attraction and wander accelerate heavy and light particles alike.
+Gravity, attraction, wander and springs accelerate heavy and light particles alike.
 
 ### Constraints
 
 - **`collide({ onCollide? })`** pushes overlapping particles apart as circles. The correction is shared by mass and spread over a few Steps, so overlapping particles ease apart instead of popping. Fixed particles never move, and particles with `collides` off are left out. Two particles at exactly the same spot separate cleanly. `onCollide(a, b)` is called once when a pair starts touching, not on every Step they stay in contact.
 - **`edges(bounds, mode)`** keeps particles to `bounds`, a `{ x, y, width, height }` rectangle. `"bounce"` keeps each particle inside, radius and all, and sends one heading out back the way it came; one that was already touching that edge a Step before is resting against it and stops there instead, and one already heading back in keeps going; `"wrap"` moves a particle that is fully outside one edge to just outside the opposite one, keeping its movement. Collisions are not checked across the wrap seam. Fixed particles are left alone.
-- **`spring(a, b, { length?, stiffness? })`** pulls two particles towards `length` px apart (default: their distance when made), sharing the correction by mass. `stiffness` (default `10`) is a rate per second: each second the spring closes all but about e^-stiffness of the gap. Zero is slack.
-- **`tether(particle, home, { stiffness? })`** is a spring of no length between a particle and `home` (`{ x, y }`), so it returns after being pushed. `stiffness` as for a spring, default `10`; zero is off.
 
 ### Stillness and time
 

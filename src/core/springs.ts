@@ -1,20 +1,24 @@
 import { isFixed, shareOf, type Particle } from "./particle.js";
-import type { Constraint } from "./world.js";
+import type { Force } from "./world.js";
 
 export type SpringOptions = {
   /** The distance apart the spring pulls towards. Defaults to the distance when made. */
   length?: number;
   /**
-   * How quickly the spring corrects its length. Each second it closes all but
-   * about e^-stiffness of the gap, whatever the timestep. Zero is slack.
-   * Defaults to 10.
+   * How many times a second the spring bounces when pulled out and let go,
+   * whatever the particles' masses or the timestep. Zero is slack. Defaults
+   * to 4.
+   *
+   * A spring keeps its momentum, swinging past its length and back: only
+   * World drag settles it. Very high values are held to the stiffest
+   * a Step can take, so a spring never goes unsteady.
    */
   stiffness?: number;
 };
 
 /**
- * Pulls two particles towards `length` apart, sharing the correction by mass.
- * Fixed particles never move.
+ * A Force pulling two particles towards `length` apart. The pull is shared by
+ * mass, so the lighter end moves further; fixed particles never move.
  *
  * The options object is read on every Step, so change it to retune the spring.
  */
@@ -22,12 +26,12 @@ export function spring(
   a: Particle,
   b: Particle,
   options: SpringOptions = {},
-): Constraint {
+): Force {
   const initialLength = Math.hypot(b.x - a.x, b.y - a.y);
   return (_world, dt) => {
     const length = options.length ?? initialLength;
-    const amount = correction(options.stiffness, dt);
-    if (amount === 0 || (isFixed(a) && isFixed(b))) return;
+    const pull = pullPerPixel(options.stiffness, dt);
+    if (pull === 0 || (isFixed(a) && isFixed(b))) return;
 
     let dx = b.x - a.x;
     let dy = b.y - a.y;
@@ -42,24 +46,33 @@ export function spring(
       dy = 0;
     }
 
-    const gap = (distance - length) * amount;
+    // The acceleration closing the gap is shared by mass. Each end's force is
+    // its mass times its share, so the two are equal and opposite.
+    const acceleration = (distance - length) * pull;
     const shareA = shareOf(a, b);
     const shareB = 1 - shareA;
-    a.x += dx * gap * shareA;
-    a.y += dy * gap * shareA;
-    b.x -= dx * gap * shareB;
-    b.y -= dy * gap * shareB;
+    if (shareA > 0) {
+      a.fx += dx * acceleration * shareA * a.mass;
+      a.fy += dy * acceleration * shareA * a.mass;
+    }
+    if (shareB > 0) {
+      b.fx -= dx * acceleration * shareB * b.mass;
+      b.fy -= dy * acceleration * shareB * b.mass;
+    }
   };
 }
 
 export type TetherOptions = {
-  /** As for a spring: how quickly the particle is pulled home. Zero is off. */
+  /**
+   * As for a spring: how many times a second the particle bounces about its
+   * Home, whatever its mass. Zero is off. Defaults to 4.
+   */
   stiffness?: number;
 };
 
 /**
- * A spring of no length between a particle and its Home, so it returns after
- * being pushed. A fixed particle is never moved.
+ * A Force that is a spring of no length between a particle and its Home, so
+ * it springs back after being pushed. A fixed particle is never moved.
  *
  * The home and options objects are read on every Step, so move the home to
  * move where the particle returns to.
@@ -68,16 +81,34 @@ export function tether(
   particle: Particle,
   home: { x: number; y: number },
   options: TetherOptions = {},
-): Constraint {
+): Force {
   return (_world, dt) => {
     if (isFixed(particle)) return;
-    const amount = correction(options.stiffness, dt);
-    particle.x += (home.x - particle.x) * amount;
-    particle.y += (home.y - particle.y) * amount;
+    const pull = pullPerPixel(options.stiffness, dt) * particle.mass;
+    particle.fx += (home.x - particle.x) * pull;
+    particle.fy += (home.y - particle.y) * pull;
   };
 }
 
-/** The fraction of the gap to close this Step. */
-function correction(stiffness = 10, dt: number): number {
-  return stiffness > 0 ? 1 - Math.exp(-stiffness * dt) : 0;
+/**
+ * The most a spring may turn its bounce through in one Step, in radians.
+ * Verlet goes unsteady when a particle's springs together turn it through
+ * more than π a Step. Held well below that, a particle stays steady in up to
+ * about eight springs at once, at any stiffness or Step length.
+ */
+const MOST_TURN_PER_STEP = 0.7;
+
+/**
+ * The acceleration towards the spring's length for each px away from it, in
+ * px/s² per px, so that the spring bounces `stiffness` times a second.
+ *
+ * A plain 2π·stiffness, squared, would make Verlet bounce slightly faster
+ * than asked at long Steps. Writing it with a sine undoes that exactly, so
+ * the bounce keeps time whatever the Step length.
+ */
+function pullPerPixel(stiffness = 4, dt: number): number {
+  if (!(stiffness > 0)) return 0;
+  const turn = Math.min(2 * Math.PI * stiffness * dt, MOST_TURN_PER_STEP);
+  const perStep = 2 * Math.sin(turn / 2);
+  return (perStep * perStep) / (dt * dt);
 }
