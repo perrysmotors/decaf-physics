@@ -23,11 +23,11 @@ A particle being dragged by a pointer; it behaves as fixed until released.
 _Avoid_: Grabbed, pinned
 
 **Force**:
-Anything that pushes particles during a step, such as gravity, wander or an attractor's pull.
+Anything that pushes particles during a step, such as gravity, wander, a spring or an attractor's pull.
 _Avoid_: Behaviour
 
 **Constraint**:
-Anything that corrects particle positions after they have moved, such as collision, edges or a spring.
+Anything that corrects particle positions after they have moved, such as collision or edges.
 _Avoid_: Behaviour
 
 **Step**:
@@ -42,10 +42,10 @@ _Avoid_: Viscosity, friction, damping
 A force that makes one particle drift in a slowly turning random direction.
 
 **Spring**:
-A constraint that pulls two particles towards a set distance apart.
+A force that pulls two particles towards a set distance apart. It carries them past that distance and back, like a real spring, until drag brings them to rest.
 
 **Tether**:
-A spring between a particle and its home, so it returns after being pushed.
+A spring between a particle and its home, so it springs back after being pushed.
 _Avoid_: Anchor, return spring
 
 **Edges**:
