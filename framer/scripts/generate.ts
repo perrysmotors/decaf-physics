@@ -78,6 +78,36 @@ async function bundleShared(): Promise<string> {
   return chunks[0]!.code;
 }
 
+/**
+ * The bundle with its exports typed `any`.
+ *
+ * The bundle is plain JavaScript, so Framer would infer each component's
+ * props from its code and read every prop with no default as required. The
+ * source files are checked against the package's real types in this repo;
+ * in Framer they only need to compile.
+ */
+function untyped(bundle: string): string {
+  const exports = [...bundle.matchAll(/^export \{([^}]*)\};?[ \t]*$/gm)];
+  if (exports.length !== 1) {
+    throw new Error(
+      `Expected one export list in the bundle, got ${exports.length}.`,
+    );
+  }
+  const names = exports[0]![1]!.split(",").map((each) => {
+    const [inside, outside = inside] = each.trim().split(/\s+as\s+/);
+    return { inside: inside!, outside: outside! };
+  });
+  const lines = [
+    ...names.map(
+      ({ inside, outside }) => `const ${outside}$any: any = ${inside};`,
+    ),
+    `export { ${names
+      .map(({ outside }) => `${outside}$any as ${outside}`)
+      .join(", ")} };`,
+  ];
+  return bundle.replace(exports[0]![0], lines.join("\n"));
+}
+
 async function sharedHeader(): Promise<string> {
   const { version } = JSON.parse(
     await readFile(path.join(repo, "package.json"), "utf8"),
@@ -186,7 +216,7 @@ function check(name: string, code: string, allowed: Set<string>) {
 const files = (await readdir(sources)).filter((file) => /\.tsx?$/.test(file));
 const written = new Map<string, string>();
 
-written.set(SHARED, (await sharedHeader()) + (await bundleShared()));
+written.set(SHARED, (await sharedHeader()) + untyped(await bundleShared()));
 for (const file of files) {
   const code = await readFile(path.join(sources, file), "utf8");
   const header = `// Generated from framer/src/${file}: do not edit.\n// Copyright Giles Perry. All rights reserved.\n\n`;
