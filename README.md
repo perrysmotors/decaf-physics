@@ -265,7 +265,7 @@ requestAnimationFrame(frame);
 - **`spring(a, b, { length?, stiffness? })`** pulls two particles towards `length` px apart (default: their distance when made). `stiffness` (default `4`) is how many times a second the spring bounces when stretched and let go. It keeps its momentum, swinging past its length and back, so only World drag settles it. The pull is shared by mass, so the lighter end moves further; a fixed end never moves. Very high values are held to the stiffest a Step can take, so a spring never goes unsteady. Zero is slack.
 - **`tether(particle, home, { stiffness? })`** is a spring of no length between a particle and `home` (`{ x, y }`), so it springs back after being pushed. `stiffness` as for a spring, default `4`; zero is off.
 
-Gravity, attraction, wander and springs accelerate heavy and light particles alike.
+Gravity, attraction, wander and tethers accelerate heavy and light particles alike.
 
 ### Constraints
 
