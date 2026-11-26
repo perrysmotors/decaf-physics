@@ -9,18 +9,18 @@
 type Box = { x: number; y: number; width: number; height: number };
 
 /**
- * Where the World element's top-left corner is on screen, how much it is
- * scaled there, and its size in its own pixels.
+ * The World element as it is on screen: where its top-left corner is, how
+ * much it is scaled across and down, and its size in its own pixels.
  */
-type Frame = Box & { scaleX: number; scaleY: number };
+type OnScreen = Box & { scaleX: number; scaleY: number };
 
-function frameOf(world: HTMLElement): Frame {
+function onScreen(world: HTMLElement): OnScreen {
   const box = world.getBoundingClientRect();
-  const x = scale(box.width, world.offsetWidth);
-  const y = scale(box.height, world.offsetHeight);
+  const across = scaleOf(box.width, world.offsetWidth);
+  const down = scaleOf(box.height, world.offsetHeight);
   // An empty side says nothing about scale, so it takes the other's.
-  const scaleX = x ?? y ?? 1;
-  const scaleY = y ?? x ?? 1;
+  const scaleX = across ?? down ?? 1;
+  const scaleY = down ?? across ?? 1;
   return {
     x: box.x,
     y: box.y,
@@ -31,16 +31,24 @@ function frameOf(world: HTMLElement): Frame {
   };
 }
 
-function scale(onScreen: number, own: number): number | undefined {
-  if (!(own > 0 && onScreen > 0)) return undefined;
+/** How many screen pixels each own pixel takes, or undefined for an empty side. */
+function scaleOf(screenSize: number, ownSize: number): number | undefined {
+  if (!(ownSize > 0 && screenSize > 0)) return undefined;
   // Offset sizes are whole pixels, so a difference of less than one is
   // rounding, not scale.
-  return Math.abs(onScreen - own) < 1 ? 1 : onScreen / own;
+  return Math.abs(screenSize - ownSize) < 1 ? 1 : screenSize / ownSize;
+}
+
+function toOwn(world: OnScreen, clientX: number, clientY: number) {
+  return {
+    x: (clientX - world.x) / world.scaleX,
+    y: (clientY - world.y) / world.scaleY,
+  };
 }
 
 /** The World element's size, in its own pixels: its bounds. */
 export function sizeOf(world: HTMLElement): { width: number; height: number } {
-  const { width, height } = frameOf(world);
+  const { width, height } = onScreen(world);
   return { width, height };
 }
 
@@ -49,13 +57,12 @@ export function sizeOf(world: HTMLElement): { width: number; height: number } {
  * centre, measured from the World's top-left corner, and its size.
  */
 export function boxIn(world: HTMLElement, element: Element): Box {
-  const frame = frameOf(world);
+  const scaled = onScreen(world);
   const box = element.getBoundingClientRect();
   return {
-    x: (box.x + box.width / 2 - frame.x) / frame.scaleX,
-    y: (box.y + box.height / 2 - frame.y) / frame.scaleY,
-    width: box.width / frame.scaleX,
-    height: box.height / frame.scaleY,
+    ...toOwn(scaled, box.x + box.width / 2, box.y + box.height / 2),
+    width: box.width / scaled.scaleX,
+    height: box.height / scaled.scaleY,
   };
 }
 
@@ -65,9 +72,5 @@ export function pointIn(
   clientX: number,
   clientY: number,
 ): { x: number; y: number } {
-  const frame = frameOf(world);
-  return {
-    x: (clientX - frame.x) / frame.scaleX,
-    y: (clientY - frame.y) / frame.scaleY,
-  };
+  return toOwn(onScreen(world), clientX, clientY);
 }

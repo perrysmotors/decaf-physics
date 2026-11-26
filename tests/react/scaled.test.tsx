@@ -24,17 +24,32 @@ function page(scale: number) {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   const browser = fakeBrowser();
-  browser.layout("[data-world]", { x: 0, y: 100, width: 400, height: 300 });
-  browser.layout("#a", { x: 190, y: 240, width: 20, height: 20 });
-  browser.layout("#b", { x: 280, y: 135, width: 40, height: 30 });
-  // An Attractor's 10 × 10 element, centred 80 px left of a.
-  browser.layout("#target", { x: 115, y: 245, width: 10, height: 10 });
+  for (const [selector, box] of Object.entries(laidOut)) {
+    browser.layout(selector, box);
+  }
   browser.scalePage(scale);
   return browser;
 }
 
-/** Where a point in the World, in its own pixels, is on the scaled page. */
-type ToScreen = (x: number, y: number) => { x: number; y: number };
+const laidOut: Record<string, Box> = {
+  "[data-world]": { x: 0, y: 100, width: 400, height: 300 },
+  "#a": { x: 190, y: 240, width: 20, height: 20 },
+  "#b": { x: 280, y: 135, width: 40, height: 30 },
+  // An Attractor's 10 × 10 element, centred 80 px left of a.
+  "#target": { x: 115, y: 245, width: 10, height: 10 },
+};
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** The page as a test drives it while a World runs on it. */
+type Page = {
+  /** Where a point in the World, in its own pixels, is on screen now. */
+  toScreen(x: number, y: number): { x: number; y: number };
+  /** Scales the page to `factor`, as zooming a canvas does: nothing hears of it. */
+  zoom(factor: number): void;
+  /** Lays the element matching `selector` out again, telling observers. */
+  relayout(selector: string): void;
+};
 
 /**
  * Mounts `ui` on a page scaled by `scale` and runs it for a second, calling
@@ -44,18 +59,23 @@ type ToScreen = (x: number, y: number) => { x: number; y: number };
 function run(
   scale: number,
   ui: ReactNode,
-  drive: (frame: number, toScreen: ToScreen) => void = () => {},
+  drive: (frame: number, page: Page) => void = () => {},
 ) {
-  page(scale);
+  const browser = page(scale);
+  let current = scale;
+  const driven: Page = {
+    toScreen: (x, y) => ({ x: x * current, y: (y + 100) * current }),
+    zoom(factor) {
+      current = factor;
+      browser.scalePage(factor);
+    },
+    relayout: (selector) => browser.resize(selector, laidOut[selector]!),
+  };
   mount(ui);
-  const toScreen: ToScreen = (x, y) => ({
-    x: x * scale,
-    y: (y + 100) * scale,
-  });
   const world = getWorld(element("[data-world]"))!;
   const seen = [];
   for (let i = 0; i < 60; i++) {
-    drive(i, toScreen);
+    drive(i, driven);
     frames(1);
     seen.push({
       particles: world.particles.map(({ x, y, radius }) => ({ x, y, radius })),
@@ -110,7 +130,7 @@ test.each([2, 0.5])(
       </World>
     );
     // The mouse rests 80 px left of a, level with it, and out of b's reach.
-    const rest = (frame: number, toScreen: ToScreen) => {
+    const rest = (frame: number, { toScreen }: Page) => {
       if (frame === 0) mouseTo(toScreen(120, 150));
     };
     const unscaled = run(1, attracting, rest);
@@ -155,7 +175,7 @@ test.each([2, 0.5])(
       </World>
     );
     // Picked up 5 px off its centre, carried up and left, then let go.
-    const carry = (frame: number, toScreen: ToScreen) => {
+    const carry = (frame: number, { toScreen }: Page) => {
       const a = element("#a");
       if (frame === 0) press(a, "pointerdown", toScreen(205, 150));
       if (frame >= 1 && frame <= 5) {
@@ -191,3 +211,28 @@ test.each([2, 0.5])(
     expect(run(scale, attracting)).toEqual(unscaled);
   },
 );
+
+test("zooming while a World runs changes nothing, even once it measures again", () => {
+  const attracting = (
+    <World data-world pointer="attract" pointerRadius={200}>
+      <Particle id="a">a</Particle>
+      <Particle id="b">b</Particle>
+    </World>
+  );
+  // The mouse rests 80 px left of a; later b is laid out again, which makes
+  // the World measure every element afresh.
+  const rest = (frame: number, { toScreen, relayout }: Page) => {
+    if (frame === 0) mouseTo(toScreen(120, 150));
+    if (frame === 40) relayout("#b");
+  };
+  const unscaled = run(1, attracting, rest);
+
+  // Zoomed in, and later out, with the mouse kept where it was in the World.
+  const zoomed = run(1, attracting, (frame, page) => {
+    if (frame === 20) page.zoom(2);
+    if (frame === 50) page.zoom(0.5);
+    if (frame === 20 || frame === 50) mouseTo(page.toScreen(120, 150));
+    rest(frame, page);
+  });
+  expect(zoomed).toEqual(unscaled);
+});
