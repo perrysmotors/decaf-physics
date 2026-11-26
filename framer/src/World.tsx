@@ -3,14 +3,11 @@
 // each of the Stage's direct children becomes a particle.
 //
 // On the canvas the World is still: layers sit where the Stage lays them out,
-// and a faint circle shows each particle's collision radius.
+// and a faint circle shows each adopted layer's collision radius. A Particle
+// draws its own.
 
 import { addPropertyControls, ControlType, useIsStaticRenderer } from "framer";
-import {
-  adoptChildren,
-  getWorld,
-  World as PhysicsWorld,
-} from "decaf-physics/react";
+import { adoptChildren, World as PhysicsWorld } from "decaf-physics/react";
 import {
   Children,
   cloneElement,
@@ -25,7 +22,7 @@ import {
 } from "react";
 import {
   attachOptions,
-  guideStyle,
+  collisionGuideStyle,
   particleControls,
   particleDefaults,
   type ParticleSettings,
@@ -68,6 +65,9 @@ const defaults = {
   name: "",
 } satisfies Omit<Props, "stage" | "onSettle" | "style">;
 
+// The type is not imported: the bundled file Framer gets carries none.
+type Adoption = ReturnType<typeof adoptChildren>;
+
 const FILL: CSSProperties = { position: "absolute", inset: 0 };
 
 /**
@@ -101,7 +101,7 @@ export default function World({
   // are; only turning Adopt layers off and on adopts them afresh.
   const adopting = JSON.stringify(attachOptions(particles));
   const options = useRef(adopting);
-  const adoption = useRef<ReturnType<typeof adoptChildren>>(null);
+  const adoption = useRef<Adoption>(null);
   useEffect(() => {
     options.current = adopting;
     adoption.current?.update(JSON.parse(adopting));
@@ -156,7 +156,7 @@ export default function World({
       <div ref={host} style={FILL}>
         {connected}
       </div>
-      {isStatic && <Guides host={host} />}
+      {isStatic && <Guides adoption={adoption} />}
       {isStatic && !connected && <Empty />}
     </PhysicsWorld>
   );
@@ -177,25 +177,23 @@ function round(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
-type Circle = { x: number; y: number; radius: number };
+type Circle = { x: number; y: number; radius: number; collides: boolean };
 
 /**
- * Faint circles showing each particle's collision radius, read from the
- * still World. They are looked at a few times a second, since layers can
- * change size as the designer works.
+ * Faint circles showing the collision radius of each layer the World adopts,
+ * read from the still World; a Particle draws its own. They are looked at a
+ * few times a second, since layers can change size as the designer works.
  */
-function Guides({ host }: { host: RefObject<HTMLDivElement | null> }) {
+function Guides({ adoption }: { adoption: RefObject<Adoption | null> }) {
   const [circles, setCircles] = useState<Circle[]>([]);
 
   useEffect(() => {
     function look() {
-      const element = host.current;
-      if (!element) return;
       // The World measures in its own pixels, whatever the canvas zoom, so
       // its numbers are drawn as they are.
-      const next = (getWorld(element)?.particles ?? [])
+      const next = (adoption.current?.particles ?? [])
         .filter((particle) => particle.radius > 0)
-        .map(({ x, y, radius }) => ({ x, y, radius }));
+        .map(({ x, y, radius, collides }) => ({ x, y, radius, collides }));
       setCircles((last) =>
         JSON.stringify(last) === JSON.stringify(next) ? last : next,
       );
@@ -203,13 +201,14 @@ function Guides({ host }: { host: RefObject<HTMLDivElement | null> }) {
     look();
     const timer = setInterval(look, 250);
     return () => clearInterval(timer);
-  }, [host]);
+  }, [adoption]);
 
-  return circles.map(({ x, y, radius }, index) => (
+  return circles.map(({ x, y, radius, collides }, index) => (
     <div
       key={index}
+      data-decaf-guide=""
       style={{
-        ...guideStyle,
+        ...collisionGuideStyle(collides),
         left: x - radius,
         top: y - radius,
         width: radius * 2,
