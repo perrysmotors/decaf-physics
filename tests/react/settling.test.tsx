@@ -50,7 +50,7 @@ test("a World with nothing moving settles after about half a second and asks for
   expect(onSettle).toHaveBeenCalledTimes(1);
 });
 
-test("a World settles once its particles come to rest", () => {
+test("a World settles once its particles stop moving", () => {
   const onSettle = vi.fn();
   mount(
     <World data-world onSettle={onSettle} gravity={{ x: 0, y: 1000 }}>
