@@ -7,7 +7,6 @@
 
 import type { Force, Particle } from "decaf-physics";
 import { pointIn } from "./measure.js";
-import { removeFrom } from "./remove-from.js";
 import type { RunningWorld } from "./running-world.js";
 
 export type Dragging = {
@@ -46,6 +45,8 @@ export function startDragging(
         stillSteps: number;
         // Lets the World settle again once the particle is let go.
         letSettle: () => void;
+        // Takes `follow` out of the World.
+        stopFollowing: () => void;
       }
     | undefined;
   // Where the press began, and whether it has moved far enough to be a drag.
@@ -99,11 +100,11 @@ export function startDragging(
       // Picking up a particle wakes a sleeping World, and it stays awake
       // while held: the pointer moves the particle, not the World.
       letSettle: running.keepAwake(),
+      stopFollowing: running.addForce(follow),
     };
     particle.fixed = true;
     particle.px = particle.x;
     particle.py = particle.y;
-    running.engine.forces.push(follow);
 
     pressed.x = event.clientX;
     pressed.y = event.clientY;
@@ -137,7 +138,7 @@ export function startDragging(
     // A move since the last Step is the throw, rather than that move and the
     // one before together. Without one, the throw is the last Step's.
     catchUp();
-    removeFrom(hold.running.engine.forces, follow);
+    hold.stopFollowing();
     hold.letSettle();
     hold = undefined;
     window.removeEventListener("pointermove", onPointerMove);

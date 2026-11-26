@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  addForce,
   Attractor,
   getWorld,
   Particle,
@@ -7,7 +8,7 @@ import {
   type ParticleProps,
   type WorldProps,
 } from "decaf-physics/react";
-import { act, type ReactNode } from "react";
+import { act, useEffect, useRef, type ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   element,
@@ -111,6 +112,13 @@ describe("a settled World wakes", () => {
     });
 
   const attractor = <Attractor id="target" strength={2000} radius={50} />;
+  // Adds a Force that does nothing to the World it is inside, while mounted.
+  function WithForce() {
+    const ref = useRef<HTMLSpanElement>(null);
+    useEffect(() => addForce(ref.current!, () => {}), []);
+    return <span ref={ref} />;
+  }
+  let removeAdded = () => {};
   const adopted = (mass: number) => ({
     world: { adopt: { mass } },
     children: <div id="a">a</div>,
@@ -172,6 +180,20 @@ describe("a settled World wakes", () => {
       },
     },
     {
+      name: "when a Force is added",
+      input: () => {
+        act(() => {
+          // Left when the World unmounts.
+          removeAdded = addForce(element("[data-world]"), () => {});
+        });
+      },
+    },
+    {
+      name: "when a Force is removed",
+      setup: { more: <WithForce /> },
+      input: () => rerender(scene()),
+    },
+    {
       name: "when the adopt options change",
       setup: adopted(1),
       input: () => rerender(scene(adopted(2))),
@@ -189,6 +211,8 @@ describe("a settled World wakes", () => {
     // Awake, then settled again once nothing more happens.
     frames(SETTLE * 10);
     expect(onSettle).toHaveBeenCalledTimes(2);
+    removeAdded();
+    removeAdded = () => {};
   });
 
   test("a settled World with nothing to watch asks for no frames", () => {

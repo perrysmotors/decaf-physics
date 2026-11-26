@@ -2,7 +2,6 @@ import { attract, type AttractOptions, type Force } from "decaf-physics";
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
 import { boxIn } from "./measure.js";
 import { joinWorld, worldKeyFor } from "./registry.js";
-import { removeFrom } from "./remove-from.js";
 import type { RunningWorld } from "./running-world.js";
 
 export type AttractorOptions = {
@@ -90,7 +89,7 @@ function attachAttractor(
   let joined: RunningWorld | undefined;
   function join(world: RunningWorld) {
     joined = world;
-    world.engine.forces.push(force);
+    const removeForce = world.addForce(force);
     const follow = () => {
       const { x, y } = boxIn(world.element, element);
       // While the element moves the World is kept from settling, and a
@@ -101,13 +100,11 @@ function attachAttractor(
     };
     follow();
     const stopFollowing = world.watch(follow);
-    world.wake();
 
     return () => {
       joined = undefined;
-      removeFrom(world.engine.forces, force);
       stopFollowing();
-      world.wake();
+      removeForce();
     };
   }
 

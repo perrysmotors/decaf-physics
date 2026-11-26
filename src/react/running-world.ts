@@ -91,6 +91,12 @@ export type RunningWorld = {
   /** Input arrived: a settled World wakes. Call it for anything that moves particles. */
   wake(): void;
   /**
+   * Adds `force` to the engine World and wakes it. The returned remover
+   * takes it out and wakes the World again, unless the World is stopping;
+   * calling it more than once does nothing.
+   */
+  addForce(force: Force): () => void;
+  /**
    * Keeps the World awake, never settling, until the returned release is
    * called, as for a moving Attractor or a held particle. Holders are counted.
    */
@@ -240,6 +246,18 @@ export function startWorld(
     // A World being stopped is not woken by what leaves it.
     wake: () => {
       if (!stopped) settling.wake();
+    },
+    addForce(force) {
+      engine.forces.push(force);
+      running.wake();
+      let added = true;
+      return () => {
+        if (!added) return;
+        added = false;
+        // Particles the Force was holding may now move.
+        removeFrom(engine.forces, force);
+        running.wake();
+      };
     },
     keepAwake: () => settling.keepAwake(),
     stop() {

@@ -16,9 +16,23 @@ export type WorldKey = Element | string;
 /** The attribute that marks a World element. */
 export const WORLD_ATTRIBUTE = "data-decaf-world";
 
-/** The key of the World an element belongs to: its nearest World element. */
+/**
+ * The key of the World an element belongs to: its nearest World element
+ * above it, not counting the element itself.
+ */
 export function worldKeyFor(element: Element): WorldKey | undefined {
   return element.parentElement?.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
+}
+
+/**
+ * The key for a World element or any element inside one (the element
+ * itself counts if it is one), or for a World name.
+ */
+export function keyForElementOrName(
+  elementOrName: Element | string,
+): WorldKey | undefined {
+  if (typeof elementOrName === "string") return elementOrName;
+  return elementOrName.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
 }
 
 /**

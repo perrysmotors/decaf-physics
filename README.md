@@ -164,29 +164,24 @@ type Adoption = {
 
 Attaches each element child of `container` with `options`, and keeps doing so as children are added or removed. It goes one level deep, so a child's own contents always move together. A child that is, or contains, an element already attached (such as a `Particle`), or an `Attractor`, is skipped and keeps its own settings. Returns a cleanup that detaches every adopted child and stops watching, so it can be returned from an effect as it is. The cleanup also carries `update`, which replaces the options of every adopted child in place, as `Attachment.update` does, and is used for children adopted later, and `particles`, the engine particles of the children adopted at the moment it is read. `<World adopt>` calls this on its own element.
 
-### `getWorld(elementOrName)`
+### `addForce(elementOrName, force)`
 
 ```ts
-function getWorld(elementOrName: Element | string): World | undefined;
+function addForce(elementOrName: Element | string, force: Force): () => void;
 ```
 
-The engine World running for a World element, any element inside one, or a World name, or `undefined` if none is running. Use it to add your own Forces and Constraints, such as a spring between two particles. Call it from an effect or event handler, never during render.
+Adds your own Force, such as a spring between two particles, to the World running for a World element, any element inside one, or a World name, and wakes it, so it acts straight away even on a settled World. The Force is kept in whichever World runs there: it is added when the World starts, whether that is before or after the call, and added again if the World starts afresh (for example when `still` changes). Returns a remover that takes the Force out and wakes the World. The remover is safe to call more than once or after the World has gone, so it can be returned from an effect as it is. Adding the same Force twice runs it twice, and each remover takes out only its own copy. An element that is not inside a World element adds nothing, as `getWorld` finds nothing for it.
 
 ```tsx
 import { spring } from "decaf-physics";
-import { getWorld, Particle, World } from "decaf-physics/react";
+import { addForce, getWorld, Particle, World } from "decaf-physics/react";
 import { useEffect } from "react";
 
 export function Pair() {
   useEffect(() => {
-    const world = getWorld("pair");
-    const [a, b] = world?.particles ?? [];
-    if (!world || !a || !b) return;
-    const link = spring(a, b, { length: 120, stiffness: 3 });
-    world.forces.push(link);
-    return () => {
-      world.forces.splice(world.forces.indexOf(link), 1);
-    };
+    const [a, b] = getWorld("pair")?.particles ?? [];
+    if (!a || !b) return;
+    return addForce("pair", spring(a, b, { length: 120, stiffness: 3 }));
   }, []);
 
   return (
@@ -198,7 +193,15 @@ export function Pair() {
 }
 ```
 
-A World starts in its own effect, after the effects of the components inside it, so a parent's effect (as here) sees it running. If the World starts again (for example when `still` changes) the engine World is a new one.
+A World starts in its own effect, after the effects of the components inside it, so a parent's effect (as here) sees its particles. A particle stays the same across a restart, so the spring holding them stays valid in the new World.
+
+### `getWorld(elementOrName)`
+
+```ts
+function getWorld(elementOrName: Element | string): World | undefined;
+```
+
+The engine World running for a World element, any element inside one, or a World name, or `undefined` if none is running. Use it to read the World's `particles`, as for building a spring between them, and for rare direct use of the engine. To add a Force, use `addForce`: a Force pushed onto `forces` directly does nothing on a settled World until something wakes it, and is lost when the World starts again with a new engine World. Call it from an effect or event handler, never during render.
 
 ### Types
 
@@ -290,7 +293,7 @@ A Force or Constraint is `(world: World, dt: number) => void`, called once per S
 
 - Every particle is a circle. There is no rotation, no rectangle or polygon collision, and no friction or restitution model.
 - It draws by moving DOM elements, for tens to a couple of hundred particles per World. There is no canvas or WebGL rendering, and it is not built for thousands of particles. Collision checks every pair.
-- Springs between two elements are not exposed as components; use `getWorld` and `spring`.
+- Springs between two elements are not exposed as components; use `getWorld`, `spring` and `addForce`.
 - Collisions are not checked across the wrap seam.
 - Reduced motion cannot be overridden.
 - No device-tilt gravity.
