@@ -4,6 +4,7 @@
 // the World, and its listeners exist only while the World is on screen.
 
 import { attract, type AttractOptions, type World } from "decaf-physics";
+import { pointIn } from "./measure.js";
 import { removeFrom } from "./remove-from.js";
 
 /** Whether the pointer pulls particles, pushes them, or does nothing. */
@@ -36,7 +37,7 @@ type TouchList = ArrayLike<{ clientX: number; clientY: number }>;
  * pointer input, waking a World that has settled.
  */
 export function startPointer(
-  element: Element,
+  element: HTMLElement,
   engine: World,
   everyFrame: (callback: () => void) => () => void,
   wake: () => void,
@@ -58,9 +59,9 @@ export function startPointer(
     }
     // Measured every frame, since scrolling moves the World under a still
     // pointer.
-    const origin = element.getBoundingClientRect();
-    target.x = pointer.x - origin.x;
-    target.y = pointer.y - origin.y;
+    const at = pointIn(element, pointer.x, pointer.y);
+    target.x = at.x;
+    target.y = at.y;
     options.strength =
       settings.mode === "repel" ? -settings.strength : settings.strength;
     options.radius = settings.radius;

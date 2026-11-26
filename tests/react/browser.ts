@@ -93,24 +93,55 @@ export function fakeBrowser() {
   }
   vi.stubGlobal("MutationObserver", CountedMutationObserver);
 
-  // Layout boxes, in viewport coordinates, found by CSS selector so they can
-  // be given before React has rendered anything. As in a browser, an
-  // element's box includes any `translate` written on it.
+  // Layout boxes, found by CSS selector so they can be given before React
+  // has rendered anything. As in a browser, an element's box on screen
+  // includes any `translate` written on it, and the whole page can be scaled
+  // by a CSS transform from the viewport's top-left corner, as a zoomed
+  // editor canvas is. `offsetWidth` and `offsetHeight` stay in the element's
+  // own pixels, rounded to whole ones.
   const boxes = new Map<string, Box>();
+  let pageScale = 1;
+  function laidOut(element: HTMLElement): Box {
+    let box = { x: 0, y: 0, width: 0, height: 0 };
+    for (const [selector, given] of boxes) {
+      if (element.matches(selector)) box = given;
+    }
+    return box;
+  }
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
-      let box = { x: 0, y: 0, width: 0, height: 0 };
-      for (const [selector, given] of boxes) {
-        if (this.matches(selector)) box = given;
-      }
+      const box = laidOut(this);
       const { x: dx, y: dy } = translation(this);
-      return DOMRect.fromRect({ ...box, x: box.x + dx, y: box.y + dy });
+      return DOMRect.fromRect({
+        x: (box.x + dx) * pageScale,
+        y: (box.y + dy) * pageScale,
+        width: box.width * pageScale,
+        height: box.height * pageScale,
+      });
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(
+    function (this: HTMLElement) {
+      return Math.round(laidOut(this).width);
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+    function (this: HTMLElement) {
+      return Math.round(laidOut(this).height);
     },
   );
 
-  /** Sets where layout puts the element matching `selector`. */
+  /** Sets where layout puts the element matching `selector`, unscaled. */
   function layout(selector: string, box: Box) {
     boxes.set(selector, box);
+  }
+
+  /**
+   * Scales the whole page on screen by `factor`, as `transform: scale()` on
+   * an ancestor of everything does. No resize observer hears of it.
+   */
+  function scalePage(factor: number) {
+    pageScale = factor;
   }
 
   /** Lays an element out again and tells whoever watches its size. */
@@ -216,6 +247,7 @@ export function fakeBrowser() {
   return {
     frame,
     layout,
+    scalePage,
     resize,
     scroll,
     preferReducedMotion,

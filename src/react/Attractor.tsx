@@ -1,5 +1,6 @@
 import { attract, type AttractOptions, type Force } from "decaf-physics";
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react";
+import { boxIn } from "./measure.js";
 import { joinWorld, worldKeyFor } from "./registry.js";
 import { removeFrom } from "./remove-from.js";
 import type { RunningWorld } from "./running-world.js";
@@ -91,10 +92,7 @@ function attachAttractor(
     joined = world;
     world.engine.forces.push(force);
     const follow = () => {
-      const box = element.getBoundingClientRect();
-      const origin = world.element.getBoundingClientRect();
-      const x = box.x + box.width / 2 - origin.x;
-      const y = box.y + box.height / 2 - origin.y;
+      const { x, y } = boxIn(world.element, element);
       // While the element moves the World is kept from settling, and a
       // settled World is woken when it starts moving again.
       if (x !== target.x || y !== target.y) world.wake();

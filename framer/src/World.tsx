@@ -191,17 +191,11 @@ function Guides({ host }: { host: RefObject<HTMLDivElement | null> }) {
     function look() {
       const element = host.current;
       if (!element) return;
-      // Measured on screen, where the canvas may be zoomed; drawn in the
-      // World's own pixels.
-      const scale =
-        element.getBoundingClientRect().width / (element.offsetWidth || 1) || 1;
+      // The World measures in its own pixels, whatever the canvas zoom, so
+      // its numbers are drawn as they are.
       const next = (getWorld(element)?.particles ?? [])
         .filter((particle) => particle.radius > 0)
-        .map((particle) => ({
-          x: particle.x / scale,
-          y: particle.y / scale,
-          radius: particle.radius / scale,
-        }));
+        .map(({ x, y, radius }) => ({ x, y, radius }));
       setCircles((last) =>
         JSON.stringify(last) === JSON.stringify(next) ? last : next,
       );

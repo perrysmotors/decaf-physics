@@ -17,6 +17,7 @@ import {
   type World,
 } from "decaf-physics";
 import { startLoop, type Loop } from "./loop.js";
+import { sizeOf } from "./measure.js";
 import { startPointer, type PointerSettings } from "./pointer.js";
 import { closeWorld, openWorld } from "./registry.js";
 import { removeFrom } from "./remove-from.js";
@@ -49,9 +50,9 @@ export type MovedElement = {
    * Measures the element's Home and size again, relative to the World
    * element. The particle moves with its Home, keeping its offset from it.
    */
-  measure(worldElement: Element): void;
+  measure(worldElement: HTMLElement): void;
   /** Measures the element and puts the particle at its Home, not moving. */
-  placeAtHome(worldElement: Element): void;
+  placeAtHome(worldElement: HTMLElement): void;
   /**
    * Moves the element to the particle, blending its last two positions, and
    * keeping it within `bounds` when given, as they are while bouncing.
@@ -155,9 +156,9 @@ export function startWorld(
   });
 
   function measureBounds() {
-    const box = element.getBoundingClientRect();
-    bounds.width = box.width;
-    bounds.height = box.height;
+    const size = sizeOf(element);
+    bounds.width = size.width;
+    bounds.height = size.height;
   }
 
   // One observer watches the World element and every attached element.

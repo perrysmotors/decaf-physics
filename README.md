@@ -76,7 +76,7 @@ Each particle is a circle. Its radius is half the element's larger side, measure
 
 ## API: `decaf-physics/react`
 
-Units throughout are CSS pixels and seconds. Positions are measured from the World element's top-left corner, with y pointing down. Strengths are accelerations in px/s². Drag is a rate per second, and stiffness is bounces per second.
+Units throughout are CSS pixels and seconds. Positions are measured from the World element's top-left corner, with y pointing down. Pixels are the World element's own: inside an ancestor scaled by a CSS transform, such as a zoomed editor canvas, everything is measured as if unscaled, so a World behaves the same at any scale. Strengths are accelerations in px/s². Drag is a rate per second, and stiffness is bounces per second.
 
 ### `<World>`
 

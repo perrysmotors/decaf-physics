@@ -6,6 +6,7 @@
 // Step leaves fixed particles entirely alone.
 
 import type { Force, Particle } from "decaf-physics";
+import { pointIn } from "./measure.js";
 import { removeFrom } from "./remove-from.js";
 import type { RunningWorld } from "./running-world.js";
 
@@ -16,7 +17,7 @@ export type Dragging = {
   stop(): void;
 };
 
-// How far, in px, the pointer must move before a press counts as a drag and
+// How far, in screen px, the pointer must move before a press counts as a drag and
 // the click that ends it is swallowed.
 const CLICK_SLOP = 3;
 
@@ -78,10 +79,9 @@ export function startDragging(
     return true;
   }
 
-  // A pointer event's position relative to the World element.
+  // A pointer event's position in the World.
   function inWorld(running: RunningWorld, event: PointerEvent) {
-    const box = running.element.getBoundingClientRect();
-    return { x: event.clientX - box.x, y: event.clientY - box.y };
+    return pointIn(running.element, event.clientX, event.clientY);
   }
 
   function onPointerDown(event: PointerEvent) {
