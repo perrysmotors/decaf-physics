@@ -75,6 +75,11 @@ export function mount(ui: ReactNode) {
   });
 }
 
+/** Renders `ui` again in place of what was mounted, as a changed control does. */
+export function rerender(ui: ReactNode) {
+  act(() => root!.render(ui));
+}
+
 afterEach(clearPage);
 
 function clearPage() {

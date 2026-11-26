@@ -156,5 +156,7 @@ export const guideStyle: CSSProperties = {
  * does not collide, whose circle still keeps it inside the World's edges.
  */
 export function collisionGuideStyle(collides: boolean): CSSProperties {
-  return collides ? guideStyle : { ...guideStyle, borderStyle: "dotted" };
+  // Always set, never left out: React removing `borderStyle` would clear the
+  // style the `border` shorthand gave, and the circle would vanish.
+  return { ...guideStyle, borderStyle: collides ? "dashed" : "dotted" };
 }

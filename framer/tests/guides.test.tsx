@@ -10,7 +10,7 @@ import Particle from "../src/Particle.js";
 import type { ParticleSettings } from "../src/shared.js";
 import World from "../src/World.js";
 import { setStatic } from "./framer.js";
-import { fakePage, layout, mount } from "./page.js";
+import { fakePage, layout, mount, rerender } from "./page.js";
 
 // The Particle's wrapper, round the layer `#a`.
 const WRAPPER = ":has(> #a)";
@@ -90,6 +90,13 @@ test("a Particle with Collides off draws a dotted circle", () => {
   mount(<Particle collides={false} layer={<div id="a" />} />);
 
   expect(circles()).toMatchObject([{ border: "dotted" }]);
+});
+
+test("turning Collides back on makes the circle dashed again", () => {
+  mount(<Particle collides={false} layer={<div id="a" />} />);
+  rerender(<Particle collides layer={<div id="a" />} />);
+
+  expect(circles()).toMatchObject([{ border: "dashed" }]);
 });
 
 test("nothing is drawn in preview or on a published site", () => {
