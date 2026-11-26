@@ -1,6 +1,6 @@
 # Notes: what is known about Framer, and what to test
 
-Nothing in this folder has been run in Framer. The components type-check against the `framer` package's type declarations and the package's public entry points, the boundary lint passes, and the generator checks that every file it writes parses and imports only what Framer provides. Everything else below is for the owner to confirm in a Framer project.
+The generated files have been put into the scratch project and compile there (see "Confirmed in the scratch project"). Nothing has been run in preview or on a published site. The components type-check against the `framer` package's type declarations and the package's public entry points, the boundary lint passes, and the generator checks that every file it writes parses and imports only what Framer provides. Everything under "Not yet verified" is for the owner to confirm in a Framer project.
 
 To test, run `pnpm framer` from the repo root and paste each file in `framer/generated/` into a Framer code file of the same name: `DecafPhysics.tsx`, `DecafShared.tsx`, `World.tsx`, `Particle.tsx`, `Force.tsx`.
 
@@ -19,14 +19,22 @@ These were seen through Framer's static export renderer only. Each needs confirm
 | A plain wrapper sized correctly around a fixed frame and around auto-sized text.                                                                                 | Insert a Particle, connect a 120 × 80 frame: the Particle should be 120 × 80 on the canvas. Connect a width-auto text layer: the Particle should hug the text, and its guide circle should match the text's longer side. |
 | A width-auto text layer placed directly in a block container stretched to full width.                                                                            | Same as above: the Particle must not stretch the text to the full width of its parent.                                                                                                                                   |
 
+## Confirmed in the scratch project
+
+Seen on 26 November 2026 in the "decaf-physics scratch" project. The five generated files were written through Framer's API, not pasted in by hand, and looked at only through the API's canvas screenshot. None of this says anything about preview or a published site.
+
+- **Local imports between code files work.** `./DecafPhysics.tsx` and `./DecafShared.tsx`, with the `.tsx` ending, resolved with no import errors.
+- **A code file with no component is accepted.** `DecafPhysics.tsx` and `DecafShared.tsx` were accepted, and Framer lists only World, Particle and Force as components.
+- **`react/jsx-runtime` resolves.** `DecafPhysics.tsx` loaded with no error.
+- **Framer type-checks the files, and they pass.** The first version failed: Framer inferred each component's props from the shared file's plain JavaScript, read every prop with no default as required, and reported "Property 'onWake' is missing" in `World.tsx`. The component still rendered. The generator now exports everything in the shared file as `any` (`untyped` in `scripts/generate.ts`), and all five files report no errors.
+- **The controls register.** Framer's API reports the Stage and Layer slots (one layer each), every World, Particle and Force control with its default, the Layers object, and the On Settle and On Collide events.
+- **A World shows its Stage on the canvas.** A World connected to a stack of six circles drew them inside its box in their layout positions.
+- **The guide circles did not show** in the API's screenshot of that World. This may only mean the screenshot is not Framer's static renderer; the guides are still to be checked on the real canvas (see "The canvas").
+
 ## Not yet verified
 
 ### Getting the files in
 
-- **Local imports between code files.** The generated files import each other as `./DecafPhysics.tsx` and `./DecafShared.tsx`. Framer's docs do not say how one code file imports another in the same project. Test: paste all five files; World, Particle and Force should appear in the Assets panel with no import errors. If an import fails, try the path without `.tsx`, and change `local()` in `scripts/generate.ts` to match.
-- **A code file with no component.** `DecafPhysics.tsx` and `DecafShared.tsx` export no component. Test: Framer accepts them and lists only World, Particle and Force as components.
-- **`react/jsx-runtime`.** The shared file imports `jsx` from `react/jsx-runtime` and hooks from `react`. Test: no error loading `DecafPhysics.tsx`.
-- **TypeScript errors in Framer's editor.** The shared file starts with `// @ts-nocheck` because it is bundled JavaScript. Test: note any type errors Framer reports in the other files on save. They should not stop the components working.
 - **Names.** The components are called World, Particle and Force. Test: in a project that already has a component named World (or Force), check both still work and can be told apart.
 - **The README's steps.** The designer guide in `README.md` says to create a code file per generated file, with the same name, and that the components then appear with other code components. Test: follow those steps exactly as written in a fresh project, and correct the wording to match what Framer's UI calls things.
 - **Package imports in Framer's own editor.** Bare imports by package name failed in the scratch project, but those files were written through Framer's API, not typed in Framer's code editor. Whether the editor itself resolves them is unknown. Test: in a fresh scratch project, create a code file by hand in Framer's editor containing `import { nanoid } from "nanoid"` and a component that renders `nanoid()`; check whether it loads on the canvas, in preview and on a published site. If it does, the same route may work for `decaf-physics` once it is on npm (it is not yet published), and the generated shared file could be dropped (see `docs/adr/0001`). Note any TypeScript error about a missing declaration file, as the scratch project showed.
