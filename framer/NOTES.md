@@ -4,6 +4,11 @@ The generated files have been put into the scratch project and compile there (se
 
 To test, run `pnpm framer` from the repo root and paste each file in `framer/generated/` into a Framer code file of the same name: `DecafPhysics.tsx`, `DecafShared.tsx`, `World.tsx`, `Particle.tsx`, `Force.tsx`. An agent with the Framer MCP does this with the `push-to-framer` skill in `.claude/skills/`.
 
+The two shared files are not components and are never dragged onto the canvas, but the three components import them by name, so both must stay in the project, named exactly as they are:
+
+- `DecafPhysics.tsx` bundles the decaf-physics engine and its React bindings (`decaf-physics` and `decaf-physics/react`, from `scripts/shared-entry.js`) as one module, with the package's MIT licence notice.
+- `DecafShared.tsx` is `src/shared.tsx`: the particle settings, defaults and controls a Particle has and a World gives the layers it adopts, and the look of the canvas guides.
+
 Every test under "Preview and the published site" is meant to be done twice: once in preview and once on a published site, since the two may differ.
 
 ## Findings from the scratch project
@@ -25,6 +30,7 @@ Seen on 26 November 2026 in the "decaf-physics scratch" project. The five genera
 
 - **Local imports between code files work.** `./DecafPhysics.tsx` and `./DecafShared.tsx`, with the `.tsx` ending, resolved with no import errors.
 - **A code file with no component is accepted.** `DecafPhysics.tsx` and `DecafShared.tsx` were accepted, and Framer lists only World, Particle and Force as components.
+- **The shared files can go in an Assets folder.** `DecafPhysics.tsx` and `DecafShared.tsx` were moved into a folder ("Decaf internals") in the Assets panel, and all five files still reported no errors. A folder holds only references to files, so the imports' paths do not change. It tidies the panel but does not hide the files, and no way to hide a code file from it was found.
 - **`react/jsx-runtime` resolves.** `DecafPhysics.tsx` loaded with no error.
 - **Framer type-checks the files, and they pass.** The first version failed: Framer inferred each component's props from the shared file's plain JavaScript, read every prop with no default as required, and reported "Property 'onWake' is missing" in `World.tsx`. The component still rendered. The generator now exports everything in the shared file as `any` (`untyped` in `scripts/generate.ts`), and all five files report no errors.
 - **The controls register.** Framer's API reports the Stage and Layer slots (one layer each), every World, Particle and Force control with its default, the Layers object, and the On Settle and On Collide events.
