@@ -4,6 +4,7 @@
 
 import { createParticle, tether, wander } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
+import { boxIn } from "./measure.js";
 import { findWorld, joinWorld, worldKeyFor } from "./registry.js";
 import type { MovedElement } from "./running-world.js";
 
@@ -104,12 +105,11 @@ export function attachParticle(
 
   // Measures the element's Home and size again, moving the particle by as
   // much as its Home moved, so it keeps its offset from it.
-  function measure(worldElement: Element) {
-    const world = worldElement.getBoundingClientRect();
-    const box = element.getBoundingClientRect();
+  function measure(worldElement: HTMLElement) {
+    const box = boxIn(worldElement, element);
     // The box includes the offset this attachment wrote, so take it off.
-    const x = box.x + box.width / 2 - world.x - shown.x;
-    const y = box.y + box.height / 2 - world.y - shown.y;
+    const x = box.x - shown.x;
+    const y = box.y - shown.y;
     particle.x += x - home.x;
     particle.px += x - home.x;
     particle.y += y - home.y;
