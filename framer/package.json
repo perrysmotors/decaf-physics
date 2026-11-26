@@ -1,0 +1,10 @@
+{
+  "name": "decaf-physics-framer",
+  "private": true,
+  "description": "Framer code components built on decaf-physics. All rights reserved: see README.md.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/generate.ts"
+  }
+}

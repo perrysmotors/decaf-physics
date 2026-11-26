@@ -1,0 +1,110 @@
+// Adoption: a container's element children become particles without a
+// wrapper each. It only decides which children to attach and when; the
+// attaching itself is `attachParticle`'s.
+
+import {
+  attachParticle,
+  PARTICLE_ATTRIBUTE,
+  type AttachOptions,
+  type Attachment,
+} from "./attach.js";
+import { ATTRACTOR_ATTRIBUTE } from "./Attractor.js";
+
+/** What `adoptChildren` returns: call it to stop adopting. */
+export type Adoption = {
+  /** Detaches every adopted child and stops watching for more. */
+  (): void;
+  /**
+   * Changes the options of every adopted child in place, keeping each
+   * particle where it is, and adopts children added later with them.
+   */
+  update(options: AttachOptions): void;
+};
+
+/**
+ * Attaches each element child of `container` as a particle with `options`,
+ * one level deep, and keeps doing so as children are added or removed. Each
+ * adopted element is moved itself. A child that is, or contains, an element
+ * already attached, or an Attractor, is skipped and keeps its own settings.
+ *
+ * Call it from an effect, never during render. Returns a cleanup that
+ * detaches every adopted child and stops watching, and that also carries
+ * `update`, to change the options of every adopted child in place.
+ */
+export function adoptChildren(
+  container: HTMLElement,
+  options: AttachOptions = {},
+): Adoption {
+  const adopted = new Map<Element, Attachment>();
+
+  function adopt(child: Element) {
+    if (!(child instanceof HTMLElement) || adopted.has(child)) return;
+    if (isOrHolds(child, PARTICLE_ATTRIBUTE)) return;
+    // An Attractor pulls; it is never a particle itself, nor is a child
+    // holding one, as Framer's container round a component instance is.
+    if (isOrHolds(child, ATTRACTOR_ATTRIBUTE)) return;
+    adopted.set(child, attachParticle(child, options));
+  }
+
+  function release(child: Node) {
+    const attachment = adopted.get(child as Element);
+    if (!attachment) return;
+    adopted.delete(child as Element);
+    attachment.detach();
+  }
+
+  for (const child of container.children) adopt(child);
+
+  // Someone else attached an element on or inside an adopted child, as a
+  // Particle added later does when its effect runs after this observer has
+  // seen it: adoption lets the child go, leaving the other attachment's mark.
+  function yieldTo(marked: Element) {
+    for (const child of adopted.keys()) {
+      if (!child.contains(marked)) continue;
+      release(child);
+      if (child === marked) marked.setAttribute(PARTICLE_ATTRIBUTE, "");
+      return;
+    }
+  }
+
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      record.removedNodes.forEach(release);
+      record.addedNodes.forEach((node) => {
+        if (node.parentNode === container) adopt(node as Element);
+      });
+      const target = record.target as Element;
+      if (
+        record.type === "attributes" &&
+        target.hasAttribute(PARTICLE_ATTRIBUTE)
+      ) {
+        yieldTo(target);
+      }
+    }
+    // Drops the marks adoption itself just wrote or removed.
+    observer.takeRecords();
+  });
+  observer.observe(container, {
+    childList: true,
+    subtree: true,
+    attributeFilter: [PARTICLE_ATTRIBUTE],
+  });
+
+  function stop() {
+    observer.disconnect();
+    for (const attachment of adopted.values()) attachment.detach();
+    adopted.clear();
+  }
+
+  return Object.assign(stop, {
+    update(next: AttachOptions) {
+      options = next;
+      for (const attachment of adopted.values()) attachment.update(next);
+    },
+  });
+}
+
+function isOrHolds(element: Element, attribute: string): boolean {
+  const selector = `[${attribute}]`;
+  return element.matches(selector) || element.querySelector(selector) !== null;
+}

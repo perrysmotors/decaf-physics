@@ -1,15 +1,47 @@
 {
   "name": "decaf-physics",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "A small 2D particle physics engine that lets DOM elements move as particles, for React and Framer.",
+  "keywords": [
+    "physics",
+    "particles",
+    "verlet",
+    "react",
+    "framer"
+  ],
+  "author": "Giles Perry",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/perrysmotors/decaf-physics.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "dev": "vite demo",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build:demo": "vite build demo",
+    "check:package": "publint --strict && node tooling/check-node-import.js",
+    "framer": "pnpm --dir framer run generate",
+    "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm build && pnpm build:demo && pnpm check:package && pnpm framer",
     "prepare": "husky"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
@@ -17,10 +49,26 @@
       "onFail": "download"
     }
   },
-  "type": "module",
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.15.0",
+    "framer": "3.0.4",
     "husky": "^9.1.7",
+    "jsdom": "^31.0.1",
     "lint-staged": "^17.6.2",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.1",
+    "publint": "^0.3.25",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "peerDependencies": {
+    "react": ">=18"
   }
 }

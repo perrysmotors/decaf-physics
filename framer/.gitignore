@@ -1,0 +1,6 @@
+# The paste-ready Framer files, written by `pnpm generate`.
+generated/
+# pnpm may set this folder up as a project of its own the first time a script
+# runs here. It has no dependencies: everything comes from the repo root.
+node_modules/
+pnpm-lock.yaml

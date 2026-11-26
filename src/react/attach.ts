@@ -1,0 +1,193 @@
+// The single attachment primitive. Everything that makes a DOM element a
+// particle, from the Particle component to a World adopting its children,
+// calls this; measuring and registering happen nowhere else.
+
+import { createParticle, tether, wander } from "decaf-physics";
+import { startDragging, type Dragging } from "./drag.js";
+import { findWorld, joinWorld, worldKeyFor } from "./registry.js";
+import type { MovedElement } from "./running-world.js";
+
+export type AttachOptions = {
+  /** Defaults to 1. */
+  mass?: number;
+  /** The collision radius in px. Leave it out to use half the element's larger side. */
+  radius?: number;
+  /** Whether the particle collides with others. Defaults to true. */
+  collides?: boolean;
+  /** A fixed particle never moves, but others still collide with it. */
+  fixed?: boolean;
+  /** How hard the particle drifts about, in px/s². Zero, the default, is off. */
+  wander?: number;
+  /**
+   * How quickly the particle is pulled back to its Home, per second. Zero,
+   * the default, is off.
+   */
+  tether?: number;
+  /**
+   * Called when the particle starts touching another: once per contact, not
+   * on every frame they stay touching. It is called from the World's loop,
+   * outside React, and causes no render by itself.
+   */
+  onCollide?: () => void;
+  /**
+   * Whether a pointer can pick the particle up and throw it. A draggable
+   * element claims touches on it, so the page does not scroll from there.
+   */
+  draggable?: boolean;
+  /** The name of the World to join, used when the element is not inside a World element. */
+  world?: string;
+};
+
+export type Attachment = {
+  /** Changes the existing particle's options in place. */
+  update(options: AttachOptions): void;
+  /** Ends the attachment, putting the element back in its layout position. */
+  detach(): void;
+};
+
+/** The attribute that marks an attached element. */
+export const PARTICLE_ATTRIBUTE = "data-decaf-particle";
+
+/**
+ * Makes `element` a particle in the World it sits inside. The element is
+ * measured relative to the World element, a particle is created at its Home,
+ * and from then on the World's loop moves the element by writing its CSS
+ * `translate`, which nothing else should set.
+ *
+ * Call it from an effect, never during render. The World need not be running
+ * yet: the element joins it once it starts.
+ */
+export function attachParticle(
+  element: HTMLElement,
+  options: AttachOptions = {},
+): Attachment {
+  const particle = createParticle();
+  let current = options;
+  // Half the element's larger side, used unless a radius is given.
+  let automaticRadius = 0;
+  const home = { x: 0, y: 0 };
+  // The offset last written to `translate`.
+  const shown = { x: 0, y: 0 };
+  // Read by the particle's own Force and Constraint on every Step.
+  const wanderOptions = { strength: 0 };
+  const tetherOptions = { stiffness: 0 };
+  const key = worldKeyFor(element) ?? options.world;
+  let dragging: Dragging | undefined;
+
+  function apply() {
+    particle.mass = current.mass ?? 1;
+    particle.radius = current.radius ?? automaticRadius;
+    particle.collides = current.collides ?? true;
+    wanderOptions.strength = current.wander ?? 0;
+    tetherOptions.stiffness = current.tether ?? 0;
+    // A held particle stays fixed until it is let go.
+    particle.fixed = (current.fixed ?? false) || !!dragging?.holding;
+    if (current.draggable && !dragging) {
+      dragging = startDragging(
+        element,
+        particle,
+        () => (key ? findWorld(key) : undefined),
+        () => current.fixed ?? false,
+      );
+    } else if (!current.draggable && dragging) {
+      dragging.stop();
+      dragging = undefined;
+    }
+  }
+
+  function write(x: number, y: number) {
+    if (x === shown.x && y === shown.y) return;
+    shown.x = x;
+    shown.y = y;
+    element.style.translate = x === 0 && y === 0 ? "" : `${x}px ${y}px`;
+  }
+
+  // Measures the element's Home and size again, moving the particle by as
+  // much as its Home moved, so it keeps its offset from it.
+  function measure(worldElement: Element) {
+    const world = worldElement.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    // The box includes the offset this attachment wrote, so take it off.
+    const x = box.x + box.width / 2 - world.x - shown.x;
+    const y = box.y + box.height / 2 - world.y - shown.y;
+    particle.x += x - home.x;
+    particle.px += x - home.x;
+    particle.y += y - home.y;
+    particle.py += y - home.y;
+    home.x = x;
+    home.y = y;
+    automaticRadius = Math.max(box.width, box.height) / 2;
+    apply();
+  }
+
+  const moved: MovedElement = {
+    element,
+    particle,
+    force: wander(particle, wanderOptions),
+    constraint: tether(particle, home, tetherOptions),
+    measure,
+    placeAtHome(worldElement) {
+      measure(worldElement);
+      particle.x = particle.px = home.x;
+      particle.y = particle.py = home.y;
+    },
+    show(fraction, bounds) {
+      // A fixed particle is not stepped, so its previous position says
+      // nothing about where it has been: it is shown where it is.
+      const blend = particle.fixed ? 1 : fraction;
+      let x = particle.px + (particle.x - particle.px) * blend;
+      let y = particle.py + (particle.y - particle.py) * blend;
+      // A bounce sends a particle back by putting its previous position
+      // beyond the edge, which drawing must not blend towards.
+      if (bounds) {
+        const { radius } = particle;
+        x = within(x, bounds.x + radius, bounds.x + bounds.width - radius);
+        y = within(y, bounds.y + radius, bounds.y + bounds.height - radius);
+      }
+      // Rounded to a hundredth of a pixel, so an element that is not moving
+      // is not written to at all.
+      write(
+        Math.round((x - home.x) * 100) / 100,
+        Math.round((y - home.y) * 100) / 100,
+      );
+    },
+    hide() {
+      write(0, 0);
+    },
+    get restless() {
+      return wanderOptions.strength !== 0;
+    },
+    collided() {
+      current.onCollide?.();
+    },
+  };
+
+  apply();
+  element.setAttribute(PARTICLE_ATTRIBUTE, "");
+  const leave = key
+    ? joinWorld(key, (world) => {
+        world.add(moved);
+        return () => world.remove(moved);
+      })
+    : undefined;
+
+  return {
+    update(options) {
+      current = options;
+      apply();
+      if (key) findWorld(key)?.wake();
+    },
+    detach() {
+      dragging?.stop();
+      dragging = undefined;
+      leave?.();
+      moved.hide();
+      element.removeAttribute(PARTICLE_ATTRIBUTE);
+    },
+  };
+}
+
+/** Clamps `value` to `min`–`max`, unless the range is empty. */
+function within(value: number, min: number, max: number): number {
+  return min > max ? value : Math.min(Math.max(value, min), max);
+}

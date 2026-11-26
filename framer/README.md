@@ -1,0 +1,141 @@
+# decaf-physics for Framer
+
+Framer code components that make layers on a Framer site float, collide, get thrown about and spring back, with no code. There are three:
+
+- **World**: the place where physics happens. You connect one frame to it, the Stage, and the layers inside the Stage start to move.
+- **Particle**: gives one layer settings of its own, such as being heavier, springing back or being draggable.
+- **Force**: pulls layers towards wherever it is, or pushes them away.
+
+## Licence
+
+The contents of this folder are **not** covered by the MIT licence at the root of this repository. Copyright Giles Perry. All rights reserved.
+
+The generated shared file (`DecafPhysics.tsx`) bundles the MIT-licensed decaf-physics package and carries its licence notice.
+
+## Setup guide
+
+### Adding the components
+
+The components come as five code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
+
+- `DecafPhysics.tsx` and `DecafShared.tsx`: shared code the components need. They are not components themselves.
+- `World.tsx`, `Particle.tsx` and `Force.tsx`: the three components.
+
+Once all five are in, World, Particle and Force appear with your other code components, ready to drag onto the canvas.
+
+### Making a World
+
+1. Draw a **World** where you want the physics to happen, at the size you want. Its box is the boundary the layers bounce off.
+2. Make a frame or stack holding the layers you want to move: tags, cards, text, links, anything. This is the **Stage**.
+3. Connect the Stage to the World's **Stage** control. The World shows the Stage filling its whole box, and the Stage lays out its layers as usual.
+
+Every layer directly inside the Stage becomes a particle. A layer is moved as a whole, so a stack or frame inside the Stage, such as a card with an image, a title and some text, moves as one particle and stays together. Layers nested deeper than that are never moved on their own.
+
+Connect a frame or stack holding your layers, not a single loose layer. A layer connected directly to the World is the Stage itself, and the Stage never moves: only the layers inside it do.
+
+### Where the Stage should live
+
+The Stage you connect is a source layer: the World shows it inside its own box. Keep the source Stage on the canvas outside your page's breakpoints, so it is not also shown on the page as an ordinary layer. Edit the Stage there to change what is in the World. The same goes for a layer you connect to a Particle.
+
+### On the canvas
+
+Nothing moves on the canvas, so you can design in peace. Your layers sit where the Stage lays them out, and faint dashed circles show what the physics will do:
+
+- a circle round each particle shows the size it collides at;
+- a circle round each Force shows how far it reaches.
+
+The movement happens in preview and on the published site.
+
+### Layers collide as circles
+
+Every particle is a circle, however its layer is shaped. By default the circle is as wide as the layer's longer side, so a long, thin tag bumps into others from further away than it looks. Set a Particle's **Radius** to Manual and give it a smaller **Size** to let wide layers pack closer together. Layers do not rotate.
+
+### Giving one layer its own settings
+
+Every layer the World moves by itself (with **Adopt Layers** on) gets the same settings, from the World's **Layers** controls. To give one layer settings of its own:
+
+1. Put a **Particle** inside the Stage, where you want the layer to sit.
+2. Connect the layer to the Particle's **Layer** control. A frame, a stack or a bare text layer all work.
+3. Set the Particle's controls.
+
+A layer inside a Particle keeps the Particle's settings and is never moved a second time by the World.
+
+To move only the layers you choose, and keep headings and backgrounds in the Stage as still scenery, turn **Adopt Layers** off on the World. Then only layers in a Particle move.
+
+### Adding a Force
+
+A Force pulls the World's layers towards its centre, or pushes them away. It is invisible on the published site. It follows wherever it currently is on the page, so:
+
+- give the Force Framer's Drag effect, and visitors can drag the pull about;
+- put it inside a frame with a loop effect, and the pull moves round with it;
+- put it inside a custom cursor, and the cursor pulls or pushes.
+
+Place it inside the Stage to act on that World. Placed anywhere else, such as inside a custom cursor, give the World a **Name** and type the same name into the Force's **World** control. A Particle placed outside its World joins it the same way.
+
+### Events
+
+The World has an **On Settle** event and a Particle an **On Collide** event, for changing a variant when something happens. Framer only shows these events in the Interactions panel when the World or Particle is inside a Framer component of your own. On a page by itself, they are not offered.
+
+### Good to know
+
+- Visitors who have asked their device to reduce motion see every layer in its place, and nothing moves.
+- When the World is scrolled out of view or the browser tab is hidden, it stops working, so it costs nothing. When everything has stopped moving it settles and stops too, and wakes again when the pointer moves, a layer is dragged or a Force's layer moves.
+- When the World changes size at a breakpoint, layers shift with their new positions rather than jumping back, and text that rewraps gets a new circle.
+- Your layers' own links, hover effects and animations keep working while they move.
+
+## What each control does
+
+### World
+
+| Control           | What it does                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stage**         | The frame whose layers move. Only one.                                                                                                                                                 |
+| **Drag**          | How quickly things slow down. 0 is none, so things keep moving; 1 (the default) is gentle; higher numbers feel like moving through syrup.                                              |
+| **Gravity**       | How hard layers fall. 0 (the default) is none, so they float. Around 1000 is a brisk fall.                                                                                             |
+| **Direction**     | Which way gravity pulls, in degrees: 180° is down, 90° right, 0° up, 270° left. Shown when Gravity is above 0.                                                                         |
+| **Edges**         | What happens at the World's edges. Bounce (the default) keeps layers inside. Wrap brings a layer that leaves one side back in on the other. None lets them leave.                      |
+| **Collisions**    | Whether layers bump into each other. On by default.                                                                                                                                    |
+| **Pointer**       | Makes the visitor's cursor pull layers towards it (Attract) or push them away (Repel). On a phone it works while a finger is down and never stops the page scrolling. None by default. |
+| **Strength**      | How hard the pointer pulls or pushes. Shown when Pointer is on.                                                                                                                        |
+| **Reach**         | How far from the pointer it acts, in pixels. Shown when Pointer is on.                                                                                                                 |
+| **Start in View** | Waits until the World is well on screen before anything moves, so visitors see the opening motion. Off by default: it starts as soon as any of it shows.                               |
+| **Adopt Layers**  | On (the default), every layer directly inside the Stage moves. Off, only layers in a Particle move.                                                                                    |
+| **Layers**        | The settings every layer moved by Adopt Layers gets: the same controls as a Particle, below. Shown when Adopt Layers is on.                                                            |
+| **Name**          | Optional. Lets a Particle or Force placed outside the World join it.                                                                                                                   |
+| **On Settle**     | An event that fires when the World has settled: everything has stopped moving.                                                                                                         |
+
+Layers overlapping in the Stage ease apart when the World starts, rather than popping.
+
+### Particle
+
+| Control        | What it does                                                                                                                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layer**      | The layer this Particle moves. Only one.                                                                                                                                                                                      |
+| **Mass**       | How heavy it is. A heavier layer pushes lighter ones aside. 1 by default. Hidden when Fixed is on.                                                                                                                            |
+| **Radius**     | The size of the circle it collides at. Auto (the default) fits the layer's longer side; Manual lets you set it.                                                                                                               |
+| **Size**       | The circle's radius in pixels: from the centre to the edge. Shown when Radius is Manual.                                                                                                                                      |
+| **Collides**   | Off, it passes through other layers. On by default.                                                                                                                                                                           |
+| **Fixed**      | It never moves, but others still bump into it, like an obstacle. Off by default.                                                                                                                                              |
+| **Wander**     | Makes it drift about by itself, turning as it goes. 0 (the default) is off; higher numbers drift harder. A World with a wandering layer never settles. Hidden when Fixed is on.                                               |
+| **Tether**     | Springs it back to where you placed it after it is pushed. Off by default. Hidden when Fixed is on.                                                                                                                           |
+| **Stiffness**  | How quickly it springs back. Higher is snappier. 3 by default. Shown when Tether is on.                                                                                                                                       |
+| **Draggable**  | Visitors can pick it up and throw it, and it pushes others out of the way. A link inside still works when tapped, but not after a drag. On a phone, a swipe that starts on it drags it rather than scrolling. Off by default. |
+| **World**      | Only needed when the Particle is outside a World: the World's Name.                                                                                                                                                           |
+| **On Collide** | An event that fires when it bumps into another layer: once per bump, not continuously while they touch.                                                                                                                       |
+
+### Force
+
+| Control      | What it does                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------ |
+| **Mode**     | Attract (the default) pulls layers towards the Force; Repel pushes them away.                                      |
+| **Strength** | How hard it pulls or pushes. Strongest at the centre, fading to nothing at the edge of its reach. 2000 by default. |
+| **Reach**    | How far from its centre it acts, in pixels. 200 by default.                                                        |
+| **World**    | Only needed when the Force is outside a World: the World's Name.                                                   |
+
+## For maintainers
+
+- `src/`: the component sources. Each file whose name starts with a capital is one Framer component; the others are helpers. They import the engine only by package name (`decaf-physics`, `decaf-physics/react`), as an outside consumer would.
+- `scripts/generate.ts`: writes the paste-ready files into `generated/` (see `docs/adr/0001`). Run it with `pnpm generate` here, or `pnpm framer` from the repo root.
+- `generated/`: not committed. One shared code file holding the engine and bindings, plus one code file per source file, importing the shared file as a local Framer code file. Paste each into a Framer code file of the same name.
+- `NOTES.md`: what has and has not been checked in Framer, and exactly what to test.
+- `docs/adr/`: decisions about this folder.
