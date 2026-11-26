@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0004
+---
+
 # Collisions set speed, not just position
 
 Collide never turns a correction into speed: whenever it moves a particle out of an overlap, it moves the particle's previous position by the same amount. It sets speed along the line between a pair directly instead. On a Collision, their closing speed is reflected and kept to a fixed share, 0.4. A pair already touching on the Step before only loses its closing speed, so it rests without jittering.

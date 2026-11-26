@@ -27,6 +27,10 @@ export type CollideOptions = {
  * correction is shared by mass and spread over a few Steps; fixed particles
  * never move, and particles with `collides` off are left out.
  *
+ * Tuned for the default 1/60 s Step. Verlet turns the push into speed, and how
+ * much depends on the Step length, so collide plays out differently at other
+ * lengths (ADR 0004).
+ *
  * The options are read on every Step, so the callback can be swapped at any
  * time.
  */

@@ -15,7 +15,9 @@ import { expect, test } from "vitest";
 
 // Every Force and Constraint must play out the same whatever the Step length:
 // a World run at 1/240 s Steps ends up where the same World at 1/60 s Steps
-// does. Add a row here for each new Force or Constraint.
+// does. Add a row here for each new Force or Constraint. Collide is the one
+// exception: it is tuned for 1/60 s Steps (ADR 0004), so its rows are known
+// gaps.
 //
 // Wander is random, so it is checked on average in wander.test.ts instead.
 // `isStill` measures speed per Step on purpose and is left out.
@@ -115,7 +117,7 @@ const scenes: Scene[] = [
     name: "collide",
     seconds: 0.3,
     known:
-      "a set share of an overlap is closed each Step, so a pair that starts overlapping separates four times as fast at 1/240 s (#23)",
+      "a set share of an overlap is closed each Step, so a pair that starts overlapping separates four times as fast at 1/240 s (ADR 0004)",
     build: () => {
       const world = createWorld();
       const a = createParticle({ x: 0, y: 0, radius: 20 });
@@ -129,7 +131,7 @@ const scenes: Scene[] = [
     name: "collide, a pair running together",
     seconds: 0.6,
     known:
-      "the push that closes an overlap turns into speed, and how much depends on the Step length (#23)",
+      "the push that closes an overlap turns into speed, and how much depends on the Step length (ADR 0004)",
     build: (dt) => {
       const world = createWorld();
       const a = createParticle({ x: -100, y: 0, radius: 20 });
@@ -147,7 +149,7 @@ const scenes: Scene[] = [
     name: "collide, a particle pressed onto a fixed one",
     seconds: 1,
     // Passes only narrowly: today the faller sinks about 0.8 px into the
-    // fixed particle at 1/60 s and hardly at all at 1/240 s (#23).
+    // fixed particle at 1/60 s and hardly at all at 1/240 s (ADR 0004).
     build: () => {
       const world = createWorld();
       const floor = createParticle({ x: 0, y: 0, radius: 20, fixed: true });

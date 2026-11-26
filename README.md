@@ -269,13 +269,13 @@ Gravity, attraction, wander and tethers accelerate heavy and light particles ali
 
 ### Constraints
 
-- **`collide({ onCollide? })`** pushes overlapping particles apart as circles. The correction is shared by mass and spread over a few Steps, so overlapping particles ease apart instead of popping. Fixed particles never move, and particles with `collides` off are left out. Two particles at exactly the same spot separate cleanly. `onCollide(a, b)` is called once when a pair starts touching, not on every Step they stay in contact.
+- **`collide({ onCollide? })`** pushes overlapping particles apart as circles. The correction is shared by mass and spread over a few Steps, so overlapping particles ease apart instead of popping. It is tuned for the default 1/60 s Step: unlike the Forces and edges, it plays out differently at other Step lengths. At shorter Steps, overlapping particles separate faster and contacts are stiffer. Fixed particles never move, and particles with `collides` off are left out. Two particles at exactly the same spot separate cleanly. `onCollide(a, b)` is called once when a pair starts touching, not on every Step they stay in contact.
 - **`edges(bounds, mode)`** keeps particles to `bounds`, a `{ x, y, width, height }` rectangle. `"bounce"` keeps each particle inside, radius and all, and sends one heading out back the way it came; one that was already touching that edge a Step before is resting against it and stops there instead, and one already heading back in keeps going; `"wrap"` moves a particle that is fully outside one edge to just outside the opposite one, keeping its movement. Collisions are not checked across the wrap seam. Fixed particles are left alone.
 
 ### Stillness and time
 
 - **`isStill(world, speed)`** is true when every particle that can move covered less than `speed` px in the last Step. It is a snapshot: how long a World must stay still to count as settled is up to you.
-- **`createTimestep({ step?, maxFrame? })`** returns a `Timestep`: Steps of `step` seconds (default `1/60`), and at most `maxFrame` seconds (default `0.25`) spent per call, so a long gap such as a hidden tab is dropped rather than caught up.
+- **`createTimestep({ step?, maxFrame? })`** returns a `Timestep`: Steps of `step` seconds (default `1/60`, the length `collide` is tuned for), and at most `maxFrame` seconds (default `0.25`) spent per call, so a long gap such as a hidden tab is dropped rather than caught up.
 - **`advance(timestep, elapsed, tick)`** spends `elapsed` seconds on fixed Steps, calling `tick(dt)` for each, and returns how far the leftover time reaches into the next Step, from 0 up to 1. Use it to blend each particle's previous and current position when drawing.
 
 ### Types
