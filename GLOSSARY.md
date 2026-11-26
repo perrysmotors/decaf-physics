@@ -31,8 +31,12 @@ Anything that corrects particle positions after they have moved, such as collisi
 _Avoid_: Behaviour
 
 **Step**:
-One advance of a world by a given amount of time: forces, then movement, then constraints.
+One advance of a world by a given amount of time: forces, then movement, then several passes of the constraints.
 _Avoid_: Tick, update, frame
+
+**Pass**:
+One run of every constraint within a step. A step runs several, so a correction can travel through a pile of particles and against the edges.
+_Avoid_: Iteration, sub-step
 
 **Drag**:
 The world-wide resistance that slows every particle, and the reason a world settles.
@@ -57,7 +61,7 @@ The state of a world in which every particle has been nearly still for a short w
 _Avoid_: Idle, at rest, asleep
 
 **Collision**:
-The moment two particles start touching, when they bounce off each other. It is reported once per contact, not for every step they stay in contact; particles that stay touching are only eased apart, never bounced again.
+The moment two particles start touching, when they bounce off each other. It is reported once per contact, not for every step they stay in contact; particles that stay touching are only held apart, never bounced again.
 _Avoid_: Hit, contact, overlap
 
 ### Elements
