@@ -15,6 +15,11 @@ export type Timestep = {
 };
 
 export type TimestepOptions = {
+  /**
+   * The Step length, in seconds. Defaults to 1/60. Collide is tuned for that
+   * default and plays out differently at other lengths (ADR 0004); everything
+   * else plays out the same.
+   */
   step?: number;
   maxFrame?: number;
 };
