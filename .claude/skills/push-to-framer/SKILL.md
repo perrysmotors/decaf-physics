@@ -1,0 +1,26 @@
+---
+name: push-to-framer
+description: Put the generated Framer code files into a Framer project through the Framer MCP. Use when asked to test, try or update the Framer components in Framer.
+---
+
+# Push to Framer
+
+The files are too large to pass inside an `exec` program (`DecafPhysics.tsx` is over 40 KB), so each one goes up as an upload, and an `exec` program fetches it and writes it as a code file.
+
+The target is the **decaf-physics scratch** project, `JgLWy7gfU7qPndI2DQyx`, unless the user names another.
+
+## Steps
+
+1. **Generate.** Run `pnpm framer`. It writes `framer/generated/` and fails if the files do not type-check together, so a failure here is fixed in the repo first. Note each file's length in characters (`node -e` with `readFileSync(...).length`, not `wc -c`, which counts bytes).
+2. **Open the project.** `open_project` with the project ID, then follow the instructions it returns.
+3. **Upload each file.** For each file, call `create_upload_url` with the file's name ending in `.txt` (for example `World.txt`), then upload it:
+   `curl -sS -X PUT -H 'Content-Type: text/plain' --data-binary @framer/generated/World.tsx '<uploadUrl>'`
+   The response is `{"url": "https://framerusercontent.com/assets/….txt"}`. Run the uploads in one Bash loop (`while IFS='|' read -r file url`), not one call each.
+4. **Write the files in one `exec`.** For each file, `fetch` its asset URL and compare the text's length with step 1. If any differ, stop before writing anything. Then write `DecafPhysics.tsx` and `DecafShared.tsx` first, then the components:
+   - `api.files.create(path, source)` for a file new to the project;
+   - `api.files.write(path, source)` for one already there. It throws if the source is unchanged, so catch that and move on.
+5. **Recheck the components.** Framer checks a component only when it is written, so after the shared file changes, the components may still show old diagnostics. For each of `World.tsx`, `Particle.tsx` and `Force.tsx`, read it with `api.files.read`, write it with a trailing newline, then write the original back. Collect `components` and `diagnostics` from that last write.
+
+Done when every file reports no `diagnostics` and `World`, `Particle` and `Force` each appear in `components`. Report any diagnostics word for word. A diagnostic that `pnpm framer` did not catch means its type check is missing a case Framer checks: say so, since that is a gap to fix in `framer/scripts/generate.ts`.
+
+Putting a test World on a page, or previewing it, is a separate request.

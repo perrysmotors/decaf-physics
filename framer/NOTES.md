@@ -1,8 +1,8 @@
 # Notes: what is known about Framer, and what to test
 
-The generated files have been put into the scratch project and compile there (see "Confirmed in the scratch project"). Nothing has been run in preview or on a published site. The components type-check against the `framer` package's type declarations and the package's public entry points, the boundary lint passes, and the generator checks that every file it writes parses and imports only what Framer provides. Everything under "Not yet verified" is for the owner to confirm in a Framer project.
+The generated files have been put into the scratch project and compile there (see "Confirmed in the scratch project"). Nothing has been run in preview or on a published site. The components type-check against the `framer` package's type declarations and the package's public entry points, the boundary lint passes, and the generator checks that every file it writes parses, imports only what Framer provides, and type-checks with the others as Framer checks them. Everything under "Not yet verified" is for the owner to confirm in a Framer project.
 
-To test, run `pnpm framer` from the repo root and paste each file in `framer/generated/` into a Framer code file of the same name: `DecafPhysics.tsx`, `DecafShared.tsx`, `World.tsx`, `Particle.tsx`, `Force.tsx`.
+To test, run `pnpm framer` from the repo root and paste each file in `framer/generated/` into a Framer code file of the same name: `DecafPhysics.tsx`, `DecafShared.tsx`, `World.tsx`, `Particle.tsx`, `Force.tsx`. An agent with the Framer MCP does this with the `push-to-framer` skill in `.claude/skills/`.
 
 Every test under "Preview and the published site" is meant to be done twice: once in preview and once on a published site, since the two may differ.
 
