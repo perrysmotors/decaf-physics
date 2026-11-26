@@ -150,3 +150,13 @@ export const guideStyle: CSSProperties = {
   background: "rgba(0, 153, 255, 0.06)",
   pointerEvents: "none",
 };
+
+/**
+ * The look of a particle's collision circle: dashed, or dotted for one that
+ * does not collide, whose circle still keeps it inside the World's edges.
+ */
+export function collisionGuideStyle(collides: boolean): CSSProperties {
+  // Always set, never left out: React removing `borderStyle` would clear the
+  // style the `border` shorthand gave, and the circle would vanish.
+  return { ...guideStyle, borderStyle: collides ? "dashed" : "dotted" };
+}

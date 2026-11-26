@@ -2,14 +2,22 @@
 // rendered inside a wrapper that hugs it, and the wrapper is what moves, so
 // the layer's own links, hover states and effects keep working.
 //
-// On the canvas the World it sits in is still, so nothing moves here; the
-// World draws this particle's collision circle with the others.
+// On the canvas the World it sits in is still, so nothing moves here, and a
+// faint circle shows its collision radius. It draws the circle itself, so it
+// shows wherever the Particle is: inside a World, or outside one.
 
-import { addPropertyControls, ControlType } from "framer";
+import { addPropertyControls, ControlType, useIsStaticRenderer } from "framer";
 import { Particle as PhysicsParticle } from "decaf-physics/react";
-import type { CSSProperties, ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   attachOptions,
+  collisionGuideStyle,
   particleControls,
   type ParticleSettings,
 } from "./shared.js";
@@ -34,15 +42,62 @@ export default function Particle({
   style,
   ...settings
 }: Partial<Props>) {
+  const isStatic = useIsStaticRenderer();
+  const options = attachOptions(settings);
+
   return (
     <PhysicsParticle
-      {...attachOptions(settings)}
+      {...options}
       world={world.trim() || undefined}
       onCollide={onCollide}
-      style={style}
+      // Positioned on the canvas only, for the circle to centre on; preview
+      // and the published site lay the wrapper out as before.
+      style={isStatic ? { position: "relative", ...style } : style}
     >
       {layer}
+      {isStatic && (
+        <Guide radius={options.radius} collides={options.collides} />
+      )}
     </PhysicsParticle>
+  );
+}
+
+/**
+ * A faint circle round the centre of the wrapper it sits in, showing the
+ * collision radius: `radius`, or when that is left out, half the wrapper's
+ * longer side, as attaching measures it. The wrapper is measured in its own
+ * pixels, so the canvas zoom makes no difference, and looked at a few times
+ * a second, since the layer can change size as the designer works.
+ */
+function Guide({ radius, collides }: { radius?: number; collides: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [autoRadius, setAutoRadius] = useState(0);
+
+  useEffect(() => {
+    if (radius !== undefined) return;
+    function look() {
+      const wrapper = ref.current?.parentElement;
+      if (!wrapper) return;
+      setAutoRadius(Math.max(wrapper.offsetWidth, wrapper.offsetHeight) / 2);
+    }
+    look();
+    const timer = setInterval(look, 250);
+    return () => clearInterval(timer);
+  }, [radius]);
+
+  const size = radius ?? autoRadius;
+  return (
+    <div
+      ref={ref}
+      data-decaf-guide=""
+      style={{
+        ...collisionGuideStyle(collides),
+        left: `calc(50% - ${size}px)`,
+        top: `calc(50% - ${size}px)`,
+        width: size * 2,
+        height: size * 2,
+      }}
+    />
   );
 }
 

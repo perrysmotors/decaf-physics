@@ -13,9 +13,11 @@ export default defineConfig({
         replacement: source("./src/react/index.ts"),
       },
       { find: "decaf-physics", replacement: source("./src/core/index.ts") },
+      // The `framer` package holds types only; the Framer tests use this.
+      { find: /^framer$/, replacement: source("./framer/tests/framer.ts") },
     ],
   },
   test: {
-    include: ["tests/**/*.test.{ts,tsx}"],
+    include: ["tests/**/*.test.{ts,tsx}", "framer/tests/**/*.test.{ts,tsx}"],
   },
 });

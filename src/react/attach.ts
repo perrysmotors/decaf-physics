@@ -2,7 +2,7 @@
 // particle, from the Particle component to a World adopting its children,
 // calls this; measuring and registering happen nowhere else.
 
-import { createParticle, tether, wander } from "decaf-physics";
+import { createParticle, tether, wander, type Particle } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
 import { boxIn } from "./measure.js";
 import { findWorld, joinWorld, worldKeyFor } from "./registry.js";
@@ -40,6 +40,8 @@ export type AttachOptions = {
 };
 
 export type Attachment = {
+  /** The particle the element follows. */
+  readonly particle: Particle;
   /** Changes the existing particle's options in place. */
   update(options: AttachOptions): void;
   /** Ends the attachment, putting the element back in its layout position. */
@@ -176,6 +178,7 @@ export function attachParticle(
     : undefined;
 
   return {
+    particle,
     update(options) {
       current = options;
       apply();

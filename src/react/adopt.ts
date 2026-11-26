@@ -2,6 +2,7 @@
 // wrapper each. It only decides which children to attach and when; the
 // attaching itself is `attachParticle`'s.
 
+import type { Particle } from "decaf-physics";
 import {
   attachParticle,
   PARTICLE_ATTRIBUTE,
@@ -19,6 +20,8 @@ export type Adoption = {
    * particle where it is, and adopts children added later with them.
    */
   update(options: AttachOptions): void;
+  /** The particles of the children adopted now, in the order they were adopted. */
+  readonly particles: readonly Particle[];
 };
 
 /**
@@ -96,12 +99,16 @@ export function adoptChildren(
     adopted.clear();
   }
 
-  return Object.assign(stop, {
+  const adoption = Object.assign(stop, {
     update(next: AttachOptions) {
       options = next;
       for (const attachment of adopted.values()) attachment.update(next);
     },
   });
+  // A getter, which Object.assign would read once rather than copy.
+  return Object.defineProperty(adoption, "particles", {
+    get: () => [...adopted.values()].map(({ particle }) => particle),
+  }) as Adoption;
 }
 
 function isOrHolds(element: Element, attribute: string): boolean {

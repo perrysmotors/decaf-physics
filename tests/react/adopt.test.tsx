@@ -264,6 +264,34 @@ test("adoptChildren's cleanup also carries an update", () => {
   expect(translation(child)).toEqual({ x: 0, y: 0 });
 });
 
+test("an adoption lists the particles of the children it has adopted, as they come and go", async () => {
+  mount(<World data-world />);
+  const world = element("[data-world]") as HTMLElement;
+  const a = document.createElement("div");
+  const held = document.createElement("div");
+  world.append(a, held);
+  const own = attachParticle(held);
+
+  const adoption = adoptChildren(world, {});
+  const [ofA] = adoption.particles;
+  expect(adoption.particles).toHaveLength(1);
+  expect(ofA).not.toBe(own.particle);
+  expect(getWorld(world)!.particles).toContain(ofA);
+
+  const b = document.createElement("div");
+  await act(async () => world.append(b));
+  const [, ofB] = adoption.particles;
+  expect(adoption.particles).toHaveLength(2);
+  expect(adoption.particles[0]).toBe(ofA);
+
+  await act(async () => a.remove());
+  expect(adoption.particles).toEqual([ofB]);
+
+  adoption();
+  expect(adoption.particles).toEqual([]);
+  own.detach();
+});
+
 test("adopted children use the World's default particle options", () => {
   mount(
     <World data-world adopt={{ fixed: true }} gravity={{ x: 0, y: 1000 }}>
