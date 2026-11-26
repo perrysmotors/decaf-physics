@@ -1,4 +1,5 @@
 {
   "*.{js,jsx,ts,tsx}": ["eslint --fix", "prettier --write"],
+  "*.{js,jsx,ts,tsx,md}": "node tooling/check-glossary.js",
   "*": "prettier --ignore-unknown --write"
 }

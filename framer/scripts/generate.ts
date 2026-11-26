@@ -6,7 +6,8 @@
 // the layout annotations above each component. Only their import paths
 // change: the package's two entry points become the shared file, and a
 // relative import of another source file becomes that file's Framer name.
-// Every file written is then parsed and its imports checked.
+// Every file written is then parsed, its imports checked, and all of them
+// type-checked together as Framer would.
 //
 // A file in `src/` whose name starts with a capital is a component and keeps
 // its name in Framer. Any other is a helper and is named after the package,
@@ -245,10 +246,51 @@ for (const file of files.filter((file) => /^[A-Z]/.test(file))) {
   }
 }
 
+/**
+ * Fails unless the written files type-check together, as Framer checks them.
+ *
+ * Framer infers types from the shared file's plain JavaScript, so a mismatch
+ * there (a prop it reads as required, say) only shows up across files. The
+ * source files' own check in this repo runs against the package's real
+ * types and cannot see it.
+ */
+function typecheck() {
+  const program = ts.createProgram({
+    rootNames: [...written.keys()].map((name) => path.join(output, name)),
+    options: {
+      target: ts.ScriptTarget.ES2022,
+      lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      jsx: ts.JsxEmit.ReactJSX,
+      strict: true,
+      // Framer does not report these: a callback given an untyped shared
+      // value compiles there with no error.
+      noImplicitAny: false,
+      skipLibCheck: true,
+      noEmit: true,
+      allowImportingTsExtensions: true,
+      types: [],
+    },
+  });
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  if (diagnostics.length > 0) {
+    const host = {
+      getCanonicalFileName: (name: string) => name,
+      getCurrentDirectory: () => repo,
+      getNewLine: () => "\n",
+    };
+    throw new Error(
+      `The Framer files do not type-check together:\n${ts.formatDiagnostics(diagnostics, host)}`,
+    );
+  }
+}
+
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 for (const [name, code] of written) {
   await writeFile(path.join(output, name), code);
 }
+typecheck();
 console.log(`Framer files written to ${path.relative(repo, output)}/:`);
 for (const name of written.keys()) console.log(`  ${name}`);

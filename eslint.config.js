@@ -34,6 +34,17 @@ export default tseslint.config(
   {
     // Scripts run by Node. Plain JavaScript has no types to say so.
     files: ["tooling/**/*.js"],
-    languageOptions: { globals: { console: "readonly" } },
+    languageOptions: {
+      globals: Object.fromEntries(
+        [
+          "console",
+          "process",
+          "setTimeout",
+          "Buffer",
+          "fetch",
+          "WebSocket",
+        ].map((name) => [name, "readonly"]),
+      ),
+    },
   },
 );
