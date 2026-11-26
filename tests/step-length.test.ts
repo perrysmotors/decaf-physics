@@ -125,6 +125,39 @@ const scenes: Scene[] = [
       return { world, watched: [a, b] };
     },
   },
+  {
+    name: "collide, a pair running together",
+    seconds: 0.6,
+    known:
+      "the push that closes an overlap turns into speed, and how much depends on the Step length (#23)",
+    build: (dt) => {
+      const world = createWorld();
+      const a = createParticle({ x: -100, y: 0, radius: 20 });
+      // Slightly off-centre, so the hit is glancing and the speed along the
+      // tangent is checked too.
+      const b = createParticle({ x: 100, y: 5, radius: 20 });
+      launch(a, 200, 0, dt);
+      launch(b, -200, 0, dt);
+      world.particles.push(a, b);
+      world.constraints.push(collide());
+      return { world, watched: [a, b] };
+    },
+  },
+  {
+    name: "collide, a particle pressed onto a fixed one",
+    seconds: 1,
+    // Passes only narrowly: today the faller sinks about 0.8 px into the
+    // fixed particle at 1/60 s and hardly at all at 1/240 s (#23).
+    build: () => {
+      const world = createWorld();
+      const floor = createParticle({ x: 0, y: 0, radius: 20, fixed: true });
+      const faller = createParticle({ x: 0, y: -60, radius: 20 });
+      world.particles.push(floor, faller);
+      world.forces.push(gravity({ x: 0, y: 1000 }));
+      world.constraints.push(collide());
+      return { world, watched: [faller] };
+    },
+  },
 ];
 
 function play(scene: Scene, dt: number) {
