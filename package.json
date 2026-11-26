@@ -40,7 +40,8 @@
     "check:package": "publint --strict && node tooling/check-node-import.js",
     "framer": "pnpm --dir framer run generate",
     "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm build && pnpm build:demo && pnpm check:package && pnpm framer",
-    "prepare": "husky"
+    "prepare": "husky",
+    "look": "node tooling/look.js"
   },
   "devEngines": {
     "packageManager": {
