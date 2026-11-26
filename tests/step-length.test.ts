@@ -77,29 +77,23 @@ const scenes: Scene[] = [
   {
     name: "spring",
     seconds: 0.3,
-    known:
-      "the correction becomes speed, so with no drag the pair overshoots and rings at a rate set by the Step length",
     build: () => {
       const world = createWorld();
       const a = createParticle({ x: 0, y: 0 });
       const b = createParticle({ x: 100, y: 0 });
       world.particles.push(a, b);
-      const pull = spring(a, b, { length: 40, stiffness: 5 });
-      world.constraints.push(pull);
+      world.forces.push(spring(a, b, { length: 40, stiffness: 2 }));
       return { world, watched: [a, b] };
     },
   },
   {
     name: "tether",
     seconds: 0.3,
-    known: "as for spring",
     build: () => {
       const world = createWorld();
       const particle = createParticle({ x: 120, y: -80 });
       world.particles.push(particle);
-      world.constraints.push(
-        tether(particle, { x: 0, y: 0 }, { stiffness: 5 }),
-      );
+      world.forces.push(tether(particle, { x: 0, y: 0 }, { stiffness: 2 }));
       return { world, watched: [particle] };
     },
   },
@@ -121,7 +115,7 @@ const scenes: Scene[] = [
     name: "collide",
     seconds: 0.3,
     known:
-      "an overlap is pushed apart over a set number of Steps, so a pair separates four times as fast at 1/240 s",
+      "a set share of an overlap is closed each Step, so a pair that starts overlapping separates four times as fast at 1/240 s (#23)",
     build: () => {
       const world = createWorld();
       const a = createParticle({ x: 0, y: 0, radius: 20 });

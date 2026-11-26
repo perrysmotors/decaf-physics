@@ -38,7 +38,7 @@ export function Tethered() {
       >
         <div className="grid">
           {Array.from({ length: COUNT }, (_, i) => (
-            <Particle key={i} tether={3}>
+            <Particle key={i} tether={2}>
               <div
                 className="ball"
                 style={
@@ -58,7 +58,7 @@ export function Tethered() {
           className="wanderer"
           mass={10}
           wander={wandering ? 400 : 0}
-          tether={0.02}
+          tether={0.2}
           onCollide={() => {
             bumps.current!.textContent = String(++count.current);
           }}

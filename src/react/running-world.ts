@@ -43,10 +43,8 @@ const NO_POINTER: PointerSettings = { mode: "none", strength: 0, radius: 0 };
 export type MovedElement = {
   readonly element: HTMLElement;
   readonly particle: Particle;
-  /** The particle's own Force (wander), run on every Step. */
+  /** The particle's own Forces (wander and tether), run on every Step. */
   readonly force: Force;
-  /** The particle's own Constraint (tether), run on every Step. */
-  readonly constraint: Constraint;
   /**
    * Measures the element's Home and size again, relative to the World
    * element. The particle moves with its Home, keeping its offset from it.
@@ -151,12 +149,9 @@ export function startWorld(
     if (settings.edges === "bounce") bounce(world, dt);
     if (settings.edges === "wrap") wrap(world, dt);
   });
-  // Each attached particle's own Force and Constraint.
+  // Each attached particle's own Forces.
   engine.forces.push((world, dt) => {
     for (const attached of attachments) attached.force(world, dt);
-  });
-  engine.constraints.push((world, dt) => {
-    for (const attached of attachments) attached.constraint(world, dt);
   });
 
   function measureBounds() {

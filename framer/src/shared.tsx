@@ -26,7 +26,7 @@ export const particleDefaults: ParticleSettings = {
   fixed: false,
   wander: 0,
   tether: false,
-  stiffness: 3,
+  stiffness: 2,
   draggable: false,
 };
 
@@ -128,8 +128,9 @@ export const particleControls: {
     title: "Stiffness",
     defaultValue: particleDefaults.stiffness,
     min: 0.1,
-    max: 20,
+    max: 6,
     step: 0.1,
+    description: "Bounces per second.",
     hidden: (props) => props.fixed === true || props.tether !== true,
   },
   draggable: {

@@ -19,8 +19,8 @@ export type AttachOptions = {
   /** How hard the particle drifts about, in px/s². Zero, the default, is off. */
   wander?: number;
   /**
-   * How quickly the particle is pulled back to its Home, per second. Zero,
-   * the default, is off.
+   * How many times a second the particle bounces about its Home when pushed
+   * away, until drag settles it. Zero, the default, is off.
    */
   tether?: number;
   /**
@@ -68,7 +68,7 @@ export function attachParticle(
   const home = { x: 0, y: 0 };
   // The offset last written to `translate`.
   const shown = { x: 0, y: 0 };
-  // Read by the particle's own Force and Constraint on every Step.
+  // Read by the particle's own Forces on every Step.
   const wanderOptions = { strength: 0 };
   const tetherOptions = { stiffness: 0 };
   const key = worldKeyFor(element) ?? options.world;
@@ -120,11 +120,15 @@ export function attachParticle(
     apply();
   }
 
+  const drift = wander(particle, wanderOptions);
+  const pullHome = tether(particle, home, tetherOptions);
   const moved: MovedElement = {
     element,
     particle,
-    force: wander(particle, wanderOptions),
-    constraint: tether(particle, home, tetherOptions),
+    force(world, dt) {
+      drift(world, dt);
+      pullHome(world, dt);
+    },
     measure,
     placeAtHome(worldElement) {
       measure(worldElement);
