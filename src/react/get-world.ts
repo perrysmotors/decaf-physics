@@ -1,16 +1,15 @@
 import type { World } from "decaf-physics";
-import { findWorld, WORLD_ATTRIBUTE } from "./registry.js";
+import { findWorld, keyForElementOrName } from "./registry.js";
 
 /**
  * The engine World running for a World element, or for any element inside
- * one, or for a World `name`. Use it to add your own Forces and Constraints,
- * such as a Spring between two particles. Call it from an effect or event
- * handler, never during render; it returns undefined until the World starts.
+ * one, or for a World `name`, as for reading its particles. To add a Force,
+ * use `addForce`, which wakes the World and keeps the Force across restarts.
+ * Call it from an effect or event handler, never during render; it returns
+ * undefined until the World starts, and a new engine World if it starts
+ * again.
  */
 export function getWorld(elementOrName: Element | string): World | undefined {
-  const key =
-    typeof elementOrName === "string"
-      ? elementOrName
-      : elementOrName.closest(`[${WORLD_ATTRIBUTE}]`);
+  const key = keyForElementOrName(elementOrName);
   return key ? findWorld(key)?.engine : undefined;
 }
