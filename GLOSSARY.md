@@ -57,7 +57,7 @@ The state of a world in which every particle has been nearly still for a short w
 _Avoid_: Idle, at rest, asleep
 
 **Collision**:
-The moment two particles start touching. It is reported once per contact, not for every step they stay in contact.
+The moment two particles start touching, when they bounce off each other. It is reported once per contact, not for every step they stay in contact; particles that stay touching are only eased apart, never bounced again.
 _Avoid_: Hit, contact, overlap
 
 ### Elements
