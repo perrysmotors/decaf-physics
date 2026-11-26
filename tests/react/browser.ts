@@ -1,7 +1,9 @@
 // Stand-ins for the parts of a browser jsdom does not provide or cannot
 // measure: animation frames, resize and intersection observers, layout boxes
 // and the reduced-motion preference. Each test calls `fakeBrowser()` and gets
-// handles to drive them and to see what was left running. Below it are the
+// handles to drive them and to see what was left running. Each call starts a
+// fresh page, with its clock at zero, so a test can compare runs on two
+// pages by calling it once for each. Below it are the
 // helpers every test uses to render and to run frames.
 
 import { act, type ReactNode } from "react";
@@ -16,6 +18,7 @@ declare global {
 }
 
 export function fakeBrowser() {
+  clearPage();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
   // Animation frames: queued, then run when a test says time has passed.
@@ -301,9 +304,14 @@ export function frames(count: number) {
 export const element = (selector: string) =>
   document.querySelector<HTMLElement>(selector)!;
 
-afterEach(() => {
-  // Worlds can be registered by name for the whole page, so nothing a test
-  // mounted is left for the next.
+afterEach(clearPage);
+
+/**
+ * Unmounts what was rendered and undoes every fake. Worlds can be registered
+ * by name for the whole page, so nothing one page mounted is left for the
+ * next.
+ */
+function clearPage() {
   unmount();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -312,7 +320,7 @@ afterEach(() => {
     configurable: true,
     get: () => "visible",
   });
-});
+}
 
 /** Where an element has been moved to by `translate`, in px. */
 export function translation(element: Element | null): {
