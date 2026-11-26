@@ -19,7 +19,7 @@ The target is the **decaf-physics scratch** project, `JgLWy7gfU7qPndI2DQyx`, unl
 4. **Write the files in one `exec`.** For each file, `fetch` its asset URL and compare the text's length with step 1. If any differ, stop before writing anything. Then write `DecafPhysics.tsx` and `DecafShared.tsx` first, then the components:
    - `api.files.create(path, source)` for a file new to the project;
    - `api.files.write(path, source)` for one already there. It throws if the source is unchanged, so catch that and move on.
-5. **Recheck the components.** Framer checks a component only when it is written, so after the shared file changes, the components may still show old diagnostics. For each of `World.tsx`, `Particle.tsx` and `Force.tsx`, read it with `api.files.read`, write it with a trailing newline, then write the original back. Collect `components` and `diagnostics` from that last write.
+5. **Recheck.** Framer checks a file only when it is written, and step 4 skips any file whose source is unchanged, so components can report old diagnostics, or `Cannot find module './DecafShared.tsx'` for a shared file it skipped. Touch each file in this order: `DecafPhysics.tsx`, `DecafShared.tsx`, then `World.tsx`, `Particle.tsx` and `Force.tsx`. To touch one, read it with `api.files.read`, write it with a trailing newline, then write the original back. Collect `components` and `diagnostics` from each file's last write.
 
 Done when every file reports no `diagnostics` and `World`, `Particle` and `Force` each appear in `components`. Report any diagnostics word for word. A diagnostic that `pnpm framer` did not catch means its type check is missing a case Framer checks: say so, since that is a gap to fix in `framer/scripts/generate.ts`.
 

@@ -39,6 +39,7 @@
     "build:demo": "vite build demo",
     "check:package": "publint --strict && node tooling/check-node-import.js",
     "check:glossary": "node tooling/check-glossary.js",
+    "red-on-main": "node tooling/red-on-main.js",
     "framer": "pnpm --dir framer run generate",
     "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm check:glossary && pnpm build && pnpm build:demo && pnpm check:package && pnpm framer",
     "prepare": "husky",

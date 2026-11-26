@@ -4,7 +4,7 @@
 // World element's own pixels, so it runs exactly as it does unscaled.
 import { Attractor, getWorld, Particle, World } from "decaf-physics/react";
 import { act, type ReactNode } from "react";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import {
   element,
   fakeBrowser,
@@ -20,9 +20,6 @@ import {
  * and a 40 × 30 one centred at (300, 50).
  */
 function page(scale: number) {
-  // Undoes the last page's fakes first, as happens after each test.
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
   const browser = fakeBrowser();
   for (const [selector, box] of Object.entries(laidOut)) {
     browser.layout(selector, box);

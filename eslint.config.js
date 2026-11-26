@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 import framerBoundary from "./tooling/framer-boundary.js";
 
 export default tseslint.config(
-  { ignores: ["dist/", "demo/dist/", ".claude/", "**/generated/"] },
+  { ignores: ["dist/", ".claude/", "**/generated/"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
@@ -28,6 +28,23 @@ export default tseslint.config(
           name,
           message: "The engine reads no clock, DOM or browser global.",
         })),
+      ],
+    },
+  },
+  {
+    // Boxes on screen may be scaled by an ancestor's transform (a zoomed
+    // Framer canvas), so they are read only through measure.ts, which turns
+    // them into the World's own pixels.
+    files: ["src/**", "framer/src/**"],
+    ignores: ["src/react/measure.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          property: "getBoundingClientRect",
+          message:
+            "Measure through src/react/measure.ts, which converts screen pixels to the World's own.",
+        },
       ],
     },
   },
