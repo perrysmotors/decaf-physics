@@ -147,6 +147,26 @@ The function `Particle` and adoption are built on, for code that is not a compon
 
 `particle` is the engine particle the element follows (a `Particle` from `decaf-physics`, not the component), for a Spring or Constraint of your own. `update` replaces all the options: anything left out goes back to its default. `detach` ends the attachment and puts the element back in its layout position. Call `attachParticle` from an effect or event handler, never during render.
 
+### `attachAttractor(element, options?)`
+
+```ts
+function attachAttractor(
+  element: HTMLElement,
+  options?: AttractorOptions,
+): AttachedAttractor;
+
+type AttractorOptions = { strength?: number; radius?: number; world?: string };
+
+type AttachedAttractor = {
+  update(options: AttractorOptions): void;
+  detach(): void;
+};
+```
+
+The function `Attractor` is built on, for code that is not a component, such as a Framer code override. It makes `element` an Attractor in the World element it sits inside, or in the World named by `options.world`, with the same options and defaults as the `Attractor` props. The World need not be running yet: the pull joins it once it starts. The element is measured every frame and never moved, and adoption skips it, and any child that holds it.
+
+`update` replaces `strength` and `radius` in place (anything left out goes back to its default) and wakes the World; `world` is read only when attaching. `detach` takes the pull out of its World, and is safe to call more than once or after the World has gone. Call `attachAttractor` from an effect or event handler, never during render.
+
 ### `adoptChildren(container, options?)`
 
 ```ts

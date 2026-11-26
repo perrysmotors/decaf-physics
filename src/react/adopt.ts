@@ -9,7 +9,7 @@ import {
   type AttachOptions,
   type Attachment,
 } from "./attach.js";
-import { ATTRACTOR_ATTRIBUTE } from "./Attractor.js";
+import { ATTRACTOR_ATTRIBUTE } from "./attach-attractor.js";
 
 /** What `adoptChildren` returns: call it to stop adopting. */
 export type Adoption = {
@@ -58,14 +58,15 @@ export function adoptChildren(
 
   for (const child of container.children) adopt(child);
 
-  // Someone else attached an element on or inside an adopted child, as a
-  // Particle added later does when its effect runs after this observer has
-  // seen it: adoption lets the child go, leaving the other attachment's mark.
-  function yieldTo(marked: Element) {
+  // Someone else marked an element on or inside an adopted child, as a
+  // Particle or Attractor added later does when its effect runs after this
+  // observer has seen it: adoption lets the child go, and puts back the mark
+  // that releasing it may have taken off.
+  function yieldTo(marked: Element, attribute: string) {
     for (const child of adopted.keys()) {
       if (!child.contains(marked)) continue;
       release(child);
-      if (child === marked) marked.setAttribute(PARTICLE_ATTRIBUTE, "");
+      if (child === marked) marked.setAttribute(attribute, "");
       return;
     }
   }
@@ -77,11 +78,9 @@ export function adoptChildren(
         if (node.parentNode === container) adopt(node as Element);
       });
       const target = record.target as Element;
-      if (
-        record.type === "attributes" &&
-        target.hasAttribute(PARTICLE_ATTRIBUTE)
-      ) {
-        yieldTo(target);
+      const attribute = record.attributeName;
+      if (attribute && target.hasAttribute(attribute)) {
+        yieldTo(target, attribute);
       }
     }
     // Drops the marks adoption itself just wrote or removed.
@@ -90,7 +89,7 @@ export function adoptChildren(
   observer.observe(container, {
     childList: true,
     subtree: true,
-    attributeFilter: [PARTICLE_ATTRIBUTE],
+    attributeFilter: [PARTICLE_ATTRIBUTE, ATTRACTOR_ATTRIBUTE],
   });
 
   function stop() {
