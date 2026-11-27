@@ -522,6 +522,22 @@ test("a child holding two Attractors stays let go until both are detached", asyn
   adoption();
 });
 
+test("a child holding two Attractors on one element stays let go until both are detached", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const first = attachAttractor(inner, { strength: 0 });
+  const second = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+
+  await act(async () => first.detach());
+  expect(adoption.particles).toHaveLength(0);
+  expect(falls(a)).toBe(false);
+
+  await act(async () => second.detach());
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
 test("a child that held a Particle when adoption started is adopted once it is detached", async () => {
   browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
   mount(<World data-world gravity={{ x: 0, y: 1000 }} />);
