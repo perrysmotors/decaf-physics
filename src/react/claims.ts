@@ -23,6 +23,14 @@ const attributes: Record<ClaimKind, string> = {
 // Claim never keeps an element alive.
 const counts = new WeakMap<Element, Record<ClaimKind, number>>();
 
+// Told about every Claim made or released, as it happens.
+const listeners = new Set<(element: Element) => void>();
+
+function changed(element: Element) {
+  // A copy, so a listener may stop listening while it is told.
+  for (const listener of [...listeners]) listener(element);
+}
+
 /**
  * Makes a Claim of `kind` on `element`. Claims are counted: the element's
  * attribute for that kind is present while at least one is held.
@@ -35,9 +43,8 @@ export function claim(element: Element, kind: ClaimKind): Claim {
   }
   const count = held;
   count[kind] += 1;
-  // Written on every Claim, not only the first, so that a change watcher
-  // looking at the attribute hears about each one.
-  element.setAttribute(attributes[kind], "");
+  if (count[kind] === 1) element.setAttribute(attributes[kind], "");
+  changed(element);
 
   let released = false;
   return {
@@ -46,6 +53,33 @@ export function claim(element: Element, kind: ClaimKind): Claim {
       released = true;
       count[kind] -= 1;
       if (count[kind] === 0) element.removeAttribute(attributes[kind]);
+      changed(element);
     },
   };
+}
+
+/**
+ * Calls `listener` with the element, synchronously, each time a Claim on it
+ * is made or released. Returns a function that stops it.
+ */
+export function onClaimChange(
+  listener: (element: Element) => void,
+): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** How many Claims, of either kind, `element` holds now. */
+export function claimsOn(element: Element): number {
+  const held = counts.get(element);
+  return held ? held.particle + held.attractor : 0;
+}
+
+/** Whether any element inside `element`, not counting itself, holds a Claim. */
+export function holdsClaimInside(element: Element): boolean {
+  return (
+    element.querySelector(
+      `[${PARTICLE_ATTRIBUTE}], [${ATTRACTOR_ATTRIBUTE}]`,
+    ) !== null
+  );
 }

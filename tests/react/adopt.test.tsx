@@ -132,6 +132,22 @@ test("an element attached on its own just after it was added is let go by adopti
   own!.detach();
 });
 
+test("a Particle attached on an adopted child itself is let go within the attach call", () => {
+  mount(<World data-world />);
+  const world = element("[data-world]") as HTMLElement;
+  const a = document.createElement("div");
+  world.append(a);
+  const adoption = adoptChildren(world, {});
+  expect(adoption.particles).toHaveLength(1);
+
+  const own = attachParticle(a, { fixed: true });
+
+  expect(adoption.particles).toEqual([]);
+  expect(a.hasAttribute("data-decaf-particle")).toBe(true);
+  adoption();
+  own.detach();
+});
+
 test.each([
   ["", (ui: ReactNode) => ui],
   [" under StrictMode", (ui: ReactNode) => <StrictMode>{ui}</StrictMode>],
