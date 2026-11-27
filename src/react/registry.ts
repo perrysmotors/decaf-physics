@@ -64,9 +64,18 @@ export type Listing = {
 
 /**
  * Lists a running World under its World element, handing it to everything
- * waiting there. It is listed under a name once it is given one.
+ * waiting there. It is listed under a name once it is given one. An element
+ * holds one World at a time: listing a second before the first has closed
+ * throws, since the Members there could not be in both.
  */
 export function listWorld(element: Element, world: RunningWorld): Listing {
+  // Names queue, but elements cannot clash: a `<World>` lists only its own
+  // element, and React stops a World before starting another there.
+  if (worlds.has(element)) {
+    throw new Error(
+      "decaf-physics: this element already has a running World; stop it before starting another",
+    );
+  }
   let name: string | undefined;
   let closed = false;
   openKey(element, world);

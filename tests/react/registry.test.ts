@@ -128,17 +128,27 @@ test("closing twice does nothing the second time", () => {
   ]);
 });
 
-test("closing a World that is no longer the one listed under its element changes nothing there", () => {
+test("listing a second World on an element that already has one throws, leaving the first and its Members as they were", () => {
   const { element, child } = worldElement();
-  const old = list(element, world("w1"));
-  const w2 = world("w2");
-  list(element, w2);
+  const w1 = world("w1");
+  list(element, w1);
   const member = track(memberOf(child, undefined, joinAs("a")));
 
-  old.close();
+  expect(() => listWorld(element, world("w2"))).toThrow(
+    "decaf-physics: this element already has a running World",
+  );
 
-  expect(events).toEqual(["a joins w2"]);
-  expect(member.world()).toBe(w2);
+  expect(events).toEqual(["a joins w1"]);
+  expect(member.world()).toBe(w1);
+  expect(findWorld(element)).toBe(w1);
+});
+
+test("an element can be listed again once its World has closed", () => {
+  const { element } = worldElement();
+  list(element, world("w1")).close();
+  const w2 = world("w2");
+
+  expect(() => list(element, w2)).not.toThrow();
   expect(findWorld(element)).toBe(w2);
 });
 
