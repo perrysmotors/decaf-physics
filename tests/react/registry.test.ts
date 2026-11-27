@@ -128,6 +128,20 @@ test("closing twice does nothing the second time", () => {
   ]);
 });
 
+test("closing a World that is no longer the one listed under its element changes nothing there", () => {
+  const { element, child } = worldElement();
+  const old = list(element, world("w1"));
+  const w2 = world("w2");
+  list(element, w2);
+  const member = track(memberOf(child, undefined, joinAs("a")));
+
+  old.close();
+
+  expect(events).toEqual(["a joins w2"]);
+  expect(member.world()).toBe(w2);
+  expect(findWorld(element)).toBe(w2);
+});
+
 test("a closed World is not listed under a name it is then given", () => {
   const { element } = worldElement();
   const listing = list(element, world("w1"));

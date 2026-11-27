@@ -3,9 +3,10 @@
 // React context).
 //
 // A running World is listed under a key: its World element, and its name if
-// it has one. A name means one World: the first to take it, while later ones
-// wait in line to take over when it closes. Anything taking part in a World joins as a Member, which
-// works out the key and is handed the World while it runs. React runs a
+// it has one. A name means one World at a time: the first World to start
+// under it. Any others with that name queue behind it, and the next takes
+// over when it closes. Anything taking part in a World joins as a Member,
+// which works out the key and is handed the World while it runs. React runs a
 // child's effects before its parent's, so a Particle usually joins before its
 // World has started: it waits here until the World arrives, and is handed the
 // World again if it stops and starts again, as it does under StrictMode.
@@ -46,8 +47,8 @@ const worlds = new Map<WorldKey, RunningWorld>();
 // Everything that joined each key, whether or not its World runs.
 const members = new Map<WorldKey, Set<Membership>>();
 // The Worlds that opened under each name, in order. The first is the active
-// one, listed in `worlds`; the rest wait in line.
-const lines = new Map<string, RunningWorld[]>();
+// one, listed in `worlds`; the rest wait their turn.
+const queues = new Map<string, RunningWorld[]>();
 
 /**
  * How a running World is listed, the World-side counterpart of a Member.
@@ -87,14 +88,14 @@ export function listWorld(element: Element, world: RunningWorld): Listing {
 }
 
 /**
- * Lines a World up under `name`. The first in line is the one listed under
+ * Queues a World under `name`. The first in the queue is the one listed under
  * the name; the others wait for it to close.
  */
 function openName(name: string, world: RunningWorld): void {
-  let line = lines.get(name);
-  if (!line) lines.set(name, (line = []));
-  line.push(world);
-  if (line.length === 1) openKey(name, world);
+  let queue = queues.get(name);
+  if (!queue) queues.set(name, (queue = []));
+  queue.push(world);
+  if (queue.length === 1) openKey(name, world);
   // Warned in every build: the one likely to see it is a designer whose
   // component is placed twice on a published page.
   else
@@ -103,16 +104,19 @@ function openName(name: string, world: RunningWorld): void {
     );
 }
 
-/** Takes a World out of line under `name`, handing it to the next if active. */
+/**
+ * Takes a World out of the queue under `name`, handing the name to the next
+ * if it was the active one.
+ */
 function closeName(name: string, world: RunningWorld): void {
-  const line = lines.get(name);
-  const index = line?.indexOf(world) ?? -1;
-  if (!line || index < 0) return;
-  line.splice(index, 1);
+  const queue = queues.get(name);
+  const index = queue?.indexOf(world) ?? -1;
+  if (!queue || index < 0) return;
+  queue.splice(index, 1);
   if (index > 0) return;
   closeKey(name, world);
-  if (line.length > 0) openKey(name, line[0]!);
-  else lines.delete(name);
+  if (queue.length > 0) openKey(name, queue[0]!);
+  else queues.delete(name);
 }
 
 /** Lists a World under `key`, handing it to everything waiting for it. */

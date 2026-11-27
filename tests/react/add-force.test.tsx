@@ -133,6 +133,32 @@ test("a World unmounting with a Force in it is not woken by the Force leaving", 
   remove();
 });
 
+test("with two Worlds of one name, a Force added by name reaches only the active one", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  browser.layout("#b", { x: 190, y: 140, width: 20, height: 20 });
+  mount(
+    <>
+      <World data-world id="first" name="hero">
+        <Particle id="a">a</Particle>
+      </World>
+      <World data-world id="second" name="hero">
+        <Particle id="b">b</Particle>
+      </World>
+    </>,
+  );
+  const force = vi.fn();
+  const remove = addForce("hero", force);
+  frames(5);
+
+  const active = getWorld(element("#first"));
+  expect(getWorld("hero")).toBe(active);
+  expect(getWorld(element("#second"))).not.toBe(active);
+  expect(force).toHaveBeenCalled();
+  for (const [world] of force.mock.calls) expect(world).toBe(active);
+  remove();
+  warn.mockRestore();
+});
+
 test("a Force added by element and one added by name reach the same World as getWorld", () => {
   mount(
     <World data-world name="hero">
