@@ -84,6 +84,10 @@ _Avoid_: Connected content, container, canvas
 **Adoption**:
 A world attaching each direct child of one element (in Framer, the Stage) as a particle with the world's default settings. It goes one level deep, so a child's own contents always stay together.
 
+**Let go**:
+Adoption ceasing to move a child because something on or inside it has become a particle or attractor of its own. The child stays where it was.
+_Avoid_: Release (reserved for dragging), yield, detach
+
 **Attractor**:
 An element whose current on-screen position pulls particles towards it, or pushes them away when its strength is negative.
 _Avoid_: Force (reserved for the general term), repeller, magnet
