@@ -2,6 +2,7 @@
 // and so can anything else that has an element: no React is needed.
 
 import { attract, type AttractOptions, type Force } from "decaf-physics";
+import { claim } from "./claims.js";
 import { boxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
 import type { RunningWorld } from "./running-world.js";
@@ -24,9 +25,6 @@ export type AttachedAttractor = {
   /** Takes the pull out of its World. Safe to call more than once. */
   detach(): void;
 };
-
-/** The attribute that marks an Attractor's element, so adoption skips it. */
-export const ATTRACTOR_ATTRIBUTE = "data-decaf-attractor";
 
 /**
  * Adds an attraction Force to the World `element` belongs to, aimed every
@@ -71,7 +69,8 @@ export function attachAttractor(
     };
   }
 
-  element.setAttribute(ATTRACTOR_ATTRIBUTE, "");
+  // Held while the pull lasts, so adoption lets go of the element.
+  const held = claim(element, "attractor");
   const member = memberOf(element, options.world, join);
 
   return {
@@ -82,7 +81,7 @@ export function attachAttractor(
     },
     detach() {
       member.leave();
-      element.removeAttribute(ATTRACTOR_ATTRIBUTE);
+      held.release();
     },
   };
 }

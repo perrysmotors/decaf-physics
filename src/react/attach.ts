@@ -4,6 +4,7 @@
 
 import { createParticle, tether, wander, type Particle } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
+import { claim } from "./claims.js";
 import { boxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
 import type { MovedElement } from "./running-world.js";
@@ -55,9 +56,6 @@ export type DetachOptions = {
   /** Leaves the element's `translate` as it is, instead of clearing it. */
   keepPlace?: boolean;
 };
-
-/** The attribute that marks an attached element. */
-export const PARTICLE_ATTRIBUTE = "data-decaf-particle";
 
 /**
  * Makes `element` a particle in the World it sits inside. The element is
@@ -189,7 +187,7 @@ export function attachParticle(
   };
 
   apply();
-  element.setAttribute(PARTICLE_ATTRIBUTE, "");
+  const held = claim(element, "particle");
   const member = memberOf(element, options.world, (world) => {
     world.add(moved);
     return () => {
@@ -220,7 +218,7 @@ export function attachParticle(
       dragging = undefined;
       member.leave();
       moved.hide();
-      element.removeAttribute(PARTICLE_ATTRIBUTE);
+      held.release();
     },
   };
 }

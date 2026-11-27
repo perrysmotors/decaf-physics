@@ -5,11 +5,10 @@
 import type { Particle } from "decaf-physics";
 import {
   attachParticle,
-  PARTICLE_ATTRIBUTE,
   type AttachOptions,
   type Attachment,
 } from "./attach.js";
-import { ATTRACTOR_ATTRIBUTE } from "./attach-attractor.js";
+import { ATTRACTOR_ATTRIBUTE, PARTICLE_ATTRIBUTE } from "./claims.js";
 
 /** What `adoptChildren` returns: call it to stop adopting. */
 export type Adoption = {
