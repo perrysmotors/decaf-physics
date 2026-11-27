@@ -4,13 +4,14 @@
 
 import type { Particle } from "decaf-physics";
 import {
-  attach,
+  attachParticleKeepingPlace,
   type AttachOptions,
   type KeepingAttachment,
 } from "./attach.js";
 import {
-  claimsOn,
   holdsClaimInside,
+  isClaimed,
+  isClaimedMoreThanOnce,
   onClaimChange,
   type KeptPlace,
 } from "./claims.js";
@@ -57,11 +58,12 @@ export function adoptChildren(
   function adopt(child: HTMLElement) {
     // A let-go child adopted again starts from the offset it was left at.
     keptPlaces.delete(child);
-    adopted.set(child, attach(child, options));
+    adopted.set(child, attachParticleKeepingPlace(child, options));
   }
 
   // A let-go child stays where it was. It is no longer adopted by the time
-  // its release is heard, so that changes nothing.
+  // Adoption hears its own Claim on the child released, so that changes
+  // nothing.
   function letGo(child: HTMLElement, attachment: KeepingAttachment) {
     adopted.delete(child);
     keptPlaces.set(child, attachment.detach({ keepPlace: true }));
@@ -76,8 +78,8 @@ export function adoptChildren(
     const attachment = adopted.get(child);
     if (attachment) {
       // Adoption's own Claim is one; any other lets the child go.
-      if (claimsOn(child) > 1 || inside) letGo(child, attachment);
-    } else if (claimsOn(child) === 0 && !inside) {
+      if (isClaimedMoreThanOnce(child) || inside) letGo(child, attachment);
+    } else if (!isClaimed(child) && !inside) {
       adopt(child);
     }
   }
