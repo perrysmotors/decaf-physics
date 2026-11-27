@@ -430,3 +430,25 @@ test("an element released from watching is no longer looked at, while the rest s
 
   expect(second.live).toBe(false);
 });
+
+test("a particle claim made while Claims is deciding stops the adopting claim on its element writing at once", () => {
+  const [a] = nested(1);
+  const b = document.body.appendChild(document.createElement("div"));
+  adopt(a!, "a");
+  movers.get("a")!.move(12, 7);
+  let offset: { x: number; y: number } | undefined;
+
+  // b's whileFree runs while Claims is deciding, so a is let go only after.
+  const adopting = claimToAdopt(b, () => {
+    const strong = claimToMove(a!);
+    cleanups.push(() => strong.release());
+    offset = { ...strong.offset };
+    movers.get("a")!.move(30, 30);
+    return () => {};
+  });
+  cleanups.push(adopting.release);
+
+  expect(offset).toEqual({ x: 12, y: 7 });
+  expect(a!.style.translate).toBe("12px 7px");
+  expect(events).toEqual(["a free", "a let go"]);
+});

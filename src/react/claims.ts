@@ -164,20 +164,26 @@ function strongClaim(
 ): () => void {
   const claims = claimsOn(element);
   claims[kind] += 1;
-  index(element, claims);
+  // It lets go the adopting claim on the element whenever Claims gets to it,
+  // which may be later if Claims is deciding now. Its Mover stops at once, so
+  // a particle claim made now starts where that one left the element.
+  const [first] = claims.adopting;
+  first?.stopWriting?.();
+  if (first) first.stopWriting = undefined;
+  setAttributes(element, claims);
   changed(element);
   let released = false;
   return () => {
     if (released) return;
     released = true;
     claims[kind] -= 1;
-    index(element, claims);
+    setAttributes(element, claims);
     changed(element);
   };
 }
 
 // Sets an element's attributes from the claims it holds.
-function index(element: Element, claims: ClaimsOn) {
+function setAttributes(element: Element, claims: ClaimsOn) {
   const moved = claims.particle > 0 || claims.adopting.some((a) => a.live);
   element.toggleAttribute(PARTICLE_ATTRIBUTE, moved);
   element.toggleAttribute(ATTRACTOR_ATTRIBUTE, claims.attractor > 0);
@@ -225,7 +231,7 @@ function decide(element: Element) {
 function goLive(element: HTMLElement, claims: ClaimsOn, adopting: Adopting) {
   adopting.live = true;
   adopting.everLive = true;
-  index(element, claims);
+  setAttributes(element, claims);
   const writing = startWriting(element);
   adopting.stopWriting = writing.stop;
   const stop = adopting.whileFree(writing.mover);
@@ -239,7 +245,7 @@ function letGo(element: Element, claims: ClaimsOn, adopting: Adopting) {
   // First, so the element keeps the place it was let go in.
   adopting.stopWriting?.();
   adopting.stopWriting = undefined;
-  index(element, claims);
+  setAttributes(element, claims);
   const stop = adopting.stop;
   adopting.stop = undefined;
   stop?.();
