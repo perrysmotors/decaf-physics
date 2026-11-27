@@ -109,6 +109,8 @@ try {
             at: ${at},
             readout: document.querySelector(".readout")?.textContent,
             loopFrames,
+            // An internal attribute, not part of the package's interface:
+            // Claims sets it on an element while a particle moves it.
             first: [...document.querySelectorAll("[data-decaf-particle]")]
               .slice(0, 4)
               .map((element) => element.style.translate),
