@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { Particle, World } from "decaf-physics/react";
 import { act, StrictMode, type ReactNode } from "react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   element,
   fakeBrowser,
   mount,
+  rerender,
   translation,
   unmount,
 } from "./browser.js";
@@ -259,4 +260,37 @@ test("a particle that was fixed before it was held stays fixed after", () => {
 
   // Left where it was put: neither thrown nor falling.
   expect(translation(element("#a"))).toEqual({ x: 40, y: 0 });
+});
+
+test("renaming the World of a held particle lets it go without a throw, and the old World settles", () => {
+  browser.layout("[data-calm]", { x: 0, y: 0, width: 400, height: 300 });
+  const onSettle = vi.fn();
+  const scene = (world: string) => (
+    <>
+      <World data-world name="hero" onSettle={onSettle} />
+      <World data-calm name="calm" />
+      <Particle id="a" draggable world={world}>
+        a
+      </Particle>
+    </>
+  );
+  mount(scene("hero"));
+  browser.frame();
+
+  pointer(element("#a"), "pointerdown", 200, 150);
+  for (let x = 205; x <= 240; x += 5) {
+    pointer(element("#a"), "pointermove", x, 150);
+    browser.frame();
+  }
+  rerender(scene("calm"));
+  for (let i = 0; i < 60; i++) browser.frame();
+
+  // At its Home in the new World, not thrown on from where it was held.
+  expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
+  expect(onSettle).toHaveBeenCalled();
+  // Still draggable there.
+  pointer(element("#a"), "pointerdown", 200, 150);
+  pointer(element("#a"), "pointermove", 230, 150);
+  browser.frame();
+  expect(translation(element("#a"))).toEqual({ x: 30, y: 0 });
 });

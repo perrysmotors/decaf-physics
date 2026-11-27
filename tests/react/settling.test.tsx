@@ -86,16 +86,27 @@ describe("a settled World wakes", () => {
     more?: ReactNode;
     /** In place of the usual Particle a. */
     children?: ReactNode;
+    /** Beside the World, as for something joined by name. */
+    outside?: ReactNode;
   };
-  const scene = ({ world = {}, a = {}, more, children }: Setup = {}) => (
-    <World data-world onSettle={onSettle} onWake={onWake} {...world}>
-      {children ?? (
-        <Particle id="a" {...a}>
-          a
-        </Particle>
-      )}
-      {more}
-    </World>
+  const scene = ({
+    world = {},
+    a = {},
+    more,
+    children,
+    outside,
+  }: Setup = {}) => (
+    <>
+      <World data-world onSettle={onSettle} onWake={onWake} {...world}>
+        {children ?? (
+          <Particle id="a" {...a}>
+            a
+          </Particle>
+        )}
+        {more}
+      </World>
+      {outside}
+    </>
   );
   const press = (type: string) =>
     act(() => {
@@ -119,6 +130,14 @@ describe("a settled World wakes", () => {
     return <span ref={ref} />;
   }
   let removeAdded = () => {};
+  const named = (world: string): Setup => ({
+    world: { name: "hero" },
+    outside: (
+      <Particle id="b" world={world}>
+        b
+      </Particle>
+    ),
+  });
   const adopted = (mass: number) => ({
     world: { adopt: { mass } },
     children: <div id="a">a</div>,
@@ -192,6 +211,11 @@ describe("a settled World wakes", () => {
       name: "when a Force is removed",
       setup: { more: <WithForce /> },
       input: () => rerender(scene()),
+    },
+    {
+      name: "when a Particle's World name changes to it",
+      setup: named("elsewhere"),
+      input: () => rerender(scene(named("hero"))),
     },
     {
       name: "when the adopt options change",

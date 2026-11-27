@@ -1,5 +1,5 @@
 import type { Force } from "decaf-physics";
-import { joinWorld, keyForElementOrName } from "./registry.js";
+import { pointedAt } from "./registry.js";
 
 /**
  * Adds `force` to the World running for a World element, or for any element
@@ -14,6 +14,5 @@ export function addForce(
   elementOrName: Element | string,
   force: Force,
 ): () => void {
-  const key = keyForElementOrName(elementOrName);
-  return key ? joinWorld(key, (world) => world.addForce(force)) : () => {};
+  return pointedAt(elementOrName, (world) => world.addForce(force)).leave;
 }

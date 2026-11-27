@@ -105,6 +105,101 @@ describe("outside its World", () => {
     expect(getWorld("hero")!.particles).toHaveLength(1);
   });
 
+  test("a Particle joined by name moves to the World with its new name, arriving at its Home", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    browser.layout("[data-calm]", { x: 0, y: 0, width: 400, height: 300 });
+    const scene = (world: string) => (
+      <>
+        <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />
+        <World data-calm name="calm" />
+        <Particle id="b" world={world}>
+          b
+        </Particle>
+      </>
+    );
+    mount(scene("hero"));
+    frames(10);
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+
+    rerender(scene("calm"));
+    frames(10);
+
+    expect(getWorld("hero")!.particles).toHaveLength(0);
+    expect(getWorld("calm")!.particles).toHaveLength(1);
+    // Placed at its Home, with no speed carried over from the falling.
+    expect(translation(element("#b"))).toEqual({ x: 0, y: 0 });
+  });
+
+  test("a Particle whose World name is cleared leaves its World, back in its layout position", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    const scene = (world?: string) => (
+      <>
+        <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />
+        <Particle id="b" world={world}>
+          b
+        </Particle>
+      </>
+    );
+    mount(scene("hero"));
+    frames(10);
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+
+    // As Framer sends a World control left empty.
+    rerender(scene(undefined));
+    frames(10);
+
+    expect(getWorld("hero")!.particles).toHaveLength(0);
+    expect(element("#b").style.translate).toBe("");
+  });
+
+  test("an Attractor joined by name moves its pull to the World with its new name", () => {
+    browser.layout("[data-calm]", { x: 0, y: 0, width: 400, height: 300 });
+    browser.layout("#c", { x: 190, y: 140, width: 20, height: 20 });
+    const scene = (world: string) => (
+      <>
+        <Attractor id="target" world={world} strength={2000} radius={200} />
+        <World data-world name="hero">
+          <Particle id="a">a</Particle>
+        </World>
+        <World data-calm name="calm">
+          <Particle id="c">c</Particle>
+        </World>
+      </>
+    );
+    mount(scene("hero"));
+    const forces = getWorld("calm")!.forces.length;
+    frames(10);
+    expect(translation(element("#c"))).toEqual({ x: 0, y: 0 });
+
+    rerender(scene("calm"));
+    frames(10);
+
+    expect(getWorld("hero")!.forces).toHaveLength(forces);
+    expect(getWorld("calm")!.forces).toHaveLength(forces + 1);
+    expect(translation(element("#c")).x).toBeGreaterThan(1);
+  });
+
+  test("an ancestor World element still wins once the name changes", () => {
+    const scene = (world: string) => (
+      <>
+        <World name="elsewhere" />
+        <World name="other" />
+        <World data-world>
+          <Particle id="a" world={world}>
+            a
+          </Particle>
+        </World>
+      </>
+    );
+    mount(scene("elsewhere"));
+
+    rerender(scene("other"));
+
+    expect(getWorld(element("#a")!)!.particles).toHaveLength(1);
+    expect(getWorld("elsewhere")!.particles).toHaveLength(0);
+    expect(getWorld("other")!.particles).toHaveLength(0);
+  });
+
   test("an ancestor World element wins over a name", () => {
     mount(
       <>
