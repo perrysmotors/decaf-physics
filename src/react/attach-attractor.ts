@@ -69,8 +69,8 @@ export function attachAttractor(
     };
   }
 
-  // Held while the pull lasts, so adoption lets go of the element.
-  const held = claim(element, "attractor");
+  // Made for as long as the pull lasts, so adoption lets go of the element.
+  const attractorClaim = claim(element, "attractor");
   const member = memberOf(element, options.world, join);
 
   return {
@@ -81,7 +81,7 @@ export function attachAttractor(
     },
     detach() {
       member.leave();
-      held.release();
+      attractorClaim.release();
     },
   };
 }

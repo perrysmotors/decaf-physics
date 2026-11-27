@@ -683,3 +683,25 @@ test("a child removed from the Stage as the Attractor inside it is detached is n
   expect(a.hasAttribute("data-decaf-particle")).toBe(false);
   adoption();
 });
+
+test.each([
+  ["an Attractor", (el: HTMLElement) => attachAttractor(el, { strength: 0 })],
+  ["a Particle", (el: HTMLElement) => attachParticle(el, { fixed: true })],
+])(
+  "an element holding %s moved into an adopted child lets the child go",
+  async (_, attachTo) => {
+    const { world, a, adoption } = adoptOne();
+    const moved = document.createElement("span");
+    world.append(moved);
+    const own = attachTo(moved);
+    await act(async () => {});
+    expect(adoption.particles).toHaveLength(1);
+
+    await act(async () => a.append(moved));
+
+    expect(adoption.particles).toHaveLength(0);
+    expect(falls(a)).toBe(false);
+    adoption();
+    own.detach();
+  },
+);

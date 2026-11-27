@@ -19,9 +19,9 @@ const attributes: Record<ClaimKind, string> = {
   attractor: ATTRACTOR_ATTRIBUTE,
 };
 
-// How many Claims of each kind every element holds. Weakly held, so a
+// How many Claims of each kind every element holds. Weakly keyed, so a
 // Claim never keeps an element alive.
-const counts = new WeakMap<Element, Record<ClaimKind, number>>();
+const claimCounts = new WeakMap<Element, Record<ClaimKind, number>>();
 
 // Told about every Claim made or released, as it happens.
 const listeners = new Set<(element: Element) => void>();
@@ -33,17 +33,13 @@ function changed(element: Element) {
 
 /**
  * Makes a Claim of `kind` on `element`. Claims are counted: the element's
- * attribute for that kind is present while at least one is held.
+ * attribute for that kind is present while it holds at least one.
  */
 export function claim(element: Element, kind: ClaimKind): Claim {
-  let held = counts.get(element);
-  if (!held) {
-    held = { particle: 0, attractor: 0 };
-    counts.set(element, held);
-  }
-  const count = held;
-  count[kind] += 1;
-  if (count[kind] === 1) element.setAttribute(attributes[kind], "");
+  const counts = claimCounts.get(element) ?? { particle: 0, attractor: 0 };
+  claimCounts.set(element, counts);
+  counts[kind] += 1;
+  if (counts[kind] === 1) element.setAttribute(attributes[kind], "");
   changed(element);
 
   let released = false;
@@ -51,8 +47,8 @@ export function claim(element: Element, kind: ClaimKind): Claim {
     release() {
       if (released) return;
       released = true;
-      count[kind] -= 1;
-      if (count[kind] === 0) element.removeAttribute(attributes[kind]);
+      counts[kind] -= 1;
+      if (counts[kind] === 0) element.removeAttribute(attributes[kind]);
       changed(element);
     },
   };
@@ -62,7 +58,7 @@ export function claim(element: Element, kind: ClaimKind): Claim {
 export type ParticleClaim = {
   /** The offset in px the element is drawn at now, from its layout position. */
   readonly offset: { readonly x: number; readonly y: number };
-  /** Draws the element `x`, `y` px from its layout position, while held. */
+  /** Draws the element `x`, `y` px from its layout position, until released. */
   move(x: number, y: number): void;
   /**
    * Gives the Claim up, putting the element back in its layout position or,
@@ -90,7 +86,7 @@ export type KeptPlace = {
 export function claimToMove(element: HTMLElement): ParticleClaim {
   // Read before the Claim is made, which may let another go.
   const offset = offsetIn(element);
-  const held = claim(element, "particle");
+  const particleClaim = claim(element, "particle");
   let live = true;
 
   function move(x: number, y: number) {
@@ -114,7 +110,7 @@ export function claimToMove(element: HTMLElement): ParticleClaim {
       if (!keepPlace) move(0, 0);
       // Released before anyone is told, so the Claim writes nothing more.
       live = false;
-      held.release();
+      particleClaim.release();
       return kept;
     },
   };
@@ -122,8 +118,13 @@ export function claimToMove(element: HTMLElement): ParticleClaim {
 
 // Whether `element`, or something inside it, holds a particle Claim now.
 function movedInside(element: Element): boolean {
-  const selector = `[${PARTICLE_ATTRIBUTE}]`;
+  const selector = claimSelector("particle");
   return element.matches(selector) || element.querySelector(selector) !== null;
+}
+
+// Matches an element holding a Claim of any of `kinds`.
+function claimSelector(...kinds: ClaimKind[]): string {
+  return kinds.map((kind) => `[${attributes[kind]}]`).join(", ");
 }
 
 /**
@@ -150,17 +151,22 @@ export function onClaimChange(
   return () => listeners.delete(listener);
 }
 
-/** How many Claims, of either kind, `element` holds now. */
-export function claimsOn(element: Element): number {
-  const held = counts.get(element);
-  return held ? held.particle + held.attractor : 0;
+/** Whether `element` itself holds any Claim now. */
+export function isClaimed(element: Element): boolean {
+  return claimsOn(element) > 0;
+}
+
+/** Whether `element` itself holds more than one Claim now, of either kind. */
+export function isClaimedMoreThanOnce(element: Element): boolean {
+  return claimsOn(element) > 1;
+}
+
+function claimsOn(element: Element): number {
+  const counts = claimCounts.get(element);
+  return counts ? counts.particle + counts.attractor : 0;
 }
 
 /** Whether any element inside `element`, not counting itself, holds a Claim. */
 export function holdsClaimInside(element: Element): boolean {
-  return (
-    element.querySelector(
-      `[${PARTICLE_ATTRIBUTE}], [${ATTRACTOR_ATTRIBUTE}]`,
-    ) !== null
-  );
+  return element.querySelector(claimSelector("particle", "attractor")) !== null;
 }

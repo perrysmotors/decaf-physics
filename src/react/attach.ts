@@ -73,7 +73,7 @@ export function attachParticle(
   element: HTMLElement,
   options: AttachOptions = {},
 ): Attachment {
-  return attach(element, options);
+  return attachParticleKeepingPlace(element, options);
 }
 
 /** An attachment whose detach returns the place it left its element in. */
@@ -82,10 +82,11 @@ export type KeepingAttachment = Omit<Attachment, "detach"> & {
 };
 
 /**
- * `attachParticle`, for Adoption, which holds the place each child it lets
- * go was left in. Internal: it is not exported from the package.
+ * `attachParticle`, with a detach that returns the place it left the element
+ * in, for Adoption to put each child it lets go back from later. Internal:
+ * it is not exported from the package.
  */
-export function attach(
+export function attachParticleKeepingPlace(
   element: HTMLElement,
   options: AttachOptions = {},
 ): KeepingAttachment {
@@ -128,8 +129,8 @@ export function attach(
   function measure(worldElement: HTMLElement) {
     const box = boxIn(worldElement, element);
     // The box includes the offset the element is drawn at, so take it off.
-    const x = box.x - held.offset.x;
-    const y = box.y - held.offset.y;
+    const x = box.x - particleClaim.offset.x;
+    const y = box.y - particleClaim.offset.y;
     particle.x += x - home.x;
     particle.px += x - home.x;
     particle.y += y - home.y;
@@ -154,8 +155,8 @@ export function attach(
       measure(worldElement);
       // Where the element is shown, which is its Home unless it started
       // with an offset.
-      particle.x = particle.px = home.x + held.offset.x;
-      particle.y = particle.py = home.y + held.offset.y;
+      particle.x = particle.px = home.x + particleClaim.offset.x;
+      particle.y = particle.py = home.y + particleClaim.offset.y;
     },
     show(fraction, bounds) {
       // A fixed particle is not stepped, so its previous position says
@@ -172,13 +173,13 @@ export function attach(
       }
       // Rounded to a hundredth of a pixel, so an element that is not moving
       // is not written to at all.
-      held.move(
+      particleClaim.move(
         Math.round((x - home.x) * 100) / 100,
         Math.round((y - home.y) * 100) / 100,
       );
     },
     hide() {
-      held.move(0, 0);
+      particleClaim.move(0, 0);
     },
     get restless() {
       return wanderOptions.strength !== 0;
@@ -191,7 +192,7 @@ export function attach(
   apply();
   // The only writer of the element's `translate`, starting from the offset
   // already on it, as one an attachment that let the element go left there.
-  const held = claimToMove(element);
+  const particleClaim = claimToMove(element);
   const member = memberOf(element, options.world, (world) => {
     world.add(moved);
     return () => {
@@ -220,7 +221,7 @@ export function attach(
       dragging?.stop();
       dragging = undefined;
       // Released first, so leaving the World writes nothing.
-      const kept = held.release({ keepPlace });
+      const kept = particleClaim.release({ keepPlace });
       member.leave();
       return kept;
     },
