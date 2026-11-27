@@ -18,7 +18,7 @@ export type Dragging = {
 
 // How far, in screen px, the pointer must move before a press counts as a drag,
 // takes the pointer, and has the click that ends it swallowed.
-const CLICK_SLOP = 3;
+const DRAG_SLOP = 3;
 
 /**
  * Lets pointers pick up `particle` by pressing on `element`. `world` finds
@@ -123,11 +123,12 @@ export function startDragging(
       event.clientX - pressed.x,
       event.clientY - pressed.y,
     );
-    if (dragged || distance <= CLICK_SLOP) return;
+    if (dragged || distance <= DRAG_SLOP) return;
     dragged = true;
     // Keeps the pointer's events coming here if it leaves the element or
     // the window. Not before: a press released in place must end on what
-    // it pressed, as a tap there, which a captured pointer's would not.
+    // it pressed, as a tap there, which a captured pointer's release would
+    // not.
     element.setPointerCapture?.(event.pointerId);
   }
 

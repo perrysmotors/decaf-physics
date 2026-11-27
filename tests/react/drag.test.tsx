@@ -192,8 +192,9 @@ test("a tap inside a draggable particle ends on what was tapped, but a drag does
   particle.setPointerCapture = () => {
     captured = particle;
   };
-  // A tap gesture as Framer's: it counts if the press ends on its element.
-  function press(moveTo?: number) {
+  // Whether a press on the link, moved to `moveTo` if given, ends on the
+  // link: a tap gesture such as Framer's counts only if it does.
+  function endsOnLink(moveTo?: number) {
     captured = undefined;
     pointer(link, "pointerdown", 200, 150);
     if (moveTo !== undefined) {
@@ -205,8 +206,34 @@ test("a tap inside a draggable particle ends on what was tapped, but a drag does
     return link.contains(ended);
   }
 
-  expect(press()).toBe(true);
-  expect(press(240)).toBe(false);
+  expect(endsOnLink()).toBe(true);
+  expect(endsOnLink(240)).toBe(false);
+});
+
+test("a drag that leaves the particle's element is followed, and ends wherever it is released", () => {
+  mount(
+    <World data-world>
+      <Particle id="a" draggable>
+        a
+      </Particle>
+    </World>,
+  );
+  browser.frame();
+
+  pointer(element("#a"), "pointerdown", 200, 150);
+  // Off the element from the first move, before the drag takes the pointer.
+  for (const x of [202, 260, 300]) {
+    pointer(document.body, "pointermove", x, 150);
+    browser.frame();
+  }
+  for (let i = 0; i < 5; i++) browser.frame();
+  expect(translation(element("#a"))).toEqual({ x: 100, y: 0 });
+
+  pointer(document.body, "pointerup", 300, 150);
+  pointer(document.body, "pointermove", 350, 150);
+  for (let i = 0; i < 10; i++) browser.frame();
+  // Let go: the pointer no longer moves it.
+  expect(translation(element("#a"))).toEqual({ x: 100, y: 0 });
 });
 
 test("let go while moving, a particle is thrown in the direction it was moving", () => {
