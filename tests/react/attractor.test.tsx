@@ -186,6 +186,27 @@ describe("outside its World", () => {
     expect(translation(element("#b"))).toEqual({ x: 0, y: 100 });
   });
 
+  test("a Particle joined by name stays where it is in the World when its World resizes and moves at once", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    mount(
+      <>
+        <World data-world name="hero" />
+        <Particle id="b" world="hero">
+          b
+        </Particle>
+      </>,
+    );
+    frames(120);
+    const world = getWorld("hero")!;
+
+    // The World grows and is pushed 100 px down the page in one change.
+    browser.resize("[data-world]", { x: 0, y: 100, width: 400, height: 400 });
+    frames(2);
+
+    expect(world.particles[0]!.y).toBeCloseTo(50, 5);
+    expect(translation(element("#b"))).toEqual({ x: 0, y: 100 });
+  });
+
   test("a Particle whose World name is cleared leaves its World, back in its layout position", () => {
     browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
     const scene = (world?: string) => (

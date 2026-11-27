@@ -19,7 +19,7 @@ import {
 import { startLoop, type Loop } from "./loop.js";
 import { sizeOf } from "./measure.js";
 import { startPointer, type PointerSettings } from "./pointer.js";
-import { listWorld } from "./registry.js";
+import { checkUnlisted, listWorld } from "./registry.js";
 import { removeFrom } from "./remove-from.js";
 import { watchSettling, type WorldEvents } from "./settling.js";
 
@@ -57,10 +57,10 @@ export type MovedElement = {
    */
   placeWhereShown(worldElement: HTMLElement): void;
   /**
-   * Measures the element's Home again, leaving the particle where it is in
-   * the World, and says whether the Home moved. For an element outside the
-   * World element, which the page can move relative to the World without
-   * resizing either.
+   * Measures the element's Home and size again, leaving the particle where
+   * it is in the World, and says whether either changed. For an element
+   * outside the World element, which the page can move relative to the World,
+   * with or without resizing either.
    */
   rehome(worldElement: HTMLElement): boolean;
   /**
@@ -128,6 +128,9 @@ export function startWorld(
     ...events
   }: { still?: boolean; startInView?: boolean } & WorldEvents = {},
 ): RunningWorld {
+  // Checked before anything starts: a World refused here leaves no loop,
+  // observer or listener behind, since nothing could stop them.
+  checkUnlisted(element);
   // A fresh seed per mount: chosen here, in an effect, never during render.
   const engine = createWorld({ seed: Math.floor(Math.random() * 2 ** 32) });
   const settings: WorldSettings = {
@@ -136,8 +139,9 @@ export function startWorld(
   };
   const bounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
   const attachments = new Set<MovedElement>();
-  // How each attached element outside the World element stops being watched.
-  const outside = new Map<MovedElement, () => void>();
+  // Each attached element outside the World element, and how to stop
+  // watching its Home.
+  const stopWatchingOutside = new Map<MovedElement, () => void>();
 
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
@@ -183,7 +187,11 @@ export function startWorld(
     if (resized.has(element)) measureBounds();
     for (const attached of attachments) {
       if (resized.has(element) || resized.has(attached.element)) {
-        attached.measure(element);
+        // An element inside the World moves with its Home, as its layout in
+        // the World changed; one outside it stays where it is in the World,
+        // as it does when the page moves it.
+        if (stopWatchingOutside.has(attached)) attached.rehome(element);
+        else attached.measure(element);
       }
     }
     settling.wake();
@@ -230,7 +238,7 @@ export function startWorld(
       // can move it relative to the World without resizing anything, which
       // no observer hears of. Its Home is looked at on every frame.
       if (!element.contains(attached.element)) {
-        outside.set(
+        stopWatchingOutside.set(
           attached,
           running.watch(() => {
             if (attached.rehome(element)) settling.wake();
@@ -243,8 +251,8 @@ export function startWorld(
       if (!attachments.delete(attached)) return;
       removeFrom(engine.particles, attached.particle);
       resizes.unobserve(attached.element);
-      outside.get(attached)?.();
-      outside.delete(attached);
+      stopWatchingOutside.get(attached)?.();
+      stopWatchingOutside.delete(attached);
       attached.hide();
       // Others may now have room to move; but a World stopping stays asleep.
       if (!stopped) settling.wake();

@@ -121,28 +121,30 @@ export function attachParticleKeepingPlace(
     }
   }
 
-  // Where the element's Home is in the World, and the box it is drawn in.
-  function homeIn(worldElement: HTMLElement) {
+  // Where the element's Home is in the World, and the radius its size gives.
+  function measureIn(worldElement: HTMLElement) {
     const box = boxIn(worldElement, element);
-    // The box includes the offset the element is drawn at, so take it off.
     return {
-      box,
-      x: box.x - particleClaim.offset.x,
-      y: box.y - particleClaim.offset.y,
+      // The box includes the offset the element is drawn at, so take it off.
+      at: {
+        x: box.x - particleClaim.offset.x,
+        y: box.y - particleClaim.offset.y,
+      },
+      radius: Math.max(box.width, box.height) / 2,
     };
   }
 
   // Measures the element's Home and size again, moving the particle by as
   // much as its Home moved, so it keeps its offset from it.
   function measure(worldElement: HTMLElement) {
-    const { box, x, y } = homeIn(worldElement);
-    particle.x += x - home.x;
-    particle.px += x - home.x;
-    particle.y += y - home.y;
-    particle.py += y - home.y;
-    home.x = x;
-    home.y = y;
-    automaticRadius = Math.max(box.width, box.height) / 2;
+    const { at, radius } = measureIn(worldElement);
+    particle.x += at.x - home.x;
+    particle.px += at.x - home.x;
+    particle.y += at.y - home.y;
+    particle.py += at.y - home.y;
+    home.x = at.x;
+    home.y = at.y;
+    automaticRadius = radius;
     apply();
   }
 
@@ -164,14 +166,20 @@ export function attachParticleKeepingPlace(
       particle.y = particle.py = home.y + particleClaim.offset.y;
     },
     rehome(worldElement) {
-      const { x, y } = homeIn(worldElement);
-      // A hundredth of a pixel, as finely as `show` writes, is no move.
-      if (Math.abs(x - home.x) < 0.01 && Math.abs(y - home.y) < 0.01) {
-        return false;
+      const { at, radius } = measureIn(worldElement);
+      // Less than `show` would draw is no move.
+      const moved =
+        toHundredths(at.x - home.x) !== 0 || toHundredths(at.y - home.y) !== 0;
+      const resized = radius !== automaticRadius;
+      if (moved) {
+        home.x = at.x;
+        home.y = at.y;
       }
-      home.x = x;
-      home.y = y;
-      return true;
+      if (resized) {
+        automaticRadius = radius;
+        apply();
+      }
+      return moved || resized;
     },
     show(fraction, bounds) {
       // A fixed particle is not stepped, so its previous position says
@@ -188,10 +196,7 @@ export function attachParticleKeepingPlace(
       }
       // Rounded to a hundredth of a pixel, so an element that is not moving
       // is not written to at all.
-      particleClaim.move(
-        Math.round((x - home.x) * 100) / 100,
-        Math.round((y - home.y) * 100) / 100,
-      );
+      particleClaim.move(toHundredths(x - home.x), toHundredths(y - home.y));
     },
     hide() {
       particleClaim.move(0, 0);
@@ -240,6 +245,14 @@ export function attachParticleKeepingPlace(
       return kept;
     },
   };
+}
+
+/**
+ * `value` rounded to a hundredth of a pixel: as finely as an element's
+ * offset is written, and so the smallest change worth noticing.
+ */
+function toHundredths(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 /** Clamps `value` to `min`–`max`, unless the range is empty. */
