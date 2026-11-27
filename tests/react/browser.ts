@@ -98,7 +98,8 @@ export function fakeBrowser() {
 
   // Layout boxes, found by CSS selector so they can be given before React
   // has rendered anything. As in a browser, an element's box on screen
-  // includes any `translate` written on it, and the whole page can be scaled
+  // includes any `translate` written on it or on the elements it sits
+  // inside, and the whole page can be scaled
   // by a CSS transform from the viewport's top-left corner, as a zoomed
   // editor canvas is. `offsetWidth` and `offsetHeight` stay in the element's
   // own pixels, rounded to whole ones.
@@ -114,7 +115,17 @@ export function fakeBrowser() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
       const box = laidOut(this);
-      const { x: dx, y: dy } = translation(this);
+      let dx = 0;
+      let dy = 0;
+      for (
+        let at: Element | null = this as HTMLElement;
+        at;
+        at = at.parentElement
+      ) {
+        const { x, y } = translation(at);
+        dx += x;
+        dy += y;
+      }
       return DOMRect.fromRect({
         x: (box.x + dx) * pageScale,
         y: (box.y + dy) * pageScale,

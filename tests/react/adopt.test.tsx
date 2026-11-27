@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   adoptChildren,
+  attachAttractor,
   attachParticle,
   getWorld,
   Particle,
@@ -303,4 +304,138 @@ test("adopted children use the World's default particle options", () => {
 
   expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
   expect(element("#a")!.hasAttribute("data-decaf-particle")).toBe(true);
+});
+
+test("a child with an Attractor attached inside it is let go where it is", async () => {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  mount(
+    <World data-world adopt gravity={{ x: 0, y: 1000 }}>
+      <div id="a">
+        <span id="inner">a</span>
+      </div>
+    </World>,
+  );
+  for (let i = 0; i < 10; i++) browser.frame();
+  const a = element("#a") as HTMLElement;
+  const fallen = a.style.translate;
+  expect(translation(a).y).toBeGreaterThan(5);
+
+  const attractor = attachAttractor(element("#inner") as HTMLElement, {
+    strength: 2000,
+    radius: 200,
+  });
+  await act(async () => {});
+  for (let i = 0; i < 10; i++) browser.frame();
+
+  expect(a.style.translate).toBe(fallen);
+  expect(a.hasAttribute("data-decaf-particle")).toBe(false);
+  attractor.detach();
+});
+
+test("a child with a Particle attached inside it is let go where it is, the Particle drawn where it is", async () => {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  mount(
+    <World data-world adopt gravity={{ x: 0, y: 1000 }}>
+      <div id="a">
+        <span id="inner">a</span>
+      </div>
+    </World>,
+  );
+  for (let i = 0; i < 10; i++) browser.frame();
+  const a = element("#a") as HTMLElement;
+  const fallen = a.style.translate;
+
+  const inner = element("#inner") as HTMLElement;
+  const own = attachParticle(inner, { fixed: true });
+  await act(async () => {});
+  for (let i = 0; i < 10; i++) browser.frame();
+
+  expect(a.style.translate).toBe(fallen);
+  // Its box on screen is centred on its particle.
+  const box = inner.getBoundingClientRect();
+  expect(box.x + box.width / 2).toBeCloseTo(own.particle.x, 2);
+  expect(box.y + box.height / 2).toBeCloseTo(own.particle.y, 2);
+  own.detach();
+});
+
+test("a child attached on its own after falling carries on from where it was", async () => {
+  mount(
+    <World data-world adopt gravity={{ x: 0, y: 1000 }}>
+      <div id="a">a</div>
+    </World>,
+  );
+  for (let i = 0; i < 10; i++) browser.frame();
+  const a = element("#a") as HTMLElement;
+  const fallen = translation(a);
+
+  const own = attachParticle(a, { fixed: true });
+  await act(async () => {});
+  for (let i = 0; i < 10; i++) browser.frame();
+  // Held by its own fixed particle where it was: no jump, no doubled offset.
+  expect(translation(a)).toEqual(fallen);
+  expect(a.hasAttribute("data-decaf-particle")).toBe(true);
+
+  // Then it moves on from there under its own settings.
+  act(() => own.update({}));
+  for (let i = 0; i < 10; i++) browser.frame();
+  expect(translation(a).y).toBeGreaterThan(fallen.y);
+  own.detach();
+});
+
+test("stopping adoption puts back the children it let go, except one attached itself", async () => {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  const scene = (adopt: boolean) => (
+    <World data-world adopt={adopt} gravity={{ x: 0, y: 1000 }}>
+      <div id="a">
+        <span id="inner">a</span>
+      </div>
+      <div id="b">b</div>
+    </World>
+  );
+  mount(scene(true));
+  for (let i = 0; i < 10; i++) browser.frame();
+  const a = element("#a") as HTMLElement;
+  const b = element("#b") as HTMLElement;
+  const attractor = attachAttractor(element("#inner") as HTMLElement, {
+    strength: 0,
+  });
+  const own = attachParticle(b, { fixed: true });
+  await act(async () => {});
+  const held = b.style.translate;
+  expect(a.style.translate).not.toBe("");
+  expect(held).not.toBe("");
+
+  await rerenderAndObserve(scene(false));
+
+  expect(a.style.translate).toBe("");
+  expect(b.style.translate).toBe(held);
+  attractor.detach();
+  own.detach();
+});
+
+test("stopping adoption leaves a let-go child where it is while a Particle inside it stays", async () => {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  const scene = (adopt: boolean) => (
+    <World data-world adopt={adopt} gravity={{ x: 0, y: 1000 }}>
+      <div id="a">
+        <span id="inner">a</span>
+      </div>
+    </World>
+  );
+  mount(scene(true));
+  for (let i = 0; i < 10; i++) browser.frame();
+  const a = element("#a") as HTMLElement;
+  const fallen = a.style.translate;
+  const inner = element("#inner") as HTMLElement;
+  const own = attachParticle(inner, { fixed: true });
+  await act(async () => {});
+
+  await rerenderAndObserve(scene(false));
+  for (let i = 0; i < 10; i++) browser.frame();
+
+  // The inner Particle's Home was measured with the child's offset on.
+  expect(a.style.translate).toBe(fallen);
+  const box = inner.getBoundingClientRect();
+  expect(box.y + box.height / 2).toBeCloseTo(own.particle.y, 2);
+  own.detach();
 });

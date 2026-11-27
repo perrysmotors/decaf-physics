@@ -12,7 +12,7 @@ export type {
 export { addForce } from "./add-force.js";
 export { getWorld } from "./get-world.js";
 export { attachParticle } from "./attach.js";
-export type { AttachOptions, Attachment } from "./attach.js";
+export type { AttachOptions, Attachment, DetachOptions } from "./attach.js";
 export { adoptChildren } from "./adopt.js";
 export type { Adoption } from "./adopt.js";
 export type { Edges } from "./running-world.js";
