@@ -70,6 +70,10 @@ _Avoid_: Container, stage
 The link that makes one DOM element a particle: the element is measured, a particle is created for it, and the element then follows the particle.
 _Avoid_: Binding, registration
 
+**Claim**:
+What an attachment or an attractor holds on its element while it lasts. A particle's claim is what lets it move the element; an attractor's claim only says the element pulls. An element may hold several claims, and a child with any claim on or inside it is not free for adoption.
+_Avoid_: Mark, lock, hold (reserved for dragging)
+
 **Wrapper**:
 The element an attachment moves. The designer's content sits inside it, untouched.
 
