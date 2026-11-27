@@ -34,7 +34,9 @@ export type Adoption = {
  * adopted element is moved itself. A child that is, or contains, an element
  * already attached, or an Attractor, is skipped and keeps its own settings.
  * One that comes to hold either later is let go where it is, keeping its
- * `translate`, until adoption stops.
+ * `translate`. A child that no longer is or holds either, whenever that
+ * happens, is adopted with the current options, starting where it is and not
+ * moving.
  *
  * Call it from an effect, never during render. Returns a cleanup that
  * detaches every adopted child and stops watching, and that also carries
@@ -54,6 +56,8 @@ export function adoptChildren(
     // An Attractor pulls; it is never a particle itself, nor is a child
     // holding one, as Framer's container round a component instance is.
     if (isOrHolds(child, ATTRACTOR_ATTRIBUTE)) return;
+    // A let-go child adopted again starts from the offset it kept.
+    letGoChildren.delete(child);
     adopted.set(child, attachParticle(child, options));
   }
 
@@ -92,7 +96,19 @@ export function adoptChildren(
     }
   }
 
+  // The direct child of the container that is or holds `node`, if any.
+  function directChild(node: Node): Element | null {
+    let current: Node | null = node;
+    while (current && current.parentNode !== container) {
+      current = current.parentNode;
+    }
+    return current as Element | null;
+  }
+
   const observer = new MutationObserver((records) => {
+    // Children that may have lost their last mark. The records only say
+    // where to look; whether to adopt is read from the page as it is now.
+    const affected = new Set<Element>();
     for (const record of records) {
       record.removedNodes.forEach(remove);
       record.addedNodes.forEach((node) => {
@@ -102,8 +118,16 @@ export function adoptChildren(
       const attribute = record.attributeName;
       if (attribute && target.hasAttribute(attribute)) {
         letGoHolding(target, attribute);
+      } else if (
+        attribute ||
+        (target !== container && record.removedNodes.length > 0)
+      ) {
+        // A mark taken off, or a node removed from inside a child.
+        const child = directChild(target);
+        if (child) affected.add(child);
       }
     }
+    for (const child of affected) adopt(child);
     // Drops the marks adoption itself just wrote or removed.
     observer.takeRecords();
   });

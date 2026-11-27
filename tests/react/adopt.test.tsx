@@ -3,6 +3,7 @@ import {
   adoptChildren,
   attachAttractor,
   attachParticle,
+  Attractor,
   getWorld,
   Particle,
   World,
@@ -438,4 +439,215 @@ test("stopping adoption leaves a let-go child where it is while a Particle insid
   const box = inner.getBoundingClientRect();
   expect(box.y + box.height / 2).toBeCloseTo(own.particle.y, 2);
   own.detach();
+});
+
+// Adopts a child `#a` holding `#inner`, through `adoptChildren` itself.
+function adoptOne() {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  mount(<World data-world gravity={{ x: 0, y: 1000 }} />);
+  const world = element("[data-world]") as HTMLElement;
+  const a = document.createElement("div");
+  a.id = "a";
+  const inner = document.createElement("span");
+  inner.id = "inner";
+  a.append(inner);
+  world.append(a);
+  const adoption = adoptChildren(world, {});
+  return { world, a, inner, adoption };
+}
+
+// Runs ten frames under gravity and says whether `child` moved down.
+function falls(child: Element) {
+  const before = translation(child).y;
+  for (let i = 0; i < 10; i++) browser.frame();
+  return translation(child).y > before + 1;
+}
+
+test("a let-go child is adopted again when the Attractor inside it is detached", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const attractor = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+  expect(adoption.particles).toHaveLength(0);
+
+  await act(async () => attractor.detach());
+
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
+test("a let-go child is adopted again when the Attractor inside it is detached and removed", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const attractor = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+
+  await act(async () => {
+    attractor.detach();
+    inner.remove();
+  });
+
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
+test("a let-go child is adopted again when the Particle inside it is detached", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const own = attachParticle(inner, { fixed: true });
+  await act(async () => {});
+  expect(adoption.particles).toHaveLength(0);
+
+  await act(async () => own.detach());
+
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
+test("a child holding two Attractors stays let go until both are detached", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const other = document.createElement("span");
+  a.append(other);
+  const first = attachAttractor(inner, { strength: 0 });
+  const second = attachAttractor(other, { strength: 0 });
+  await act(async () => {});
+
+  await act(async () => first.detach());
+  expect(adoption.particles).toHaveLength(0);
+  expect(falls(a)).toBe(false);
+
+  await act(async () => second.detach());
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
+test("a child that held a Particle when adoption started is adopted once it is detached", async () => {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  mount(<World data-world gravity={{ x: 0, y: 1000 }} />);
+  const world = element("[data-world]") as HTMLElement;
+  const a = document.createElement("div");
+  a.id = "a";
+  const inner = document.createElement("span");
+  inner.id = "inner";
+  a.append(inner);
+  world.append(a);
+  const own = attachParticle(inner, { fixed: true });
+  const adoption = adoptChildren(world, {});
+  expect(adoption.particles).toHaveLength(0);
+
+  await act(async () => own.detach());
+
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
+test("a direct child that was a Particle itself is adopted once it is detached", async () => {
+  mount(<World data-world gravity={{ x: 0, y: 1000 }} />);
+  const world = element("[data-world]") as HTMLElement;
+  const a = document.createElement("div");
+  a.id = "a";
+  world.append(a);
+  const own = attachParticle(a, { fixed: true });
+  const adoption = adoptChildren(world, {});
+  expect(adoption.particles).toHaveLength(0);
+
+  await act(async () => own.detach());
+
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
+test("options given while a child was let go apply when it is adopted again", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const attractor = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+
+  act(() => adoption.update({ fixed: true }));
+  await act(async () => attractor.detach());
+
+  expect(adoption.particles).toHaveLength(1);
+  expect(adoption.particles[0]!.fixed).toBe(true);
+  expect(falls(a)).toBe(false);
+  adoption();
+});
+
+test("toggling an Attractor inside a child lets it go and takes it back each time", async () => {
+  const { a, inner, adoption } = adoptOne();
+  for (let round = 0; round < 3; round++) {
+    const attractor = attachAttractor(inner, { strength: 0 });
+    await act(async () => {});
+    expect(adoption.particles).toHaveLength(0);
+    await act(async () => attractor.detach());
+    expect(adoption.particles).toHaveLength(1);
+  }
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
+test("an Attractor detached and another attached in the same change leaves the child let go", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const attractor = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+
+  let replacement: ReturnType<typeof attachAttractor> | undefined;
+  await act(async () => {
+    attractor.detach();
+    replacement = attachAttractor(inner, { strength: 0 });
+  });
+
+  expect(adoption.particles).toHaveLength(0);
+  expect(falls(a)).toBe(false);
+  adoption();
+  replacement!.detach();
+});
+
+test("a stopped adoption adopts nothing when an Attractor inside a child is detached", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const attractor = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+  adoption();
+
+  await act(async () => attractor.detach());
+
+  expect(adoption.particles).toHaveLength(0);
+  expect(a.hasAttribute("data-decaf-particle")).toBe(false);
+  expect(falls(a)).toBe(false);
+});
+
+test("under StrictMode, a child holding an Attractor is never a particle", async () => {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  mount(
+    <StrictMode>
+      <World data-world adopt gravity={{ x: 0, y: 1000 }}>
+        <div id="a">
+          <Attractor id="inner" strength={0} />
+        </div>
+      </World>
+    </StrictMode>,
+  );
+  await act(async () => {});
+
+  for (let i = 0; i < 10; i++) browser.frame();
+
+  expect(element("#a")!.hasAttribute("data-decaf-particle")).toBe(false);
+  expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
+});
+
+test("a child removed from the Stage as the Attractor inside it is detached is not adopted", async () => {
+  const { world, a, inner, adoption } = adoptOne();
+  const attractor = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+
+  await act(async () => {
+    attractor.detach();
+    a.remove();
+  });
+
+  expect(adoption.particles).toHaveLength(0);
+  expect(getWorld(world)!.particles).toHaveLength(0);
+  expect(a.hasAttribute("data-decaf-particle")).toBe(false);
+  adoption();
 });
