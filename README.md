@@ -143,7 +143,7 @@ type Attachment = {
 };
 ```
 
-The function `Particle` and adoption are built on, for code that is not a component. It makes `element` a particle in the World element it sits inside, or in the World named by `options.world`. The World need not be running yet: the element joins it once it starts. From then on the loop moves the element by writing its `translate`. An inline `translate` already on the element when it attaches is taken as where the particle starts, still, and is left out of its Home, so a tether pulls it back to its layout position. A `translate` from a stylesheet stays part of Home.
+The function `Particle` and adoption are built on, for code that is not a component. It makes `element` a particle in the World element it sits inside, or in the World named by `options.world`. The World need not be running yet: the element joins it once it starts. From then on the loop moves the element by writing its `translate`. An inline `translate` already on the element when it attaches is taken as where the particle starts, still, and is left out of its Home, so a tether pulls it back to its layout position. A `translate` from a stylesheet stays part of Home. Two particle attachments on one element at once are not supported, except as adoption lets a child go.
 
 `particle` is the engine particle the element follows (a `Particle` from `decaf-physics`, not the component), for a Spring or Constraint of your own. `update` replaces all the options: anything left out goes back to its default. `detach` ends the attachment and puts the element back in its layout position; with `keepPlace: true` it leaves the element's `translate`, so it stays where it is. Call `attachParticle` from an effect or event handler, never during render.
 

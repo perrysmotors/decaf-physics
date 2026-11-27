@@ -4,15 +4,15 @@
 
 import type { Particle } from "decaf-physics";
 import {
-  attachParticle,
+  attach,
   type AttachOptions,
-  type Attachment,
+  type KeepingAttachment,
 } from "./attach.js";
 import {
   claimsOn,
   holdsClaimInside,
   onClaimChange,
-  PARTICLE_ATTRIBUTE,
+  type KeptPlace,
 } from "./claims.js";
 
 /** What `adoptChildren` returns: call it to stop adopting. */
@@ -50,21 +50,21 @@ export function adoptChildren(
   container: HTMLElement,
   options: AttachOptions = {},
 ): Adoption {
-  const adopted = new Map<HTMLElement, Attachment>();
-  // Children let go where they were, keeping the offset adoption gave them.
-  const letGoChildren = new Set<HTMLElement>();
+  const adopted = new Map<HTMLElement, KeepingAttachment>();
+  // The place each child let go was left in, to put it back in later.
+  const keptPlaces = new Map<HTMLElement, KeptPlace>();
 
   function adopt(child: HTMLElement) {
-    // A let-go child adopted again starts from the offset it kept.
-    letGoChildren.delete(child);
-    adopted.set(child, attachParticle(child, options));
+    // A let-go child adopted again starts from the offset it was left at.
+    keptPlaces.delete(child);
+    adopted.set(child, attach(child, options));
   }
 
-  // A let-go child stays where it was, its offset kept.
-  function letGo(child: HTMLElement, attachment: Attachment) {
+  // A let-go child stays where it was. It is no longer adopted by the time
+  // its release is heard, so that changes nothing.
+  function letGo(child: HTMLElement, attachment: KeepingAttachment) {
     adopted.delete(child);
-    letGoChildren.add(child);
-    attachment.detach({ keepPlace: true });
+    keptPlaces.set(child, attachment.detach({ keepPlace: true }));
   }
 
   // Decided from the page as it is now, never from who made a Claim. An
@@ -85,7 +85,8 @@ export function adoptChildren(
   // A child removed from the container goes back to its layout position.
   function remove(child: Node) {
     if (!(child instanceof HTMLElement)) return;
-    if (letGoChildren.delete(child)) putBack(child);
+    keptPlaces.get(child)?.putBack();
+    keptPlaces.delete(child);
     const attachment = adopted.get(child);
     if (!attachment) return;
     adopted.delete(child);
@@ -134,8 +135,8 @@ export function adoptChildren(
     observer.disconnect();
     for (const attachment of adopted.values()) attachment.detach();
     adopted.clear();
-    for (const child of letGoChildren) putBack(child);
-    letGoChildren.clear();
+    for (const kept of keptPlaces.values()) kept.putBack();
+    keptPlaces.clear();
   }
 
   const adoption = Object.assign(stop, {
@@ -148,14 +149,4 @@ export function adoptChildren(
   return Object.defineProperty(adoption, "particles", {
     get: () => [...adopted.values()].map(({ particle }) => particle),
   }) as Adoption;
-}
-
-// Clears the offset a let-go child kept, unless the child is or holds an
-// element attached now: its `translate` then belongs to its own particle, or
-// a particle inside it measured its Home with that offset on.
-function putBack(child: HTMLElement) {
-  const selector = `[${PARTICLE_ATTRIBUTE}]`;
-  if (!child.matches(selector) && !child.querySelector(selector)) {
-    child.style.translate = "";
-  }
 }

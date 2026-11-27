@@ -58,6 +58,87 @@ export function claim(element: Element, kind: ClaimKind): Claim {
   };
 }
 
+/** A particle's Claim: the only thing that writes its element's `translate`. */
+export type ParticleClaim = {
+  /** The offset in px the element is drawn at now, from its layout position. */
+  readonly offset: { readonly x: number; readonly y: number };
+  /** Draws the element `x`, `y` px from its layout position, while held. */
+  move(x: number, y: number): void;
+  /**
+   * Gives the Claim up, putting the element back in its layout position or,
+   * with `keepPlace`, leaving it where it is. Either way it returns the place
+   * the element was left in. Safe to call more than once.
+   */
+  release(options?: { keepPlace?: boolean }): KeptPlace;
+};
+
+/** Where a released particle Claim left its element. */
+export type KeptPlace = {
+  /**
+   * Puts the element back in its layout position, unless it, or something
+   * inside it, has a particle Claim now: its `translate` then belongs to
+   * that particle, or a particle inside it measured its Home with it on.
+   */
+  putBack(): void;
+};
+
+/**
+ * Makes a particle Claim on `element`, which moves it by writing its CSS
+ * `translate`. The Claim starts from the offset already on the element, an
+ * inline `translate` in px, so an element let go where it was stays there.
+ */
+export function claimToMove(element: HTMLElement): ParticleClaim {
+  // Read before the Claim is made, which may let another go.
+  const offset = offsetIn(element);
+  const held = claim(element, "particle");
+  let live = true;
+
+  function move(x: number, y: number) {
+    if (!live || (x === offset.x && y === offset.y)) return;
+    offset.x = x;
+    offset.y = y;
+    element.style.translate = x === 0 && y === 0 ? "" : `${x}px ${y}px`;
+  }
+
+  const kept: KeptPlace = {
+    putBack() {
+      if (!movedInside(element)) element.style.translate = "";
+    },
+  };
+
+  return {
+    offset,
+    move,
+    release({ keepPlace = false } = {}) {
+      if (!live) return kept;
+      if (!keepPlace) move(0, 0);
+      // Released before anyone is told, so the Claim writes nothing more.
+      live = false;
+      held.release();
+      return kept;
+    },
+  };
+}
+
+// Whether `element`, or something inside it, holds a particle Claim now.
+function movedInside(element: Element): boolean {
+  const selector = `[${PARTICLE_ATTRIBUTE}]`;
+  return element.matches(selector) || element.querySelector(selector) !== null;
+}
+
+/**
+ * The offset in px an element's inline `translate` holds, or none. A
+ * `translate` from a stylesheet is not read: it stays part of Home.
+ */
+function offsetIn(element: HTMLElement): { x: number; y: number } {
+  const parts = element.style.translate.split(" ").filter(Boolean);
+  if (parts.length === 0 || !parts.every((part) => part.endsWith("px"))) {
+    return { x: 0, y: 0 };
+  }
+  const [x = 0, y = 0] = parts.map((part) => parseFloat(part));
+  return { x, y };
+}
+
 /**
  * Calls `listener` with the element, synchronously, each time a Claim on it
  * is made or released. Returns a function that stops it.
