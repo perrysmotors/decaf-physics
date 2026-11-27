@@ -3,7 +3,12 @@ export type { WorldProps } from "./World.js";
 export { Particle } from "./Particle.js";
 export type { ParticleProps } from "./Particle.js";
 export { Attractor } from "./Attractor.js";
-export type { AttractorOptions, AttractorProps } from "./Attractor.js";
+export type { AttractorProps } from "./Attractor.js";
+export { attachAttractor } from "./attach-attractor.js";
+export type {
+  AttachedAttractor,
+  AttractorOptions,
+} from "./attach-attractor.js";
 export { addForce } from "./add-force.js";
 export { getWorld } from "./get-world.js";
 export { attachParticle } from "./attach.js";
