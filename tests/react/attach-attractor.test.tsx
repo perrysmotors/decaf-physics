@@ -102,7 +102,7 @@ test("adoption skips an element attached with attachAttractor", () => {
   const adoption = adoptChildren(world);
 
   expect(adoption.particles).toHaveLength(1);
-  expect(target.hasAttribute("data-decaf-particle")).toBe(false);
+  expect(getWorld(world)!.particles).toEqual(adoption.particles);
   adoption();
   attractor.detach();
 });
@@ -125,15 +125,16 @@ test("an element attached with attachAttractor just after it was added is let go
   });
 
   expect(adoption.particles).toHaveLength(0);
-  expect(holder.hasAttribute("data-decaf-particle")).toBe(false);
+  expect(getWorld(world)!.particles).toEqual([]);
   expect(holder.style.translate).toBe("");
   adoption();
   attractor!.detach();
 });
 
-test("a child attached with attachAttractor just after it was added is let go by adoption, keeping its mark", async () => {
+test("a child attached with attachAttractor just after it was added is let go by adoption, keeping its pull", async () => {
   mount(<World data-world />);
   const world = element("[data-world]") as HTMLElement;
+  const forces = getWorld(world)!.forces.length;
   const adoption = adoptChildren(world);
 
   const target = document.createElement("div");
@@ -145,22 +146,10 @@ test("a child attached with attachAttractor just after it was added is let go by
   });
 
   expect(adoption.particles).toHaveLength(0);
-  expect(target.hasAttribute("data-decaf-particle")).toBe(false);
-  expect(target.hasAttribute("data-decaf-attractor")).toBe(true);
+  expect(getWorld(world)!.particles).toEqual([]);
+  expect(getWorld(world)!.forces).toHaveLength(forces + 1);
   adoption();
+  expect(getWorld(world)!.forces).toHaveLength(forces + 1);
   attractor!.detach();
-  expect(target.hasAttribute("data-decaf-attractor")).toBe(false);
-});
-
-test("with two Attractors on one element, its attribute stays until the last is detached", () => {
-  const target = mountWorld();
-  const first = attachAttractor(target);
-  const second = attachAttractor(target);
-
-  first.detach();
-  first.detach();
-  expect(target.hasAttribute("data-decaf-attractor")).toBe(true);
-
-  second.detach();
-  expect(target.hasAttribute("data-decaf-attractor")).toBe(false);
+  expect(getWorld(world)!.forces).toHaveLength(forces);
 });

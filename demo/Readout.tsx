@@ -1,3 +1,4 @@
+import { getWorld } from "decaf-physics/react";
 import { useEffect, useState } from "react";
 
 // The particle count and the average time between animation frames, sampled
@@ -24,8 +25,11 @@ export function Readout() {
 
     const sample = setInterval(() => {
       setReading({
-        // Every attached element carries this attribute.
-        particles: document.querySelectorAll("[data-decaf-particle]").length,
+        // Every scene's World element carries the "world" class.
+        particles: [...document.querySelectorAll(".world")].reduce(
+          (count, world) => count + (getWorld(world)?.particles.length ?? 0),
+          0,
+        ),
         frameMs: frames ? total / frames : 0,
       });
       total = 0;

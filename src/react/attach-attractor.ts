@@ -2,7 +2,7 @@
 // and so can anything else that has an element: no React is needed.
 
 import { attract, type AttractOptions, type Force } from "decaf-physics";
-import { claim } from "./claims.js";
+import { claimToPull } from "./claims.js";
 import { boxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
 import type { RunningWorld } from "./running-world.js";
@@ -70,7 +70,7 @@ export function attachAttractor(
   }
 
   // Made for as long as the pull lasts, so adoption lets go of the element.
-  const attractorClaim = claim(element, "attractor");
+  const attractorClaim = claimToPull(element);
   const member = memberOf(element, options.world, join);
 
   return {
