@@ -10,7 +10,14 @@ import {
   type Attachment,
 } from "decaf-physics/react";
 import type { Particle as EngineParticle } from "decaf-physics";
-import { act, StrictMode, type ReactNode } from "react";
+import {
+  act,
+  StrictMode,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   element,
@@ -865,5 +872,48 @@ test.each([
     expect(heldAsEachJoined).toHaveLength(innerFirst ? 3 : 4);
     adoption();
     inner();
+  },
+);
+
+/** Adopts the children of `stage` from its own effect. */
+function AdoptsStage({ stage }: { stage: RefObject<HTMLDivElement | null> }) {
+  useEffect(() => adoptChildren(stage.current!, {}), [stage]);
+  return null;
+}
+
+test.each([
+  ["before", true],
+  ["after", false],
+])(
+  "under StrictMode, with the adopting effect %s the Attractor's in the tree, a child holding the Attractor is never a particle and its sibling is one",
+  async (_, adopterFirst) => {
+    browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+    function Scene() {
+      const stage = useRef<HTMLDivElement>(null);
+      const adopter = <AdoptsStage stage={stage} />;
+      return (
+        <World data-world gravity={{ x: 0, y: 1000 }}>
+          {adopterFirst && adopter}
+          <div ref={stage}>
+            <div id="a">
+              <Attractor id="inner" strength={0} />
+            </div>
+            <div id="b">b</div>
+          </div>
+          {!adopterFirst && adopter}
+        </World>
+      );
+    }
+    mount(
+      <StrictMode>
+        <Scene />
+      </StrictMode>,
+    );
+    await act(async () => {});
+
+    expect(getWorld(element("[data-world]")!)!.particles).toHaveLength(1);
+    expect(falls(element("#a")!)).toBe(false);
+    expect((element("#a") as HTMLElement).style.translate).toBe("");
+    expect(falls(element("#b")!)).toBe(true);
   },
 );
