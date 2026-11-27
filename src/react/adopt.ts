@@ -15,7 +15,8 @@ import { ATTRACTOR_ATTRIBUTE } from "./attach-attractor.js";
 export type Adoption = {
   /**
    * Detaches every adopted child and stops watching for more. Children it
-   * let go are put back in their layout positions too, unless attached now.
+   * let go are put back in their layout positions too, unless one is or holds
+   * an element attached now.
    */
   (): void;
   /**
@@ -132,10 +133,11 @@ export function adoptChildren(
   }) as Adoption;
 }
 
-// Clears the offset a let-go child kept, unless the child is attached now
-// and its `translate` belongs to its own particle.
+// Clears the offset a let-go child kept, unless the child is or holds an
+// element attached now: its `translate` then belongs to its own particle, or
+// a particle inside it measured its Home with that offset on.
 function putBack(child: HTMLElement) {
-  if (!child.hasAttribute(PARTICLE_ATTRIBUTE)) child.style.translate = "";
+  if (!isOrHolds(child, PARTICLE_ATTRIBUTE)) child.style.translate = "";
 }
 
 function isOrHolds(element: Element, attribute: string): boolean {

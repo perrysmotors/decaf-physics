@@ -412,3 +412,30 @@ test("stopping adoption puts back the children it let go, except one attached it
   attractor.detach();
   own.detach();
 });
+
+test("stopping adoption leaves a let-go child where it is while a Particle inside it stays", async () => {
+  browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
+  const scene = (adopt: boolean) => (
+    <World data-world adopt={adopt} gravity={{ x: 0, y: 1000 }}>
+      <div id="a">
+        <span id="inner">a</span>
+      </div>
+    </World>
+  );
+  mount(scene(true));
+  for (let i = 0; i < 10; i++) browser.frame();
+  const a = element("#a") as HTMLElement;
+  const fallen = a.style.translate;
+  const inner = element("#inner") as HTMLElement;
+  const own = attachParticle(inner, { fixed: true });
+  await act(async () => {});
+
+  await rerenderAndObserve(scene(false));
+  for (let i = 0; i < 10; i++) browser.frame();
+
+  // The inner Particle's Home was measured with the child's offset on.
+  expect(a.style.translate).toBe(fallen);
+  const box = inner.getBoundingClientRect();
+  expect(box.y + box.height / 2).toBeCloseTo(own.particle.y, 2);
+  own.detach();
+});
