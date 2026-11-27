@@ -8,7 +8,12 @@ import {
   type AttachOptions,
   type Attachment,
 } from "./attach.js";
-import { ATTRACTOR_ATTRIBUTE, PARTICLE_ATTRIBUTE } from "./claims.js";
+import {
+  claimsOn,
+  holdsClaimInside,
+  onClaimChange,
+  PARTICLE_ATTRIBUTE,
+} from "./claims.js";
 
 /** What `adoptChildren` returns: call it to stop adopting. */
 export type Adoption = {
@@ -33,9 +38,9 @@ export type Adoption = {
  * adopted element is moved itself. A child that is, or contains, an element
  * already attached, or an Attractor, is skipped and keeps its own settings.
  * One that comes to hold either later is let go where it is, keeping its
- * `translate`. A child that no longer is or holds either, whenever that
- * happens, is adopted with the current options, starting where it is and not
- * moving.
+ * `translate`, within the call that attached it. A child that no longer is
+ * or holds either, whenever that happens, is adopted with the current
+ * options, starting where it is and not moving.
  *
  * Call it from an effect, never during render. Returns a cleanup that
  * detaches every adopted child and stops watching, and that also carries
@@ -45,54 +50,46 @@ export function adoptChildren(
   container: HTMLElement,
   options: AttachOptions = {},
 ): Adoption {
-  const adopted = new Map<Element, Attachment>();
+  const adopted = new Map<HTMLElement, Attachment>();
   // Children let go where they were, keeping the offset adoption gave them.
   const letGoChildren = new Set<HTMLElement>();
 
-  function adopt(child: Element) {
-    if (!(child instanceof HTMLElement) || adopted.has(child)) return;
-    if (isOrHolds(child, PARTICLE_ATTRIBUTE)) return;
-    // An Attractor pulls; it is never a particle itself, nor is a child
-    // holding one, as Framer's container round a component instance is.
-    if (isOrHolds(child, ATTRACTOR_ATTRIBUTE)) return;
+  function adopt(child: HTMLElement) {
     // A let-go child adopted again starts from the offset it kept.
     letGoChildren.delete(child);
     adopted.set(child, attachParticle(child, options));
   }
 
-  // A child removed from the container goes back to its layout position.
-  function remove(child: Node) {
-    if (child instanceof HTMLElement && letGoChildren.delete(child)) {
-      putBack(child);
-    }
-    const attachment = adopted.get(child as Element);
-    if (!attachment) return;
-    adopted.delete(child as Element);
-    attachment.detach();
-  }
-
   // A let-go child stays where it was, its offset kept.
-  function letGo(child: HTMLElement) {
-    const attachment = adopted.get(child);
-    if (!attachment) return;
+  function letGo(child: HTMLElement, attachment: Attachment) {
     adopted.delete(child);
     letGoChildren.add(child);
     attachment.detach({ keepPlace: true });
   }
 
-  for (const child of container.children) adopt(child);
-
-  // Someone else marked an element on or inside an adopted child, as a
-  // Particle or Attractor added later does when its effect runs after this
-  // observer has seen it: adoption lets the child go, and puts back the mark
-  // that letting it go may have taken off.
-  function letGoHolding(marked: Element, attribute: string) {
-    for (const child of adopted.keys()) {
-      if (!child.contains(marked)) continue;
-      letGo(child as HTMLElement);
-      if (child === marked) marked.setAttribute(attribute, "");
-      return;
+  // Decided from the page as it is now, never from who made a Claim. An
+  // Attractor pulls; it is never a particle itself, nor is a child holding
+  // one, as Framer's container round a component instance is.
+  function decide(child: Element) {
+    if (!(child instanceof HTMLElement)) return;
+    const inside = holdsClaimInside(child);
+    const attachment = adopted.get(child);
+    if (attachment) {
+      // Adoption's own Claim is one; any other lets the child go.
+      if (claimsOn(child) > 1 || inside) letGo(child, attachment);
+    } else if (claimsOn(child) === 0 && !inside) {
+      adopt(child);
     }
+  }
+
+  // A child removed from the container goes back to its layout position.
+  function remove(child: Node) {
+    if (!(child instanceof HTMLElement)) return;
+    if (letGoChildren.delete(child)) putBack(child);
+    const attachment = adopted.get(child);
+    if (!attachment) return;
+    adopted.delete(child);
+    attachment.detach();
   }
 
   // The direct child of the container that is or holds `node`, if any.
@@ -104,39 +101,36 @@ export function adoptChildren(
     return current as Element | null;
   }
 
+  for (const child of container.children) decide(child);
+
+  // Told as each Claim is made or released, within the call that makes or
+  // releases it. Adoption's own attach is told before the child is recorded
+  // as adopted, when the child holds only that Claim, and changes nothing.
+  const stopHearing = onClaimChange((element) => {
+    const child = directChild(element);
+    if (child) decide(child);
+  });
+
   const observer = new MutationObserver((records) => {
-    // Children that may have lost their last mark. The records only say
-    // where to look; whether to adopt is read from the page as it is now.
+    // Children a node was removed from, which may have taken the last Claim
+    // inside them with it.
     const affected = new Set<Element>();
     for (const record of records) {
       record.removedNodes.forEach(remove);
       record.addedNodes.forEach((node) => {
-        if (node.parentNode === container) adopt(node as Element);
+        if (node.parentNode === container) decide(node as Element);
       });
-      const target = record.target as Element;
-      const attribute = record.attributeName;
-      if (attribute && target.hasAttribute(attribute)) {
-        letGoHolding(target, attribute);
-      } else if (
-        attribute ||
-        (target !== container && record.removedNodes.length > 0)
-      ) {
-        // A mark taken off, or a node removed from inside a child.
-        const child = directChild(target);
+      if (record.target !== container && record.removedNodes.length > 0) {
+        const child = directChild(record.target);
         if (child) affected.add(child);
       }
     }
-    for (const child of affected) adopt(child);
-    // Drops the marks adoption itself just wrote or removed.
-    observer.takeRecords();
+    for (const child of affected) decide(child);
   });
-  observer.observe(container, {
-    childList: true,
-    subtree: true,
-    attributeFilter: [PARTICLE_ATTRIBUTE, ATTRACTOR_ATTRIBUTE],
-  });
+  observer.observe(container, { childList: true, subtree: true });
 
   function stop() {
+    stopHearing();
     observer.disconnect();
     for (const attachment of adopted.values()) attachment.detach();
     adopted.clear();
@@ -160,10 +154,8 @@ export function adoptChildren(
 // element attached now: its `translate` then belongs to its own particle, or
 // a particle inside it measured its Home with that offset on.
 function putBack(child: HTMLElement) {
-  if (!isOrHolds(child, PARTICLE_ATTRIBUTE)) child.style.translate = "";
-}
-
-function isOrHolds(element: Element, attribute: string): boolean {
-  const selector = `[${attribute}]`;
-  return element.matches(selector) || element.querySelector(selector) !== null;
+  const selector = `[${PARTICLE_ATTRIBUTE}]`;
+  if (!child.matches(selector) && !child.querySelector(selector)) {
+    child.style.translate = "";
+  }
 }
