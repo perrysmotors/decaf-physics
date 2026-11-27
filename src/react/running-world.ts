@@ -51,8 +51,11 @@ export type MovedElement = {
    * element. The particle moves with its Home, keeping its offset from it.
    */
   measure(worldElement: HTMLElement): void;
-  /** Measures the element and puts the particle at its Home, not moving. */
-  placeAtHome(worldElement: HTMLElement): void;
+  /**
+   * Measures the element and puts the particle where the element is drawn,
+   * not moving: at its Home, unless it started with an inline offset.
+   */
+  placeWhereShown(worldElement: HTMLElement): void;
   /**
    * Moves the element to the particle, blending its last two positions, and
    * keeping it within `bounds` when given, as they are while bouncing.
@@ -213,7 +216,7 @@ export function startWorld(
     add(attached) {
       if (attachments.has(attached)) return;
       attachments.add(attached);
-      attached.placeAtHome(element);
+      attached.placeWhereShown(element);
       engine.particles.push(attached.particle);
       resizes.observe(attached.element);
       settling.wake();

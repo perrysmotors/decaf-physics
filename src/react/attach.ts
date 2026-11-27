@@ -44,8 +44,16 @@ export type Attachment = {
   readonly particle: Particle;
   /** Changes the existing particle's options in place. */
   update(options: AttachOptions): void;
-  /** Ends the attachment, putting the element back in its layout position. */
-  detach(): void;
+  /**
+   * Ends the attachment, putting the element back in its layout position,
+   * or, with `keepPlace`, leaving its `translate` so it stays where it is.
+   */
+  detach(options?: DetachOptions): void;
+};
+
+export type DetachOptions = {
+  /** Leaves the element's `translate` as it is, instead of clearing it. */
+  keepPlace?: boolean;
 };
 
 /** The attribute that marks an attached element. */
@@ -53,9 +61,12 @@ export const PARTICLE_ATTRIBUTE = "data-decaf-particle";
 
 /**
  * Makes `element` a particle in the World it sits inside. The element is
- * measured relative to the World element, a particle is created at its Home,
- * and from then on the World's loop moves the element by writing its CSS
- * `translate`, which nothing else should set.
+ * measured relative to the World element, a particle is created where it is
+ * drawn, and from then on the World's loop moves the element by writing its
+ * CSS `translate`. Nothing else sets `translate` while a particle is
+ * attached; an inline one already there when it attaches is taken as its
+ * offset, so the particle starts there, still, with that offset left out of
+ * its Home.
  *
  * Call it from an effect, never during render. The World need not be running
  * yet: the element joins it once it starts.
@@ -69,8 +80,10 @@ export function attachParticle(
   // Half the element's larger side, used unless a radius is given.
   let automaticRadius = 0;
   const home = { x: 0, y: 0 };
-  // The offset last written to `translate`.
-  const shown = { x: 0, y: 0 };
+  // The offset last written to `translate`. One already written inline, as
+  // by an attachment that let the element go where it was, is taken as this
+  // one's own, so the particle starts there.
+  const shown = offsetIn(element);
   // Read by the particle's own Forces on every Step.
   const wanderOptions = { strength: 0 };
   const tetherOptions = { stiffness: 0 };
@@ -78,6 +91,9 @@ export function attachParticle(
   // Set while `world` changes, so only a rename, not the World stopping,
   // ends a hold.
   let renaming = false;
+  // Set once detaching with `keepPlace`, so leaving the World keeps the
+  // element's `translate`.
+  let keepingPlace = false;
 
   function apply() {
     particle.mass = current.mass ?? 1;
@@ -134,10 +150,12 @@ export function attachParticle(
       pullHome(world, dt);
     },
     measure,
-    placeAtHome(worldElement) {
+    placeWhereShown(worldElement) {
       measure(worldElement);
-      particle.x = particle.px = home.x;
-      particle.y = particle.py = home.y;
+      // Where the element is shown, which is its Home unless it started
+      // with an offset.
+      particle.x = particle.px = home.x + shown.x;
+      particle.y = particle.py = home.y + shown.y;
     },
     show(fraction, bounds) {
       // A fixed particle is not stepped, so its previous position says
@@ -160,7 +178,7 @@ export function attachParticle(
       );
     },
     hide() {
-      write(0, 0);
+      if (!keepingPlace) write(0, 0);
     },
     get restless() {
       return wanderOptions.strength !== 0;
@@ -196,7 +214,8 @@ export function attachParticle(
       renaming = false;
       member.wake();
     },
-    detach() {
+    detach({ keepPlace = false } = {}) {
+      keepingPlace = keepPlace;
       dragging?.stop();
       dragging = undefined;
       member.leave();
@@ -204,6 +223,19 @@ export function attachParticle(
       element.removeAttribute(PARTICLE_ATTRIBUTE);
     },
   };
+}
+
+/**
+ * The offset in px an element's inline `translate` holds, or none. A
+ * `translate` from a stylesheet is not read: it stays part of Home.
+ */
+function offsetIn(element: HTMLElement): { x: number; y: number } {
+  const parts = element.style.translate.split(" ").filter(Boolean);
+  if (parts.length === 0 || !parts.every((part) => part.endsWith("px"))) {
+    return { x: 0, y: 0 };
+  }
+  const [x = 0, y = 0] = parts.map((part) => parseFloat(part));
+  return { x, y };
 }
 
 /** Clamps `value` to `min`–`max`, unless the range is empty. */

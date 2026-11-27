@@ -13,7 +13,10 @@ import { ATTRACTOR_ATTRIBUTE } from "./attach-attractor.js";
 
 /** What `adoptChildren` returns: call it to stop adopting. */
 export type Adoption = {
-  /** Detaches every adopted child and stops watching for more. */
+  /**
+   * Detaches every adopted child and stops watching for more. Children it
+   * let go are put back in their layout positions too, unless attached now.
+   */
   (): void;
   /**
    * Changes the options of every adopted child in place, keeping each
@@ -29,6 +32,8 @@ export type Adoption = {
  * one level deep, and keeps doing so as children are added or removed. Each
  * adopted element is moved itself. A child that is, or contains, an element
  * already attached, or an Attractor, is skipped and keeps its own settings.
+ * One that comes to hold either later is let go where it is, keeping its
+ * `translate`, until adoption stops.
  *
  * Call it from an effect, never during render. Returns a cleanup that
  * detaches every adopted child and stops watching, and that also carries
@@ -39,6 +44,8 @@ export function adoptChildren(
   options: AttachOptions = {},
 ): Adoption {
   const adopted = new Map<Element, Attachment>();
+  // Children let go where they were, keeping the offset adoption gave them.
+  const letGoChildren = new Set<HTMLElement>();
 
   function adopt(child: Element) {
     if (!(child instanceof HTMLElement) || adopted.has(child)) return;
@@ -49,11 +56,24 @@ export function adoptChildren(
     adopted.set(child, attachParticle(child, options));
   }
 
-  function release(child: Node) {
+  // A child removed from the container goes back to its layout position.
+  function remove(child: Node) {
+    if (child instanceof HTMLElement && letGoChildren.delete(child)) {
+      putBack(child);
+    }
     const attachment = adopted.get(child as Element);
     if (!attachment) return;
     adopted.delete(child as Element);
     attachment.detach();
+  }
+
+  // A let-go child stays where it was, its offset kept.
+  function letGo(child: HTMLElement) {
+    const attachment = adopted.get(child);
+    if (!attachment) return;
+    adopted.delete(child);
+    letGoChildren.add(child);
+    attachment.detach({ keepPlace: true });
   }
 
   for (const child of container.children) adopt(child);
@@ -61,11 +81,11 @@ export function adoptChildren(
   // Someone else marked an element on or inside an adopted child, as a
   // Particle or Attractor added later does when its effect runs after this
   // observer has seen it: adoption lets the child go, and puts back the mark
-  // that releasing it may have taken off.
-  function yieldTo(marked: Element, attribute: string) {
+  // that letting it go may have taken off.
+  function letGoHolding(marked: Element, attribute: string) {
     for (const child of adopted.keys()) {
       if (!child.contains(marked)) continue;
-      release(child);
+      letGo(child as HTMLElement);
       if (child === marked) marked.setAttribute(attribute, "");
       return;
     }
@@ -73,14 +93,14 @@ export function adoptChildren(
 
   const observer = new MutationObserver((records) => {
     for (const record of records) {
-      record.removedNodes.forEach(release);
+      record.removedNodes.forEach(remove);
       record.addedNodes.forEach((node) => {
         if (node.parentNode === container) adopt(node as Element);
       });
       const target = record.target as Element;
       const attribute = record.attributeName;
       if (attribute && target.hasAttribute(attribute)) {
-        yieldTo(target, attribute);
+        letGoHolding(target, attribute);
       }
     }
     // Drops the marks adoption itself just wrote or removed.
@@ -96,6 +116,8 @@ export function adoptChildren(
     observer.disconnect();
     for (const attachment of adopted.values()) attachment.detach();
     adopted.clear();
+    for (const child of letGoChildren) putBack(child);
+    letGoChildren.clear();
   }
 
   const adoption = Object.assign(stop, {
@@ -108,6 +130,12 @@ export function adoptChildren(
   return Object.defineProperty(adoption, "particles", {
     get: () => [...adopted.values()].map(({ particle }) => particle),
   }) as Adoption;
+}
+
+// Clears the offset a let-go child kept, unless the child is attached now
+// and its `translate` belongs to its own particle.
+function putBack(child: HTMLElement) {
+  if (!child.hasAttribute(PARTICLE_ATTRIBUTE)) child.style.translate = "";
 }
 
 function isOrHolds(element: Element, attribute: string): boolean {

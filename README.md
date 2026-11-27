@@ -139,13 +139,13 @@ function attachParticle(
 type Attachment = {
   readonly particle: Particle;
   update(options: AttachOptions): void;
-  detach(): void;
+  detach(options?: { keepPlace?: boolean }): void;
 };
 ```
 
-The function `Particle` and adoption are built on, for code that is not a component. It makes `element` a particle in the World element it sits inside, or in the World named by `options.world`. The World need not be running yet: the element joins it once it starts. From then on the loop moves the element by writing its `translate`.
+The function `Particle` and adoption are built on, for code that is not a component. It makes `element` a particle in the World element it sits inside, or in the World named by `options.world`. The World need not be running yet: the element joins it once it starts. From then on the loop moves the element by writing its `translate`. An inline `translate` already on the element when it attaches is taken as where the particle starts, still, and is left out of its Home, so a tether pulls it back to its layout position. A `translate` from a stylesheet stays part of Home.
 
-`particle` is the engine particle the element follows (a `Particle` from `decaf-physics`, not the component), for a Spring or Constraint of your own. `update` replaces all the options: anything left out goes back to its default. `detach` ends the attachment and puts the element back in its layout position. Call `attachParticle` from an effect or event handler, never during render.
+`particle` is the engine particle the element follows (a `Particle` from `decaf-physics`, not the component), for a Spring or Constraint of your own. `update` replaces all the options: anything left out goes back to its default. `detach` ends the attachment and puts the element back in its layout position; with `keepPlace: true` it leaves the element's `translate`, so it stays where it is. Call `attachParticle` from an effect or event handler, never during render.
 
 ### `attachAttractor(element, options?)`
 
@@ -182,7 +182,7 @@ type Adoption = {
 };
 ```
 
-Attaches each element child of `container` with `options`, and keeps doing so as children are added or removed. It goes one level deep, so a child's own contents always move together. A child that is, or contains, an element already attached (such as a `Particle`), or an `Attractor`, is skipped and keeps its own settings. Returns a cleanup that detaches every adopted child and stops watching, so it can be returned from an effect as it is. The cleanup also carries `update`, which replaces the options of every adopted child in place, as `Attachment.update` does, and is used for children adopted later, and `particles`, the engine particles of the children adopted at the moment it is read. `<World adopt>` calls this on its own element.
+Attaches each element child of `container` with `options`, and keeps doing so as children are added or removed. It goes one level deep, so a child's own contents always move together. A child that is, or contains, an element already attached (such as a `Particle`), or an `Attractor`, is skipped and keeps its own settings. When such an element appears on or inside a child already adopted, adoption lets the child go where it is, keeping its `translate`. Returns a cleanup that detaches every adopted child, puts the children it let go back in their layout positions (unless one is now attached itself) and stops watching, so it can be returned from an effect as it is. The cleanup also carries `update`, which replaces the options of every adopted child in place, as `Attachment.update` does, and is used for children adopted later, and `particles`, the engine particles of the children adopted at the moment it is read. `<World adopt>` calls this on its own element.
 
 ### `addForce(elementOrName, force)`
 

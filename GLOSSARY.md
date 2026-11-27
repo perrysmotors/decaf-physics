@@ -74,7 +74,7 @@ _Avoid_: Binding, registration
 The element an attachment moves. The designer's content sits inside it, untouched.
 
 **Home**:
-Where layout placed an attached element. It is the particle's starting position and the point a tether returns to.
+Where layout placed an attached element. It is the particle's starting position, unless the element already had an inline `translate` when it was attached, and the point a tether returns to.
 _Avoid_: Origin, anchor, rest position
 
 **Stage**:

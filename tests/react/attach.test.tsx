@@ -71,3 +71,47 @@ test("update changes the particle in place", () => {
   // Held where it had got to, not returned to its Home.
   expect(translation(document.querySelector("#a")).y).toBeCloseTo(fallen, 0);
 });
+
+test("an element with an inline translate starts there, still, with its Home in layout", () => {
+  mount(<World data-world drag={5} />);
+  const a = document.createElement("div");
+  a.id = "a";
+  a.style.translate = "30px 40px";
+  document.querySelector("[data-world]")!.append(a);
+
+  let attachment: Attachment | undefined;
+  act(() => {
+    attachment = attachParticle(a, {});
+  });
+  for (let i = 0; i < 10; i++) browser.frame();
+  // Still where it was: no jump, and no doubled offset.
+  expect(translation(a)).toEqual({ x: 30, y: 40 });
+
+  // A tether pulls it back to where layout put it, not to the offset.
+  act(() => attachment!.update({ tether: 2 }));
+  for (let i = 0; i < 300; i++) browser.frame();
+  expect(translation(a).x).toBeCloseTo(0, 0);
+  expect(translation(a).y).toBeCloseTo(0, 0);
+  act(() => attachment!.detach());
+});
+
+test("a translate from a stylesheet stays part of Home", () => {
+  mount(<World data-world drag={5} />);
+  const style = document.createElement("style");
+  style.textContent = "#a { translate: 30px 40px; }";
+  document.head.append(style);
+  const a = document.createElement("div");
+  a.id = "a";
+  document.querySelector("[data-world]")!.append(a);
+
+  let attachment: Attachment | undefined;
+  act(() => {
+    attachment = attachParticle(a, { tether: 2 });
+  });
+  for (let i = 0; i < 300; i++) browser.frame();
+
+  // Its Home is where it is drawn, stylesheet offset included: nothing moves.
+  expect(translation(a)).toEqual({ x: 0, y: 0 });
+  act(() => attachment!.detach());
+  style.remove();
+});
