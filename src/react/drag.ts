@@ -16,8 +16,8 @@ export type Dragging = {
   stop(): void;
 };
 
-// How far, in screen px, the pointer must move before a press counts as a drag and
-// the click that ends it is swallowed.
+// How far, in screen px, the pointer must move before a press counts as a drag,
+// takes the pointer, and has the click that ends it swallowed.
 const CLICK_SLOP = 3;
 
 /**
@@ -109,9 +109,6 @@ export function startDragging(
     pressed.x = event.clientX;
     pressed.y = event.clientY;
     dragged = false;
-    // Keeps the pointer's events coming here if it leaves the element or
-    // the window.
-    element.setPointerCapture?.(event.pointerId);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", letGo);
     window.addEventListener("pointercancel", letGo);
@@ -126,7 +123,12 @@ export function startDragging(
       event.clientX - pressed.x,
       event.clientY - pressed.y,
     );
-    if (distance > CLICK_SLOP) dragged = true;
+    if (dragged || distance <= CLICK_SLOP) return;
+    dragged = true;
+    // Keeps the pointer's events coming here if it leaves the element or
+    // the window. Not before: a press released in place must end on what
+    // it pressed, as a tap there, which a captured pointer's would not.
+    element.setPointerCapture?.(event.pointerId);
   }
 
   function letGo(event: PointerEvent) {

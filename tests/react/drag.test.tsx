@@ -181,6 +181,34 @@ test("a click on the content's link still goes through, but not one ending a dra
   expect(clicks).toEqual([false]);
 });
 
+test("a tap inside a draggable particle ends on what was tapped, but a drag does not", () => {
+  mount(draggable());
+  browser.frame();
+  const particle = element("#a");
+  const link = element("#a a");
+  // A browser sends a captured pointer's events to the element holding the
+  // capture; jsdom has no capture, so the particle's is modelled here.
+  let captured: Element | undefined;
+  particle.setPointerCapture = () => {
+    captured = particle;
+  };
+  // A tap gesture as Framer's: it counts if the press ends on its element.
+  function press(moveTo?: number) {
+    captured = undefined;
+    pointer(link, "pointerdown", 200, 150);
+    if (moveTo !== undefined) {
+      pointer(link, "pointermove", moveTo, 150);
+      browser.frame();
+    }
+    const ended = captured ?? link;
+    pointer(ended, "pointerup", moveTo ?? 200, 150);
+    return link.contains(ended);
+  }
+
+  expect(press()).toBe(true);
+  expect(press(240)).toBe(false);
+});
+
 test("let go while moving, a particle is thrown in the direction it was moving", () => {
   mount(
     <World data-world>
