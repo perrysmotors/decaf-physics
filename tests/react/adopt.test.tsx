@@ -132,6 +132,22 @@ test("an element attached on its own just after it was added is let go by adopti
   own!.detach();
 });
 
+test("a Particle attached on an adopted child itself is let go within the attach call", () => {
+  mount(<World data-world />);
+  const world = element("[data-world]") as HTMLElement;
+  const a = document.createElement("div");
+  world.append(a);
+  const adoption = adoptChildren(world, {});
+  expect(adoption.particles).toHaveLength(1);
+
+  const own = attachParticle(a, { fixed: true });
+
+  expect(adoption.particles).toEqual([]);
+  expect(a.hasAttribute("data-decaf-particle")).toBe(true);
+  adoption();
+  own.detach();
+});
+
 test.each([
   ["", (ui: ReactNode) => ui],
   [" under StrictMode", (ui: ReactNode) => <StrictMode>{ui}</StrictMode>],
@@ -522,6 +538,22 @@ test("a child holding two Attractors stays let go until both are detached", asyn
   adoption();
 });
 
+test("a child holding two Attractors on one element stays let go until both are detached", async () => {
+  const { a, inner, adoption } = adoptOne();
+  const first = attachAttractor(inner, { strength: 0 });
+  const second = attachAttractor(inner, { strength: 0 });
+  await act(async () => {});
+
+  await act(async () => first.detach());
+  expect(adoption.particles).toHaveLength(0);
+  expect(falls(a)).toBe(false);
+
+  await act(async () => second.detach());
+  expect(adoption.particles).toHaveLength(1);
+  expect(falls(a)).toBe(true);
+  adoption();
+});
+
 test("a child that held a Particle when adoption started is adopted once it is detached", async () => {
   browser.layout("#inner", { x: 100, y: 140, width: 10, height: 10 });
   mount(<World data-world gravity={{ x: 0, y: 1000 }} />);
@@ -651,3 +683,25 @@ test("a child removed from the Stage as the Attractor inside it is detached is n
   expect(a.hasAttribute("data-decaf-particle")).toBe(false);
   adoption();
 });
+
+test.each([
+  ["an Attractor", (el: HTMLElement) => attachAttractor(el, { strength: 0 })],
+  ["a Particle", (el: HTMLElement) => attachParticle(el, { fixed: true })],
+])(
+  "an element holding %s moved into an adopted child lets the child go",
+  async (_, attachTo) => {
+    const { world, a, adoption } = adoptOne();
+    const moved = document.createElement("span");
+    world.append(moved);
+    const own = attachTo(moved);
+    await act(async () => {});
+    expect(adoption.particles).toHaveLength(1);
+
+    await act(async () => a.append(moved));
+
+    expect(adoption.particles).toHaveLength(0);
+    expect(falls(a)).toBe(false);
+    adoption();
+    own.detach();
+  },
+);

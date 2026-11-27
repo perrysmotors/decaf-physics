@@ -151,3 +151,16 @@ test("a child attached with attachAttractor just after it was added is let go by
   attractor!.detach();
   expect(target.hasAttribute("data-decaf-attractor")).toBe(false);
 });
+
+test("with two Attractors on one element, its attribute stays until the last is detached", () => {
+  const target = mountWorld();
+  const first = attachAttractor(target);
+  const second = attachAttractor(target);
+
+  first.detach();
+  first.detach();
+  expect(target.hasAttribute("data-decaf-attractor")).toBe(true);
+
+  second.detach();
+  expect(target.hasAttribute("data-decaf-attractor")).toBe(false);
+});
