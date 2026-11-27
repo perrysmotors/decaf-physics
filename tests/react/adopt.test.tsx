@@ -162,8 +162,9 @@ test.each([
   );
   for (let i = 0; i < 10; i++) browser.frame();
   // Under StrictMode the children were adopted, let go and adopted again,
-  // so each is one particle and moves as one.
-  expect(browser.mutationObservers()).toBe(1);
+  // so each is one particle and moves as one. Adoption watches its
+  // children; Claims watches inside each of them.
+  expect(browser.mutationObservers()).toBe(2);
   expect(translation(element("#a")).y).toBeCloseTo(
     translation(element("#b")).y,
     5,

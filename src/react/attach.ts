@@ -6,7 +6,7 @@
 
 import { createParticle, tether, wander, type Particle } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
-import { claimToMove, type KeptPlace, type Mover } from "./claims.js";
+import { claimToMove, type Mover } from "./claims.js";
 import { boxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
 import type { MovedElement } from "./running-world.js";
@@ -85,28 +85,6 @@ export function attachParticle(
       // element before this one has stopped.
       moving.leave();
       particleClaim.release({ keepPlace });
-    },
-  };
-}
-
-/** An attachment whose detach returns the place it left its element in. */
-export type KeepingAttachment = Omit<Attachment, "detach"> & {
-  detach(options?: DetachOptions): KeptPlace;
-};
-
-/** Legacy, until Adoption holds adopting claims: deleted then. */
-export function attachParticleKeepingPlace(
-  element: HTMLElement,
-  options: AttachOptions = {},
-): KeepingAttachment {
-  const particleClaim = claimToMove(element);
-  const moving = startMoving(element, options, particleClaim);
-  return {
-    particle: moving.particle,
-    update: moving.update,
-    detach({ keepPlace = false } = {}) {
-      moving.leave();
-      return particleClaim.release({ keepPlace });
     },
   };
 }

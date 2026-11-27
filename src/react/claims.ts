@@ -22,7 +22,7 @@ export type ParticleClaim = Mover & {
    * Gives the claim up, putting the element back in its layout position or,
    * with `keepPlace`, leaving it where it is. Safe to call more than once.
    */
-  release(options?: { keepPlace?: boolean }): KeptPlace;
+  release(options?: { keepPlace?: boolean }): void;
 };
 
 /** An adopting claim: live while its element is free, let go otherwise. */
@@ -87,17 +87,15 @@ export function claimToMove(element: HTMLElement): ParticleClaim {
   // Whatever this let go has stopped writing, so this starts where it left.
   const writing = startWriting(element);
   let released = false;
-  const kept = keptPlace(element);
   return {
     offset: writing.mover.offset,
     move: writing.mover.move,
     release({ keepPlace = false } = {}) {
-      if (released) return kept;
+      if (released) return;
       released = true;
       if (!keepPlace) writing.mover.move(0, 0);
       writing.stop();
       give();
-      return kept;
     },
   };
 }
@@ -196,7 +194,6 @@ let looking = false;
  * what it returned, waits its turn.
  */
 function changed(element: Element) {
-  legacyListeners.forEach((listener) => listener(element));
   changes.push(element);
   if (looking) return;
   looking = true;
@@ -323,46 +320,4 @@ function offsetIn(element: HTMLElement): { x: number; y: number } {
   }
   const [x = 0, y = 0] = parts.map((part) => parseFloat(part));
   return { x, y };
-}
-
-// Legacy, until Adoption holds adopting claims: deleted then.
-
-export type ClaimKind = "particle" | "attractor";
-export type KeptPlace = { putBack(): void };
-const legacyListeners = new Set<(element: Element) => void>();
-
-function keptPlace(element: HTMLElement): KeptPlace {
-  return {
-    putBack() {
-      if (!holdsParticleClaim(element)) element.style.translate = "";
-    },
-  };
-}
-
-export function claim(element: Element, kind: ClaimKind): { release(): void } {
-  return { release: strongClaim(element, kind) };
-}
-
-export function onClaimChange(
-  listener: (element: Element) => void,
-): () => void {
-  legacyListeners.add(listener);
-  return () => legacyListeners.delete(listener);
-}
-
-export function isClaimed(element: Element): boolean {
-  return strongClaimsOn(element) > 0;
-}
-
-export function isClaimedMoreThanOnce(element: Element): boolean {
-  return strongClaimsOn(element) > 1;
-}
-
-function strongClaimsOn(element: Element): number {
-  const claims = claimsOnElements.get(element);
-  return claims ? claims.particle + claims.attractor : 0;
-}
-
-export function holdsClaimInside(element: Element): boolean {
-  return element.querySelector(ANY_CLAIM) !== null;
 }

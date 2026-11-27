@@ -1,20 +1,11 @@
 // Adoption: a container's element children become particles without a
-// wrapper each. It only decides which children to attach and when; the
-// attaching itself is `attachParticle`'s.
+// wrapper each. It holds an adopting claim on each child and says what to do
+// while the child is free; Claims decides when it is (see ADR 0005), and the
+// moving itself is `startMoving`'s.
 
 import type { Particle } from "decaf-physics";
-import {
-  attachParticleKeepingPlace,
-  type AttachOptions,
-  type KeepingAttachment,
-} from "./attach.js";
-import {
-  holdsClaimInside,
-  isClaimed,
-  isClaimedMoreThanOnce,
-  onClaimChange,
-  type KeptPlace,
-} from "./claims.js";
+import { startMoving, type AttachOptions, type Moving } from "./attach.js";
+import { claimToAdopt, type AdoptingClaim } from "./claims.js";
 
 /** What `adoptChildren` returns: call it to stop adopting. */
 export type Adoption = {
@@ -32,6 +23,9 @@ export type Adoption = {
   /** The particles of the children adopted now, in the order they were adopted. */
   readonly particles: readonly Particle[];
 };
+
+/** A child's adopting claim, and its particle while it is free. */
+type Adopted = { claim?: AdoptingClaim; moving?: Moving };
 
 /**
  * Attaches each element child of `container` as a particle with `options`,
@@ -51,104 +45,66 @@ export function adoptChildren(
   container: HTMLElement,
   options: AttachOptions = {},
 ): Adoption {
-  const adopted = new Map<HTMLElement, KeepingAttachment>();
-  // The place each child let go was left in, to put it back in later.
-  const keptPlaces = new Map<HTMLElement, KeptPlace>();
+  // Each child adopted now, in the order it last went live.
+  const adopted = new Map<HTMLElement, Adopted>();
 
-  function adopt(child: HTMLElement) {
-    // A let-go child adopted again starts from the offset it was left at.
-    keptPlaces.delete(child);
-    adopted.set(child, attachParticleKeepingPlace(child, options));
-  }
-
-  // A let-go child stays where it was. It is no longer adopted by the time
-  // Adoption hears its own Claim on the child released, so that changes
-  // nothing.
-  function letGo(child: HTMLElement, attachment: KeepingAttachment) {
-    adopted.delete(child);
-    keptPlaces.set(child, attachment.detach({ keepPlace: true }));
-  }
-
-  // Decided from the page as it is now, never from who made a Claim. An
-  // Attractor pulls; it is never a particle itself, nor is a child holding
-  // one, as Framer's container round a component instance is.
-  function decide(child: Element) {
+  // Claims decides when the child is free; while it is, it is a particle.
+  function adopt(child: Node) {
     if (!(child instanceof HTMLElement)) return;
-    const inside = holdsClaimInside(child);
-    const attachment = adopted.get(child);
-    if (attachment) {
-      // Adoption's own Claim is one; any other lets the child go.
-      if (isClaimedMoreThanOnce(child) || inside) letGo(child, attachment);
-    } else if (!isClaimed(child) && !inside) {
-      adopt(child);
-    }
+    const entry: Adopted = {};
+    adopted.set(child, entry);
+    entry.claim = claimToAdopt(child, (mover) => {
+      // Removed and freed before the observer has heard of it.
+      if (child.parentNode !== container) return () => {};
+      const moving = startMoving(child, options, mover);
+      entry.moving = moving;
+      adopted.delete(child);
+      adopted.set(child, entry);
+      return () => {
+        entry.moving = undefined;
+        moving.leave();
+      };
+    });
   }
 
   // A child removed from the container goes back to its layout position.
   function remove(child: Node) {
     if (!(child instanceof HTMLElement)) return;
-    keptPlaces.get(child)?.putBack();
-    keptPlaces.delete(child);
-    const attachment = adopted.get(child);
-    if (!attachment) return;
+    const entry = adopted.get(child);
     adopted.delete(child);
-    attachment.detach();
+    entry?.claim?.release();
   }
 
-  // The direct child of the container that is or holds `node`, if any.
-  function directChild(node: Node): Element | null {
-    let current: Node | null = node;
-    while (current && current.parentNode !== container) {
-      current = current.parentNode;
-    }
-    return current as Element | null;
-  }
-
-  for (const child of container.children) decide(child);
-
-  // Told as each Claim is made or released, within the call that makes or
-  // releases it. Adoption's own attach is told before the child is recorded
-  // as adopted, when the child holds only that Claim, and changes nothing.
-  const stopHearing = onClaimChange((element) => {
-    const child = directChild(element);
-    if (child) decide(child);
-  });
+  for (const child of container.children) adopt(child);
 
   const observer = new MutationObserver((records) => {
-    // Children a node was added to or removed from, which may have brought
-    // a Claim inside them, or taken the last one out.
-    const affected = new Set<Element>();
     for (const record of records) {
       record.removedNodes.forEach(remove);
       record.addedNodes.forEach((node) => {
-        if (node.parentNode === container) decide(node as Element);
+        if (node.parentNode === container) adopt(node);
       });
-      if (record.target !== container) {
-        const child = directChild(record.target);
-        if (child) affected.add(child);
-      }
     }
-    for (const child of affected) decide(child);
   });
-  observer.observe(container, { childList: true, subtree: true });
+  observer.observe(container, { childList: true });
 
   function stop() {
-    stopHearing();
     observer.disconnect();
-    for (const attachment of adopted.values()) attachment.detach();
+    const entries = [...adopted.values()];
     adopted.clear();
-    for (const kept of keptPlaces.values()) kept.putBack();
-    keptPlaces.clear();
+    for (const { claim } of entries) claim?.release();
   }
 
   const adoption = Object.assign(stop, {
     update(next: AttachOptions) {
       options = next;
-      for (const attachment of adopted.values()) attachment.update(next);
+      for (const { moving } of adopted.values()) moving?.update(next);
     },
   });
   // A getter, which Object.assign would read once rather than copy.
   return Object.defineProperty(adoption, "particles", {
-    get: () => [...adopted.values()].map(({ particle }) => particle),
+    get: () =>
+      [...adopted.values()].flatMap(({ moving }) =>
+        moving ? [moving.particle] : [],
+      ),
   }) as Adoption;
 }
