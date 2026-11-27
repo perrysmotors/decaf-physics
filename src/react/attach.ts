@@ -1,10 +1,12 @@
 // The single attachment primitive. Everything that makes a DOM element a
 // particle, from the Particle component to a World adopting its children,
-// calls this; measuring and registering happen nowhere else.
+// calls `startMoving`; measuring and registering happen nowhere else.
+// `attachParticle` pairs it with a particle's strong claim; Adoption pairs it
+// with an adopting claim.
 
 import { createParticle, tether, wander, type Particle } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
-import { claimToMove, type KeptPlace } from "./claims.js";
+import { claimToMove, type KeptPlace, type Mover } from "./claims.js";
 import { boxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
 import type { MovedElement } from "./running-world.js";
@@ -64,7 +66,7 @@ export type DetachOptions = {
  * CSS `translate`. An inline `translate` already there when it attaches is
  * taken as its offset, so the particle starts there, still, with that offset
  * left out of its Home. Two particle attachments on one element at once are
- * not supported, except as `adoptChildren` lets a child go.
+ * not supported.
  *
  * Call it from an effect, never during render. The World need not be running
  * yet: the element joins it once it starts.
@@ -73,7 +75,18 @@ export function attachParticle(
   element: HTMLElement,
   options: AttachOptions = {},
 ): Attachment {
-  return attachParticleKeepingPlace(element, options);
+  const particleClaim = claimToMove(element);
+  const moving = startMoving(element, options, particleClaim);
+  return {
+    particle: moving.particle,
+    update: moving.update,
+    detach({ keepPlace = false } = {}) {
+      // Left first, so no claim freed by the release starts dragging the
+      // element before this one has stopped.
+      moving.leave();
+      particleClaim.release({ keepPlace });
+    },
+  };
 }
 
 /** An attachment whose detach returns the place it left its element in. */
@@ -81,15 +94,47 @@ export type KeepingAttachment = Omit<Attachment, "detach"> & {
   detach(options?: DetachOptions): KeptPlace;
 };
 
-/**
- * `attachParticle`, with a detach that returns the place it left the element
- * in, for Adoption to put each child it lets go back from later. Internal:
- * it is not exported from the package.
- */
+/** Legacy, until Adoption holds adopting claims: deleted then. */
 export function attachParticleKeepingPlace(
   element: HTMLElement,
   options: AttachOptions = {},
 ): KeepingAttachment {
+  const particleClaim = claimToMove(element);
+  const moving = startMoving(element, options, particleClaim);
+  return {
+    particle: moving.particle,
+    update: moving.update,
+    detach({ keepPlace = false } = {}) {
+      moving.leave();
+      return particleClaim.release({ keepPlace });
+    },
+  };
+}
+
+/** An element moving as a particle, from `startMoving`. */
+export type Moving = {
+  /** The particle the element follows. */
+  readonly particle: Particle;
+  /** Changes the existing particle's options in place. */
+  update(options: AttachOptions): void;
+  /**
+   * Stops dragging and leaves the World, writing nothing: what the element's
+   * `translate` is left at is for whatever gave the Mover to decide.
+   */
+  leave(): void;
+};
+
+/**
+ * Makes a particle for `element` and has it join the World the element sits
+ * inside, drawing the element through `mover`, which starts from the offset
+ * already on it. It knows nothing of claims: whatever gave the Mover decides
+ * when it ends.
+ */
+export function startMoving(
+  element: HTMLElement,
+  options: AttachOptions,
+  mover: Mover,
+): Moving {
   const particle = createParticle();
   let current = options;
   // Half the element's larger side, used unless a radius is given.
@@ -127,8 +172,8 @@ export function attachParticleKeepingPlace(
     return {
       // The box includes the offset the element is drawn at, so take it off.
       at: {
-        x: box.x - particleClaim.offset.x,
-        y: box.y - particleClaim.offset.y,
+        x: box.x - mover.offset.x,
+        y: box.y - mover.offset.y,
       },
       radius: Math.max(box.width, box.height) / 2,
     };
@@ -162,8 +207,8 @@ export function attachParticleKeepingPlace(
       measure(worldElement);
       // Where the element is shown, which is its Home unless it started
       // with an offset.
-      particle.x = particle.px = home.x + particleClaim.offset.x;
-      particle.y = particle.py = home.y + particleClaim.offset.y;
+      particle.x = particle.px = home.x + mover.offset.x;
+      particle.y = particle.py = home.y + mover.offset.y;
     },
     rehome(worldElement) {
       const { at, radius } = measureIn(worldElement);
@@ -196,10 +241,11 @@ export function attachParticleKeepingPlace(
       }
       // Rounded to a hundredth of a pixel, so an element that is not moving
       // is not written to at all.
-      particleClaim.move(toHundredths(x - home.x), toHundredths(y - home.y));
+      mover.move(toHundredths(x - home.x), toHundredths(y - home.y));
     },
     hide() {
-      particleClaim.move(0, 0);
+      // Leaving writes nothing; a World stopping puts the element back.
+      if (!left) mover.move(0, 0);
     },
     get restless() {
       return wanderOptions.strength !== 0;
@@ -210,9 +256,7 @@ export function attachParticleKeepingPlace(
   };
 
   apply();
-  // The only writer of the element's `translate`, starting from the offset
-  // already on it, as one an attachment that let the element go left there.
-  const particleClaim = claimToMove(element);
+  let left = false;
   const member = memberOf(element, options.world, (world) => {
     world.add(moved);
     return () => {
@@ -236,13 +280,11 @@ export function attachParticleKeepingPlace(
       member.rename(options.world);
       member.wake();
     },
-    detach({ keepPlace = false } = {}) {
+    leave() {
+      left = true;
       dragging?.stop();
       dragging = undefined;
-      // Released first, so leaving the World writes nothing.
-      const kept = particleClaim.release({ keepPlace });
       member.leave();
-      return kept;
     },
   };
 }
