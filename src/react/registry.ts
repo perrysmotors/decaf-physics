@@ -3,7 +3,8 @@
 // React context).
 //
 // A running World is listed under a key: its World element, and its name if
-// it has one. Anything taking part in a World joins as a Member, which
+// it has one. A name means one World: the first to take it, while later ones
+// wait in line to take over when it closes. Anything taking part in a World joins as a Member, which
 // works out the key and is handed the World while it runs. React runs a
 // child's effects before its parent's, so a Particle usually joins before its
 // World has started: it waits here until the World arrives, and is handed the
@@ -44,6 +45,9 @@ type Membership = { join: Join; leave?: () => void };
 const worlds = new Map<WorldKey, RunningWorld>();
 // Everything that joined each key, whether or not its World runs.
 const members = new Map<WorldKey, Set<Membership>>();
+// The Worlds that opened under each name, in order. The first is the active
+// one, listed in `worlds`; the rest wait in line.
+const lines = new Map<string, RunningWorld[]>();
 
 /**
  * How a running World is listed, the World-side counterpart of a Member.
@@ -68,18 +72,47 @@ export function listWorld(element: Element, world: RunningWorld): Listing {
   return {
     rename(next) {
       if (closed || next === name) return;
-      if (name) closeKey(name, world);
+      if (name) closeName(name, world);
       name = next;
-      if (name) openKey(name, world);
+      if (name) openName(name, world);
     },
     close() {
       if (closed) return;
       closed = true;
       closeKey(element, world);
-      if (name) closeKey(name, world);
+      if (name) closeName(name, world);
       name = undefined;
     },
   };
+}
+
+/**
+ * Lines a World up under `name`. The first in line is the one listed under
+ * the name; the others wait for it to close.
+ */
+function openName(name: string, world: RunningWorld): void {
+  let line = lines.get(name);
+  if (!line) lines.set(name, (line = []));
+  line.push(world);
+  if (line.length === 1) openKey(name, world);
+  // Warned in every build: the one likely to see it is a designer whose
+  // component is placed twice on a published page.
+  else
+    console.warn(
+      `decaf-physics: a World called "${name}" is already running; this one waits until it stops`,
+    );
+}
+
+/** Takes a World out of line under `name`, handing it to the next if active. */
+function closeName(name: string, world: RunningWorld): void {
+  const line = lines.get(name);
+  const index = line?.indexOf(world) ?? -1;
+  if (!line || index < 0) return;
+  line.splice(index, 1);
+  if (index > 0) return;
+  closeKey(name, world);
+  if (line.length > 0) openKey(name, line[0]!);
+  else lines.delete(name);
 }
 
 /** Lists a World under `key`, handing it to everything waiting for it. */

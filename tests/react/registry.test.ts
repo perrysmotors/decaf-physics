@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 // The registry on its own: Members, the "pointed at" join, the World lookup
 // and Listings, against stand-in running Worlds.
-import { afterEach, expect, test } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+  type MockInstance,
+} from "vitest";
 import {
   findWorld,
   listWorld,
@@ -130,18 +138,131 @@ test("a closed World is not listed under a name it is then given", () => {
   expect(findWorld("hero")).toBeUndefined();
 });
 
-test("closing a World that is not the one under a key leaves that key alone", () => {
-  const first = worldElement();
-  const second = worldElement();
-  const w2 = world("w2");
-  const one = list(first.element, world("w1"));
-  one.rename("hero");
-  list(second.element, w2).rename("hero");
+describe("one World per name", () => {
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
 
-  one.close();
+  /** A World listed under its own element and then under `name`. */
+  function named(label: string, name: string) {
+    const running = world(label);
+    const { element } = worldElement();
+    const listing = list(element, running);
+    listing.rename(name);
+    return { running, element, listing };
+  }
 
-  expect(findWorld("hero")).toBe(w2);
-  expect(findWorld(second.element)).toBe(w2);
+  test("of two Worlds opened under one name, the first is the one Members join and the name finds", () => {
+    const first = named("w1", "hero");
+    named("w2", "hero");
+    const member = track(pointedAt("hero", joinAs("a")));
+
+    expect(events).toEqual(["a joins w1"]);
+    expect(member.world()).toBe(first.running);
+    expect(findWorld("hero")).toBe(first.running);
+  });
+
+  test("closing the active World hands the name to the one waiting, and Members joined by name join it", () => {
+    const first = named("w1", "hero");
+    const second = named("w2", "hero");
+    const member = track(pointedAt("hero", joinAs("a")));
+
+    first.listing.close();
+
+    expect(events).toEqual(["a joins w1", "a leaves w1", "a joins w2"]);
+    expect(member.world()).toBe(second.running);
+    expect(findWorld("hero")).toBe(second.running);
+  });
+
+  test("closing a waiting World changes nothing for the active one", () => {
+    const first = named("w1", "hero");
+    const second = named("w2", "hero");
+    const member = track(pointedAt("hero", joinAs("a")));
+
+    second.listing.close();
+
+    expect(events).toEqual(["a joins w1"]);
+    expect(member.world()).toBe(first.running);
+    expect(findWorld("hero")).toBe(first.running);
+    expect(findWorld(second.element)).toBeUndefined();
+
+    // Nor does it come back when the active one closes.
+    first.listing.close();
+    expect(findWorld("hero")).toBeUndefined();
+  });
+
+  test("a waiting World is still found through its own element", () => {
+    named("w1", "hero");
+    const second = named("w2", "hero");
+    const inside = document.createElement("div");
+    second.element.append(inside);
+
+    const member = track(memberOf(inside, "hero", joinAs("a")));
+
+    expect(events).toEqual(["a joins w2"]);
+    expect(findWorld(second.element)).toBe(second.running);
+    expect(member.world()).toBe(second.running);
+  });
+
+  test("a World renamed onto a taken name waits for it, and renamed off again hands nothing over", () => {
+    const first = named("w1", "hero");
+    const other = named("w2", "calm");
+    track(pointedAt("hero", joinAs("a")));
+    track(pointedAt("calm", joinAs("b")));
+
+    other.listing.rename("hero");
+    expect(findWorld("hero")).toBe(first.running);
+    expect(findWorld("calm")).toBeUndefined();
+
+    other.listing.rename("calm");
+    expect(findWorld("hero")).toBe(first.running);
+    expect(findWorld("calm")).toBe(other.running);
+    expect(events).toEqual([
+      "a joins w1",
+      "b joins w2",
+      "b leaves w2",
+      "b joins w2",
+    ]);
+  });
+
+  test("the active World renamed off its name hands the name to the one waiting there", () => {
+    const first = named("w1", "hero");
+    const second = named("w2", "hero");
+    track(pointedAt("hero", joinAs("a")));
+    track(pointedAt("calm", joinAs("b")));
+
+    first.listing.rename("calm");
+
+    expect(findWorld("hero")).toBe(second.running);
+    expect(findWorld("calm")).toBe(first.running);
+    expect(events).toEqual([
+      "a joins w1",
+      "a leaves w1",
+      "a joins w2",
+      "b joins w1",
+    ]);
+  });
+
+  test("each clash warns once, naming the name", () => {
+    const first = named("w1", "hero");
+    expect(warn).not.toHaveBeenCalled();
+
+    named("w2", "hero");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'decaf-physics: a World called "hero" is already running; this one waits until it stops',
+    );
+
+    // Taking over, or renaming without a clash, is not another one.
+    first.listing.close();
+    named("w3", "calm");
+    expect(warn).toHaveBeenCalledTimes(1);
+
+    named("w4", "hero");
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
 });
 
 test("a Member leaving twice leaves once", () => {
