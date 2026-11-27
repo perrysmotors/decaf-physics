@@ -2,8 +2,8 @@
 // found through the DOM (see ADR 0001: Worlds are found through the DOM, not
 // React context).
 //
-// A running World is registered under a key: its World element, and its name
-// if it has one. Anything taking part in a World joins as a Member, which
+// A running World is listed under a key: its World element, and its name if
+// it has one. Anything taking part in a World joins as a Member, which
 // works out the key and is handed the World while it runs. React runs a
 // child's effects before its parent's, so a Particle usually joins before its
 // World has started: it waits here until the World arrives, and is handed the
@@ -11,7 +11,7 @@
 
 import type { RunningWorld } from "./running-world.js";
 
-/** What a World is registered under. */
+/** What a World is listed under. */
 type WorldKey = Element | string;
 
 /** The attribute that marks a World element. */
@@ -45,16 +45,53 @@ const worlds = new Map<WorldKey, RunningWorld>();
 // Everything that joined each key, whether or not its World runs.
 const members = new Map<WorldKey, Set<Membership>>();
 
-/** Registers a running World, handing it to everything waiting for its key. */
-export function openWorld(key: WorldKey, world: RunningWorld): void {
+/**
+ * How a running World is listed, the World-side counterpart of a Member.
+ * It is listed under its World element from the start, and under its name
+ * while it has one.
+ */
+export type Listing = {
+  /** Leaves the old name and takes the new one. Does nothing if unchanged. */
+  rename(name: string | undefined): void;
+  /** Takes the World out of the registry. Safe to call more than once. */
+  close(): void;
+};
+
+/**
+ * Lists a running World under its World element, handing it to everything
+ * waiting there. It is listed under a name once it is given one.
+ */
+export function listWorld(element: Element, world: RunningWorld): Listing {
+  let name: string | undefined;
+  let closed = false;
+  openKey(element, world);
+  return {
+    rename(next) {
+      if (closed || next === name) return;
+      if (name) closeKey(name, world);
+      name = next;
+      if (name) openKey(name, world);
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      closeKey(element, world);
+      if (name) closeKey(name, world);
+      name = undefined;
+    },
+  };
+}
+
+/** Lists a World under `key`, handing it to everything waiting for it. */
+function openKey(key: WorldKey, world: RunningWorld): void {
   worlds.set(key, world);
   for (const member of members.get(key) ?? []) {
     member.leave = member.join(world);
   }
 }
 
-/** Unregisters a World; what joined it waits for its return. */
-export function closeWorld(key: WorldKey, world: RunningWorld): void {
+/** Takes a World off `key`; what joined it waits for its return. */
+function closeKey(key: WorldKey, world: RunningWorld): void {
   if (worlds.get(key) !== world) return;
   for (const member of members.get(key) ?? []) {
     member.leave?.();
