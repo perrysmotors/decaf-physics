@@ -113,15 +113,15 @@ export function adoptChildren(
   });
 
   const observer = new MutationObserver((records) => {
-    // Children a node was removed from, which may have taken the last Claim
-    // inside them with it.
+    // Children a node was added to or removed from, which may have brought
+    // a Claim inside them, or taken the last one out.
     const affected = new Set<Element>();
     for (const record of records) {
       record.removedNodes.forEach(remove);
       record.addedNodes.forEach((node) => {
         if (node.parentNode === container) decide(node as Element);
       });
-      if (record.target !== container && record.removedNodes.length > 0) {
+      if (record.target !== container) {
         const child = directChild(record.target);
         if (child) affected.add(child);
       }
