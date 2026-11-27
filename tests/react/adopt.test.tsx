@@ -319,6 +319,20 @@ test("an adoption lists the particles of the children it has adopted, as they co
   own.detach();
 });
 
+test("a child let go and taken back is listed after the children adopted since", async () => {
+  const { world, inner, adoption } = adoptOne();
+  const b = document.createElement("div");
+  b.id = "b";
+  await act(async () => world.append(b));
+  const [, ofB] = adoption.particles;
+
+  attachAttractor(inner, { strength: 0 }).detach();
+
+  expect(adoption.particles).toHaveLength(2);
+  expect(adoption.particles[0]).toBe(ofB);
+  adoption();
+});
+
 test("adopted children use the World's default particle options", () => {
   mount(
     <World data-world adopt={{ fixed: true }} gravity={{ x: 0, y: 1000 }}>

@@ -48,6 +48,13 @@ export function adoptChildren(
   // Each child adopted now, in the order it last went live.
   const adopted = new Map<HTMLElement, Adopted>();
 
+  // A Map keeps the order keys were first set, so a child taken back is
+  // taken out and put in again to be listed after the others.
+  function listLast(child: HTMLElement, entry: Adopted) {
+    adopted.delete(child);
+    adopted.set(child, entry);
+  }
+
   // Claims decides when the child is free; while it is, it is a particle.
   function adopt(child: Node) {
     if (!(child instanceof HTMLElement)) return;
@@ -58,8 +65,7 @@ export function adoptChildren(
       if (child.parentNode !== container) return () => {};
       const moving = startMoving(child, options, mover);
       entry.moving = moving;
-      adopted.delete(child);
-      adopted.set(child, entry);
+      listLast(child, entry);
       return () => {
         entry.moving = undefined;
         moving.leave();
