@@ -3,7 +3,7 @@
 
 import { attract, type AttractOptions, type Force } from "decaf-physics";
 import { boxIn } from "./measure.js";
-import { joinWorld, worldKeyFor } from "./registry.js";
+import { memberOf } from "./registry.js";
 import type { RunningWorld } from "./running-world.js";
 
 export type AttractorOptions = {
@@ -19,7 +19,7 @@ export type AttractorOptions = {
 };
 
 export type AttachedAttractor = {
-  /** Changes the running pull in place. `world` is read only when attaching. */
+  /** Changes the running pull in place, moving it if `world` changes. */
   update(options: AttractorOptions): void;
   /** Takes the pull out of its World. Safe to call more than once. */
   detach(): void;
@@ -52,9 +52,7 @@ export function attachAttractor(
   }
   apply(options);
 
-  let joined: RunningWorld | undefined;
   function join(world: RunningWorld) {
-    joined = world;
     const removeForce = world.addForce(force);
     const follow = () => {
       const { x, y } = boxIn(world.element, element);
@@ -68,23 +66,22 @@ export function attachAttractor(
     const stopFollowing = world.watch(follow);
 
     return () => {
-      joined = undefined;
       stopFollowing();
       removeForce();
     };
   }
 
   element.setAttribute(ATTRACTOR_ATTRIBUTE, "");
-  const key = worldKeyFor(element) ?? options.world;
-  const leave = key ? joinWorld(key, join) : undefined;
+  const member = memberOf(element, options.world, join);
 
   return {
     update(next) {
       apply(next);
-      joined?.wake();
+      member.rename(next.world);
+      member.wake();
     },
     detach() {
-      leave?.();
+      member.leave();
       element.removeAttribute(ATTRACTOR_ATTRIBUTE);
     },
   };

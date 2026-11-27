@@ -1,45 +1,43 @@
-// Where attached elements and Attractors find their running World (see ADR
-// 0001: Worlds are found through the DOM, not React context).
+// How an Attachment, an Attractor or an added Force takes part in a World,
+// found through the DOM (see ADR 0001: Worlds are found through the DOM, not
+// React context).
 //
 // A running World is registered under a key: its World element, and its name
-// if it has one. Anything taking part in a World joins by key and is handed
-// the World while it runs. React runs a child's effects before its parent's,
-// so a Particle usually joins before its World has started: it waits here
-// until the World arrives, and is handed the World again if it stops and
-// starts again, as it does under StrictMode.
+// if it has one. Anything taking part in a World joins as a Member, which
+// works out the key and is handed the World while it runs. React runs a
+// child's effects before its parent's, so a Particle usually joins before its
+// World has started: it waits here until the World arrives, and is handed the
+// World again if it stops and starts again, as it does under StrictMode.
 
 import type { RunningWorld } from "./running-world.js";
 
 /** What a World is registered under. */
-export type WorldKey = Element | string;
+type WorldKey = Element | string;
 
 /** The attribute that marks a World element. */
 export const WORLD_ATTRIBUTE = "data-decaf-world";
-
-/**
- * The key of the World an element belongs to: its nearest World element
- * above it, not counting the element itself.
- */
-export function worldKeyFor(element: Element): WorldKey | undefined {
-  return element.parentElement?.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
-}
-
-/**
- * The key for a World element or any element inside one (the element
- * itself counts if it is one), or for a World name.
- */
-export function keyForElementOrName(
-  elementOrName: Element | string,
-): WorldKey | undefined {
-  if (typeof elementOrName === "string") return elementOrName;
-  return elementOrName.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
-}
 
 /**
  * Takes part in a World that has started, returning what to do when it
  * stops or is left.
  */
 type Join = (world: RunningWorld) => () => void;
+
+/** Something taking part in a World, whether or not that World runs yet. */
+export type Member = {
+  /** The World running now, if any. */
+  world(): RunningWorld | undefined;
+  /** Wakes the World; does nothing if none is running. */
+  wake(): void;
+  /**
+   * Changes the World name, leaving the old World and joining the new one.
+   * Does nothing if the key stays the same, as it does for an element inside
+   * a World element.
+   */
+  rename(name: string | undefined): void;
+  /** Leaves for good. Safe to call more than once. */
+  leave(): void;
+};
 
 type Membership = { join: Join; leave?: () => void };
 
@@ -66,10 +64,79 @@ export function closeWorld(key: WorldKey, world: RunningWorld): void {
 }
 
 /**
+ * Joins the World `element` is in: its nearest World element above it, not
+ * counting the element itself, or else the World called `name`.
+ */
+export function memberOf(
+  element: Element,
+  name: string | undefined,
+  join: Join,
+): Member {
+  const above =
+    element.parentElement?.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
+  return joinBy(above, name, join);
+}
+
+/**
+ * Joins the World a World element, any element inside one, or a World name
+ * points at. The element itself counts if it is a World element.
+ */
+export function pointedAt(elementOrName: Element | string, join: Join): Member {
+  return typeof elementOrName === "string"
+    ? joinBy(undefined, elementOrName, join)
+    : joinBy(worldElementOf(elementOrName), undefined, join);
+}
+
+/** The World a World element, any element inside one, or a name points at. */
+export function findWorld(
+  elementOrName: Element | string,
+): RunningWorld | undefined {
+  const key =
+    typeof elementOrName === "string"
+      ? elementOrName
+      : worldElementOf(elementOrName);
+  return key ? worlds.get(key) : undefined;
+}
+
+function worldElementOf(element: Element): Element | undefined {
+  return element.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
+}
+
+// A World element, when there is one, wins over the name.
+function joinBy(
+  worldElement: Element | undefined,
+  name: string | undefined,
+  join: Join,
+): Member {
+  let key: WorldKey | undefined = worldElement ?? name;
+  let leaveKey = key ? enter(key, join) : undefined;
+  let left = false;
+
+  const member: Member = {
+    world: () => (key ? worlds.get(key) : undefined),
+    wake: () => member.world()?.wake(),
+    rename(next) {
+      const nextKey = worldElement ?? next;
+      if (left || nextKey === key) return;
+      leaveKey?.();
+      key = nextKey;
+      leaveKey = key ? enter(key, join) : undefined;
+    },
+    leave() {
+      left = true;
+      leaveKey?.();
+      leaveKey = undefined;
+      key = undefined;
+    },
+  };
+  return member;
+}
+
+/**
  * Calls `join` with the World under `key` whenever it runs, now if it already
  * does. Returns a function that leaves it for good.
  */
-export function joinWorld(key: WorldKey, join: Join): () => void {
+function enter(key: WorldKey, join: Join): () => void {
   const member: Membership = { join };
   let group = members.get(key);
   if (!group) members.set(key, (group = new Set()));
@@ -83,9 +150,4 @@ export function joinWorld(key: WorldKey, join: Join): () => void {
     member.leave?.();
     member.leave = undefined;
   };
-}
-
-/** The World running under `key`, if any. */
-export function findWorld(key: WorldKey): RunningWorld | undefined {
-  return worlds.get(key);
 }

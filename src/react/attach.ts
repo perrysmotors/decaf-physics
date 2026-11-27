@@ -5,7 +5,7 @@
 import { createParticle, tether, wander, type Particle } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
 import { boxIn } from "./measure.js";
-import { findWorld, joinWorld, worldKeyFor } from "./registry.js";
+import { memberOf } from "./registry.js";
 import type { MovedElement } from "./running-world.js";
 
 export type AttachOptions = {
@@ -74,7 +74,6 @@ export function attachParticle(
   // Read by the particle's own Forces on every Step.
   const wanderOptions = { strength: 0 };
   const tetherOptions = { stiffness: 0 };
-  const key = worldKeyFor(element) ?? options.world;
   let dragging: Dragging | undefined;
 
   function apply() {
@@ -89,7 +88,7 @@ export function attachParticle(
       dragging = startDragging(
         element,
         particle,
-        () => (key ? findWorld(key) : undefined),
+        () => member.world(),
         () => current.fixed ?? false,
       );
     } else if (!current.draggable && dragging) {
@@ -170,24 +169,32 @@ export function attachParticle(
 
   apply();
   element.setAttribute(PARTICLE_ATTRIBUTE, "");
-  const leave = key
-    ? joinWorld(key, (world) => {
-        world.add(moved);
-        return () => world.remove(moved);
-      })
-    : undefined;
+  const member = memberOf(element, options.world, (world) => {
+    world.add(moved);
+    return () => {
+      // A hold has nothing to follow once its World is left, and would keep
+      // that World awake: it ends without a throw, and dragging starts again.
+      if (dragging?.holding) {
+        dragging.stop();
+        dragging = undefined;
+        apply();
+      }
+      world.remove(moved);
+    };
+  });
 
   return {
     particle,
     update(options) {
       current = options;
       apply();
-      if (key) findWorld(key)?.wake();
+      member.rename(options.world);
+      member.wake();
     },
     detach() {
       dragging?.stop();
       dragging = undefined;
-      leave?.();
+      member.leave();
       moved.hide();
       element.removeAttribute(PARTICLE_ATTRIBUTE);
     },

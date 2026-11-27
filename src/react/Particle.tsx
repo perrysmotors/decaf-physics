@@ -65,7 +65,7 @@ export function Particle({
   // A changed option mutates the existing particle; nothing is recreated.
   useEffect(() => {
     attachment.current?.update(options);
-  }, [mass, radius, collides, fixed, wander, tether, draggable]);
+  }, [mass, radius, collides, fixed, wander, tether, draggable, world]);
 
   return (
     <div {...rest} style={{ ...FIT_CONTENT, ...style }} ref={ref}>

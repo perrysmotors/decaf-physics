@@ -1,5 +1,5 @@
 import type { World } from "decaf-physics";
-import { findWorld, keyForElementOrName } from "./registry.js";
+import { findWorld } from "./registry.js";
 
 /**
  * The engine World running for a World element, or for any element inside
@@ -10,6 +10,5 @@ import { findWorld, keyForElementOrName } from "./registry.js";
  * again.
  */
 export function getWorld(elementOrName: Element | string): World | undefined {
-  const key = keyForElementOrName(elementOrName);
-  return key ? findWorld(key)?.engine : undefined;
+  return findWorld(elementOrName)?.engine;
 }
