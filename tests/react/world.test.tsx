@@ -2,6 +2,7 @@
 import { getWorld, Particle, World } from "decaf-physics/react";
 import { StrictMode, type ReactNode } from "react";
 import { beforeEach, describe, expect, test } from "vitest";
+import { startWorld } from "../../src/react/running-world.js";
 import {
   element,
   fakeBrowser,
@@ -74,6 +75,23 @@ test.each([
   expect(browser.leftRunning().intersectionObservers).toBe(1);
   expect(browser.leftRunning().listeners).toBe(1);
 
+  unmount();
+
+  expect(browser.leftRunning()).toEqual(nothingRunning);
+});
+
+test("a World refused because its element already has one starts nothing", () => {
+  mount(<World data-world gravity={{ x: 0, y: 1000 }} />);
+  browser.frame();
+
+  expect(() =>
+    startWorld(element("[data-world]"), {
+      drag: 1,
+      gravity: { x: 0, y: 0 },
+      edges: "bounce",
+      collisions: true,
+    }),
+  ).toThrow("already has a running World");
   unmount();
 
   expect(browser.leftRunning()).toEqual(nothingRunning);
