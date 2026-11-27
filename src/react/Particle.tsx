@@ -62,7 +62,7 @@ export function Particle({
     };
   }, []);
 
-  // A changed option mutates the existing particle; nothing is recreated.
+  // A changed option mutates the existing particle; a changed `world` moves it.
   useEffect(() => {
     attachment.current?.update(options);
   }, [mass, radius, collides, fixed, wander, tether, draggable, world]);

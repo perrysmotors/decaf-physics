@@ -72,9 +72,8 @@ export function memberOf(
   name: string | undefined,
   join: Join,
 ): Member {
-  const above =
-    element.parentElement?.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
-  return joinBy(above, name, join);
+  const parent = element.parentElement;
+  return joinMember(parent ? worldElementOf(parent) : undefined, name, join);
 }
 
 /**
@@ -82,34 +81,39 @@ export function memberOf(
  * points at. The element itself counts if it is a World element.
  */
 export function pointedAt(elementOrName: Element | string, join: Join): Member {
-  return typeof elementOrName === "string"
-    ? joinBy(undefined, elementOrName, join)
-    : joinBy(worldElementOf(elementOrName), undefined, join);
+  const key = keyPointedAt(elementOrName);
+  return typeof key === "string"
+    ? joinMember(undefined, key, join)
+    : joinMember(key, undefined, join);
 }
 
 /** The World a World element, any element inside one, or a name points at. */
 export function findWorld(
   elementOrName: Element | string,
 ): RunningWorld | undefined {
-  const key =
-    typeof elementOrName === "string"
-      ? elementOrName
-      : worldElementOf(elementOrName);
+  const key = keyPointedAt(elementOrName);
   return key ? worlds.get(key) : undefined;
 }
 
+function keyPointedAt(elementOrName: Element | string): WorldKey | undefined {
+  return typeof elementOrName === "string"
+    ? elementOrName
+    : worldElementOf(elementOrName);
+}
+
+/** The nearest World element, counting `element` itself. */
 function worldElementOf(element: Element): Element | undefined {
   return element.closest(`[${WORLD_ATTRIBUTE}]`) ?? undefined;
 }
 
 // A World element, when there is one, wins over the name.
-function joinBy(
+function joinMember(
   worldElement: Element | undefined,
   name: string | undefined,
   join: Join,
 ): Member {
   let key: WorldKey | undefined = worldElement ?? name;
-  let leaveKey = key ? enter(key, join) : undefined;
+  let leaveKey = key ? joinKey(key, join) : undefined;
   let left = false;
 
   const member: Member = {
@@ -120,7 +124,7 @@ function joinBy(
       if (left || nextKey === key) return;
       leaveKey?.();
       key = nextKey;
-      leaveKey = key ? enter(key, join) : undefined;
+      leaveKey = key ? joinKey(key, join) : undefined;
     },
     leave() {
       left = true;
@@ -136,7 +140,7 @@ function joinBy(
  * Calls `join` with the World under `key` whenever it runs, now if it already
  * does. Returns a function that leaves it for good.
  */
-function enter(key: WorldKey, join: Join): () => void {
+function joinKey(key: WorldKey, join: Join): () => void {
   const member: Membership = { join };
   let group = members.get(key);
   if (!group) members.set(key, (group = new Set()));

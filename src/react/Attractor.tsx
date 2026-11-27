@@ -35,7 +35,7 @@ export function Attractor({
     };
   }, []);
 
-  // A changed option mutates the running Force; nothing is recreated.
+  // A changed option mutates the running Force; a changed `world` moves it.
   useEffect(() => {
     attractor.current?.update(options);
   }, [strength, radius, world]);
