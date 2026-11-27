@@ -130,6 +130,28 @@ describe("outside its World", () => {
     expect(translation(element("#b"))).toEqual({ x: 0, y: 0 });
   });
 
+  test("a Particle whose World name is cleared leaves its World, back in its layout position", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    const scene = (world?: string) => (
+      <>
+        <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />
+        <Particle id="b" world={world}>
+          b
+        </Particle>
+      </>
+    );
+    mount(scene("hero"));
+    frames(10);
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+
+    // As Framer sends a World control left empty.
+    rerender(scene(undefined));
+    frames(10);
+
+    expect(getWorld("hero")!.particles).toHaveLength(0);
+    expect(element("#b").style.translate).toBe("");
+  });
+
   test("an Attractor joined by name moves its pull to the World with its new name", () => {
     browser.layout("[data-calm]", { x: 0, y: 0, width: 400, height: 300 });
     browser.layout("#c", { x: 190, y: 140, width: 20, height: 20 });
