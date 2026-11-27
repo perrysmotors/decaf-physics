@@ -19,7 +19,7 @@ import {
 import { startLoop, type Loop } from "./loop.js";
 import { sizeOf } from "./measure.js";
 import { startPointer, type PointerSettings } from "./pointer.js";
-import { closeWorld, openWorld } from "./registry.js";
+import { listWorld } from "./registry.js";
 import { removeFrom } from "./remove-from.js";
 import { watchSettling, type WorldEvents } from "./settling.js";
 
@@ -32,7 +32,7 @@ export type WorldSettings = {
   gravity: { x: number; y: number };
   edges: Edges;
   collisions: boolean;
-  /** Registers the World under this name too, for elements outside it. */
+  /** Lists the World under this name too, for elements outside it. */
   name?: string;
   /** The built-in pointer force. Defaults to none. */
   pointer?: PointerSettings;
@@ -107,7 +107,7 @@ export type RunningWorld = {
 };
 
 /**
- * Starts a World on `element` and registers it, so attachments inside it
+ * Starts a World on `element` and lists it, so attachments inside it
  * join. With `still` set, as when reduced motion is preferred, no loop runs
  * and elements stay in their layout positions. With `startInView`, nothing
  * moves until the element is first well in view.
@@ -129,8 +129,6 @@ export function startWorld(
   };
   const bounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
   const attachments = new Set<MovedElement>();
-  // The name the World is registered under, besides its element.
-  let name: string | undefined;
 
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
@@ -236,11 +234,7 @@ export function startWorld(
       settings.edges = next.edges;
       settings.collisions = next.collisions;
       pointer?.update(next.pointer ?? NO_POINTER);
-      if (next.name !== name) {
-        if (name) closeWorld(name, running);
-        name = next.name;
-        if (name) openWorld(name, running);
-      }
+      listing.rename(next.name);
       settling.wake();
     },
     everyFrame,
@@ -265,14 +259,14 @@ export function startWorld(
     keepAwake: () => settling.keepAwake(),
     stop() {
       stopped = true;
-      closeWorld(element, running);
-      if (name) closeWorld(name, running);
+      listing.close();
       loop?.stop();
       pointer?.stop();
       resizes.disconnect();
     },
   };
+  // Listed under its element now, and under its name by `update`.
+  const listing = listWorld(element, running);
   running.update(settings);
-  openWorld(element, running);
   return running;
 }
