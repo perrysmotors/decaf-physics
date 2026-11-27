@@ -121,13 +121,21 @@ export function attachParticleKeepingPlace(
     }
   }
 
+  // Where the element's Home is in the World, and the box it is drawn in.
+  function homeIn(worldElement: HTMLElement) {
+    const box = boxIn(worldElement, element);
+    // The box includes the offset the element is drawn at, so take it off.
+    return {
+      box,
+      x: box.x - particleClaim.offset.x,
+      y: box.y - particleClaim.offset.y,
+    };
+  }
+
   // Measures the element's Home and size again, moving the particle by as
   // much as its Home moved, so it keeps its offset from it.
   function measure(worldElement: HTMLElement) {
-    const box = boxIn(worldElement, element);
-    // The box includes the offset the element is drawn at, so take it off.
-    const x = box.x - particleClaim.offset.x;
-    const y = box.y - particleClaim.offset.y;
+    const { box, x, y } = homeIn(worldElement);
     particle.x += x - home.x;
     particle.px += x - home.x;
     particle.y += y - home.y;
@@ -154,6 +162,16 @@ export function attachParticleKeepingPlace(
       // with an offset.
       particle.x = particle.px = home.x + particleClaim.offset.x;
       particle.y = particle.py = home.y + particleClaim.offset.y;
+    },
+    rehome(worldElement) {
+      const { x, y } = homeIn(worldElement);
+      // A hundredth of a pixel, as finely as `show` writes, is no move.
+      if (Math.abs(x - home.x) < 0.01 && Math.abs(y - home.y) < 0.01) {
+        return false;
+      }
+      home.x = x;
+      home.y = y;
+      return true;
     },
     show(fraction, bounds) {
       // A fixed particle is not stepped, so its previous position says

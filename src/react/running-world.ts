@@ -57,6 +57,13 @@ export type MovedElement = {
    */
   placeWhereShown(worldElement: HTMLElement): void;
   /**
+   * Measures the element's Home again, leaving the particle where it is in
+   * the World, and says whether the Home moved. For an element outside the
+   * World element, which the page can move relative to the World without
+   * resizing either.
+   */
+  rehome(worldElement: HTMLElement): boolean;
+  /**
    * Moves the element to the particle, blending its last two positions, and
    * keeping it within `bounds` when given, as they are while bouncing.
    */
@@ -129,6 +136,8 @@ export function startWorld(
   };
   const bounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
   const attachments = new Set<MovedElement>();
+  // How each attached element outside the World element stops being watched.
+  const outside = new Map<MovedElement, () => void>();
 
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
@@ -217,12 +226,25 @@ export function startWorld(
       attached.placeWhereShown(element);
       engine.particles.push(attached.particle);
       resizes.observe(attached.element);
+      // An element joined by name can be anywhere on the page, and the page
+      // can move it relative to the World without resizing anything, which
+      // no observer hears of. Its Home is looked at on every frame.
+      if (!element.contains(attached.element)) {
+        outside.set(
+          attached,
+          running.watch(() => {
+            if (attached.rehome(element)) settling.wake();
+          }),
+        );
+      }
       settling.wake();
     },
     remove(attached) {
       if (!attachments.delete(attached)) return;
       removeFrom(engine.particles, attached.particle);
       resizes.unobserve(attached.element);
+      outside.get(attached)?.();
+      outside.delete(attached);
       attached.hide();
       // Others may now have room to move; but a World stopping stays asleep.
       if (!stopped) settling.wake();
