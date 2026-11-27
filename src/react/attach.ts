@@ -99,9 +99,6 @@ export function attachParticleKeepingPlace(
   const wanderOptions = { strength: 0 };
   const tetherOptions = { stiffness: 0 };
   let dragging: Dragging | undefined;
-  // Set while `world` changes, so only a rename, not the World stopping,
-  // ends a hold.
-  let renaming = false;
 
   function apply() {
     particle.mass = current.mass ?? 1;
@@ -196,9 +193,10 @@ export function attachParticleKeepingPlace(
   const member = memberOf(element, options.world, (world) => {
     world.add(moved);
     return () => {
-      // Renamed mid-hold, the hold has nothing to follow and would keep the
-      // old World awake: it ends without a throw, and dragging starts again.
-      if (renaming && dragging?.holding) {
+      // Left mid-hold, for whatever reason, the hold has nothing to follow
+      // and would keep the old World awake: it ends without a throw, and
+      // dragging starts again.
+      if (dragging?.holding) {
         dragging.stop();
         dragging = undefined;
         apply();
@@ -212,9 +210,7 @@ export function attachParticleKeepingPlace(
     update(options) {
       current = options;
       apply();
-      renaming = true;
       member.rename(options.world);
-      renaming = false;
       member.wake();
     },
     detach({ keepPlace = false } = {}) {

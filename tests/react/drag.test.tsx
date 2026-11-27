@@ -294,3 +294,42 @@ test("renaming the World of a held particle lets it go without a throw, and the 
   browser.frame();
   expect(translation(element("#a"))).toEqual({ x: 30, y: 0 });
 });
+
+test("a World stopping and starting again lets a held particle go without a throw", () => {
+  const scene = (still: boolean) => (
+    <World data-world still={still}>
+      <Particle id="a" draggable>
+        a
+      </Particle>
+    </World>
+  );
+  mount(scene(false));
+  browser.frame();
+
+  pointer(element("#a"), "pointerdown", 200, 150);
+  for (let x = 205; x <= 240; x += 5) {
+    pointer(element("#a"), "pointermove", x, 150);
+    browser.frame();
+  }
+  rerender(scene(true));
+  rerender(scene(false));
+  browser.frame();
+  const letGo = translation(element("#a"));
+  // Dragging on: the hold has ended, so the pointer no longer moves it.
+  for (let x = 245; x <= 280; x += 5) {
+    pointer(element("#a"), "pointermove", x, 150);
+    browser.frame();
+  }
+  pointer(element("#a"), "pointerup", 280, 150);
+  for (let i = 0; i < 60; i++) browser.frame();
+
+  // Not thrown: it stays where it was let go.
+  const after = translation(element("#a"));
+  expect(Math.abs(after.x - letGo.x)).toBeLessThan(1);
+  expect(Math.abs(after.y - letGo.y)).toBeLessThan(1);
+  // And it can be picked up and dragged again.
+  pointer(element("#a"), "pointerdown", 200 + after.x, 150 + after.y);
+  pointer(element("#a"), "pointermove", 230 + after.x, 150 + after.y);
+  browser.frame();
+  expect(translation(element("#a")).x).toBeCloseTo(after.x + 30, 5);
+});
