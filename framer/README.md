@@ -66,7 +66,9 @@ To move only the layers you choose, and keep headings and backgrounds in the Sta
 
 ### Adding a Force
 
-A Force pulls the World's layers towards its centre, or pushes them away. It is invisible on the published site. It follows wherever it currently is on the page, so:
+A Force pulls the World's layers towards its centre, or pushes them away. On the published site it is invisible, unless you connect a layer to its **Layer** control, such as an icon or a glow. The layer is drawn at its own size, centred on the Force, and is never clipped, even when it is bigger than the Force. The pull stays at the centre of the Force's own box, however big the layer is. The layer you connect is a source layer, as a Stage is: keep it on the canvas outside your page's breakpoints, so it is not also shown on the page as an ordinary layer.
+
+It follows wherever it currently is on the page, so:
 
 - give the Force Framer's Drag effect, and visitors can drag the pull about;
 - put it inside a frame with a loop effect, and the pull moves round with it;
@@ -130,6 +132,7 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 
 | Control      | What it does                                                                                                                                                                                                      |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layer**    | Optional. A layer to show, drawn at its own size and centred on the Force. Only one. Without it, the Force is invisible on the published site.                                                                    |
 | **Mode**     | Attract (the default) pulls layers towards the Force; Repel pushes them away.                                                                                                                                     |
 | **Strength** | How hard it pulls or pushes. Strongest at the centre, fading to nothing at the edge of its reach. With Reach Unlimited it pulls this hard at any distance, so a lower Strength usually suits it. 2000 by default. |
 | **Reach**    | Limited (the default) stops at Distance. Unlimited pulls every layer in its World, however far away, so layers pushed out of a World with Edges None come back.                                                   |

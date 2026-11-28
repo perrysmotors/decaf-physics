@@ -4,15 +4,22 @@
 // on a frame around it, or a custom cursor it sits in. It is never a particle
 // itself.
 //
+// It is invisible unless a layer is connected. The layer is drawn at its own
+// size, centred on the Force's box, and never clipped. It sits outside the
+// box's layout, so however big it is, the box the pull is measured from stays
+// the Force's own.
+//
 // On the canvas nothing moves, and a faint circle shows how far it reaches,
 // unless its Reach is Unlimited.
 
 import { addPropertyControls, ControlType, useIsStaticRenderer } from "framer";
 import { Attractor } from "decaf-physics/react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { guideStyle } from "./shared.js";
 
 type Props = {
+  /** An optional layer to show, centred on the Force. */
+  layer?: ReactNode;
   /** The pull or push at the centre, in px/s². */
   strength: number;
   /** Whether the pull stops at Distance, or reaches every particle in its World. */
@@ -31,7 +38,7 @@ const defaults = {
   distance: 200,
   mode: "attract",
   world: "",
-} satisfies Omit<Props, "style">;
+} satisfies Omit<Props, "layer" | "style">;
 
 /**
  * @framerSupportedLayoutWidth any-prefer-fixed
@@ -40,6 +47,7 @@ const defaults = {
  * @framerIntrinsicHeight 20
  */
 export default function Force({
+  layer,
   strength = defaults.strength,
   reach = defaults.reach,
   distance = defaults.distance,
@@ -55,12 +63,33 @@ export default function Force({
       strength={mode === "repel" ? -strength : strength}
       reach={attractorReach}
       world={world.trim() || undefined}
-      style={{ position: "relative", ...style }}
+      style={
+        layer
+          ? { position: "relative", ...style, overflow: "visible" }
+          : { position: "relative", ...style }
+      }
     >
+      {layer && <div style={layerStyle}>{layer}</div>}
+      {/* After the layer, so drawn above it. */}
       {isStatic && <Guide reach={attractorReach} />}
     </Attractor>
   );
 }
+
+/**
+ * Centres the layer on the Force's box at its own size. Positioned at 50% and
+ * pulled back by half its size, it overflows the box evenly on every side, and
+ * being out of flow it leaves the box, and so the pull's centre, as it is.
+ */
+const layerStyle: CSSProperties = {
+  position: "absolute",
+  left: "50%",
+  top: "50%",
+  translate: "-50% -50%",
+  width: "max-content",
+  height: "max-content",
+  overflow: "visible",
+};
 
 /**
  * A small circle filling the layer's box, and a faint one round its centre as
@@ -88,6 +117,11 @@ function Guide({ reach }: { reach: number }) {
 }
 
 addPropertyControls<Partial<Props>>(Force, {
+  layer: {
+    type: ControlType.Slot,
+    title: "Layer",
+    maxCount: 1,
+  },
   mode: {
     type: ControlType.Enum,
     title: "Mode",
