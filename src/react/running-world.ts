@@ -47,17 +47,11 @@ export type MovedElement = {
   /** The particle's own Forces (wander and tether), run on every Step. */
   readonly force: Force;
   /**
-   * Measures the element's Home and size again, relative to the World
-   * element. The particle moves with its Home, keeping its offset from it.
+   * The element's layout may have changed, as the World element or the
+   * element resized: it measures its Home and size again, relative to the
+   * World element, and decides for itself whether the particle moves too.
    */
-  measure(worldElement: HTMLElement): void;
-  /**
-   * Measures the element's Home and size again, leaving the particle where
-   * it is in the World, and says whether either changed. For an element
-   * outside the World element, which the page can move relative to the World,
-   * with or without resizing either.
-   */
-  rehome(worldElement: HTMLElement): boolean;
+  relayout(worldElement: HTMLElement): void;
   /**
    * Moves the element to the particle, blending its last two positions, and
    * keeping it within `bounds` when given, as they are while bouncing.
@@ -134,9 +128,6 @@ export function startWorld(
   };
   const bounds: Bounds = { x: 0, y: 0, width: 0, height: 0 };
   const attachments = new Set<MovedElement>();
-  // Each attached element outside the World element, and how to stop
-  // watching its Home.
-  const stopWatchingOutside = new Map<MovedElement, () => void>();
 
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them.
@@ -182,11 +173,7 @@ export function startWorld(
     if (resized.has(element)) measureBounds();
     for (const attached of attachments) {
       if (resized.has(element) || resized.has(attached.element)) {
-        // An element inside the World moves with its Home, as its layout in
-        // the World changed; one outside it stays where it is in the World,
-        // as it does when the page moves it.
-        if (stopWatchingOutside.has(attached)) attached.rehome(element);
-        else attached.measure(element);
+        attached.relayout(element);
       }
     }
     settling.wake();
@@ -228,25 +215,12 @@ export function startWorld(
       attachments.add(attached);
       engine.particles.push(attached.particle);
       resizes.observe(attached.element);
-      // An element joined by name can be anywhere on the page, and the page
-      // can move it relative to the World without resizing anything, which
-      // no observer hears of. Its Home is looked at on every frame.
-      if (!element.contains(attached.element)) {
-        stopWatchingOutside.set(
-          attached,
-          running.watch(() => {
-            if (attached.rehome(element)) settling.wake();
-          }),
-        );
-      }
       settling.wake();
     },
     remove(attached) {
       if (!attachments.delete(attached)) return;
       removeFrom(engine.particles, attached.particle);
       resizes.unobserve(attached.element);
-      stopWatchingOutside.get(attached)?.();
-      stopWatchingOutside.delete(attached);
       attached.hide();
       // Others may now have room to move; but a World stopping stays asleep.
       if (!stopped) settling.wake();

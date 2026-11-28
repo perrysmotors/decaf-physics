@@ -122,6 +122,9 @@ export function startMoving(
   const wanderOptions = { strength: 0 };
   const tetherOptions = { stiffness: 0 };
   let dragging: Dragging | undefined;
+  // Whether the element is outside the World element it joined, as one
+  // joined by name can be. Decided on each join, and kept while joined.
+  let outside = false;
 
   function apply() {
     particle.mass = current.mass ?? 1;
@@ -171,6 +174,25 @@ export function startMoving(
     apply();
   }
 
+  // Measures the element's Home and size again, leaving the particle where
+  // it is in the World, and says whether either changed.
+  function rehome(worldElement: HTMLElement) {
+    const { at, radius } = measureIn(worldElement);
+    // Less than `show` would draw is no move.
+    const shifted =
+      toHundredths(at.x - home.x) !== 0 || toHundredths(at.y - home.y) !== 0;
+    const resized = radius !== automaticRadius;
+    if (shifted) {
+      home.x = at.x;
+      home.y = at.y;
+    }
+    if (resized) {
+      automaticRadius = radius;
+      apply();
+    }
+    return shifted || resized;
+  }
+
   const drift = wander(particle, wanderOptions);
   const pullHome = tether(particle, home, tetherOptions);
   const moved: MovedElement = {
@@ -180,22 +202,12 @@ export function startMoving(
       drift(world, dt);
       pullHome(world, dt);
     },
-    measure,
-    rehome(worldElement) {
-      const { at, radius } = measureIn(worldElement);
-      // Less than `show` would draw is no move.
-      const moved =
-        toHundredths(at.x - home.x) !== 0 || toHundredths(at.y - home.y) !== 0;
-      const resized = radius !== automaticRadius;
-      if (moved) {
-        home.x = at.x;
-        home.y = at.y;
-      }
-      if (resized) {
-        automaticRadius = radius;
-        apply();
-      }
-      return moved || resized;
+    relayout(worldElement) {
+      // An element inside the World moves with its Home, as its layout in
+      // the World changed; one outside it stays where it is in the World,
+      // as it does when the page moves it.
+      if (outside) rehome(worldElement);
+      else measure(worldElement);
     },
     show(fraction, bounds) {
       // A fixed particle is not stepped, so its previous position says
@@ -229,12 +241,21 @@ export function startMoving(
   apply();
   let left = false;
   const member = memberOf(element, options.world, (world) => {
+    outside = !world.element.contains(element);
     // Placed where the element is drawn, not moving: at its Home, unless it
     // started with an inline offset.
     measure(world.element);
     particle.x = particle.px = home.x + mover.offset.x;
     particle.y = particle.py = home.y + mover.offset.y;
     world.add(moved);
+    // An element outside the World can be anywhere on the page, and the
+    // page can move it relative to the World without resizing anything,
+    // which no observer hears of. Its Home is looked at on every frame.
+    const stopWatching = outside
+      ? world.watch(() => {
+          if (rehome(world.element)) world.wake();
+        })
+      : undefined;
     return () => {
       // Left mid-hold, for whatever reason, the hold has nothing to follow
       // and would keep the old World awake: it ends without a throw, and
@@ -244,6 +265,7 @@ export function startMoving(
         dragging = undefined;
         apply();
       }
+      stopWatching?.();
       world.remove(moved);
     };
   });
