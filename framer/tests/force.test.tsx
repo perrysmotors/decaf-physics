@@ -17,15 +17,25 @@ function force() {
   return document.body.firstElementChild!.firstElementChild as HTMLElement;
 }
 
-/** Each element from `#a` up to, but not including, the Force's element. */
+/**
+ * The elements between the layer `#a` and the Force's element, innermost
+ * first: whatever holds the layer in place.
+ */
 function holders() {
   const found: HTMLElement[] = [];
-  let at = document.querySelector<HTMLElement>("#a");
+  let at = document.querySelector<HTMLElement>("#a")?.parentElement;
   while (at && at !== force()) {
     found.push(at);
     at = at.parentElement;
   }
   return found;
+}
+
+/** The one element holding the layer, directly inside the Force's element. */
+function holder() {
+  const found = holders();
+  expect(found).toHaveLength(1);
+  return found[0]!;
 }
 
 test("a Force with no layer renders an empty box, as before", () => {
@@ -35,13 +45,25 @@ test("a Force with no layer renders an empty box, as before", () => {
   expect(force().style.position).toBe("relative");
 });
 
+test.each([
+  ["an empty Layer", []],
+  ["no Layer", undefined],
+])("with %s, a Force renders as before, guides and all", (_, layer) => {
+  setStatic(true);
+  mount(<Force reach="limited" distance={150} layer={layer} />);
+
+  expect(force().children).toHaveLength(2);
+  expect(
+    [...force().children].every((child) => child.matches("[data-decaf-guide]")),
+  ).toBe(true);
+  expect(force().style.position).toBe("relative");
+  expect(force().style.overflow).toBe("");
+});
+
 test("a Force draws its layer centred on its box, overflowing evenly on every side", () => {
   mount(<Force layer={<div id="a" />} />);
 
-  const [, wrapper] = holders();
-  expect(wrapper).toBeDefined();
-  expect(wrapper!.parentElement).toBe(force());
-  expect(wrapper!.style).toMatchObject({
+  expect(holder().style).toMatchObject({
     position: "absolute",
     left: "50%",
     top: "50%",
@@ -52,15 +74,14 @@ test("a Force draws its layer centred on its box, overflowing evenly on every si
 test("a Force's layer is drawn at its own size, not stretched to the box", () => {
   mount(<Force layer={<div id="a" />} />);
 
-  const [, wrapper] = holders();
-  expect(wrapper!.style.width).toBe("max-content");
-  expect(wrapper!.style.height).toBe("max-content");
+  expect(holder().style.width).toBe("max-content");
+  expect(holder().style.height).toBe("max-content");
 });
 
 test("nothing round a Force's layer clips it", () => {
   mount(<Force layer={<div id="a" />} />);
 
-  for (const element of [...holders().slice(1), force()]) {
+  for (const element of [...holders(), force()]) {
     expect(element.style.overflow).toBe("visible");
   }
 });
@@ -72,9 +93,8 @@ test("on the canvas, a Force with a layer still draws both guides, the box's abo
   const guides = [...force().querySelectorAll("[data-decaf-guide]")];
   expect(guides).toHaveLength(2);
   const box = guides.find((guide) => (guide as HTMLElement).style.inset)!;
-  const [, wrapper] = holders();
   // Later in the box, so drawn above the layer.
   expect(
-    wrapper!.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING,
+    holder().compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });

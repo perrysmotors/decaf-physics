@@ -14,7 +14,7 @@
 
 import { addPropertyControls, ControlType, useIsStaticRenderer } from "framer";
 import { Attractor } from "decaf-physics/react";
-import type { CSSProperties, ReactNode } from "react";
+import { Children, type CSSProperties, type ReactNode } from "react";
 import { guideStyle } from "./shared.js";
 
 type Props = {
@@ -57,19 +57,23 @@ export default function Force({
 }: Partial<Props>) {
   const isStatic = useIsStaticRenderer();
   const attractorReach = reach === "unlimited" ? Infinity : distance;
+  // An unconnected Slot may arrive as an empty list rather than nothing.
+  const hasLayer = Children.count(layer) > 0;
 
   return (
     <Attractor
       strength={mode === "repel" ? -strength : strength}
       reach={attractorReach}
       world={world.trim() || undefined}
-      style={
-        layer
-          ? { position: "relative", ...style, overflow: "visible" }
-          : { position: "relative", ...style }
-      }
+      // Overflow is set, not left to the default, so a layer bigger than the
+      // box always shows; after `style`, so nothing passed in can clip it.
+      style={{
+        position: "relative",
+        ...style,
+        ...(hasLayer && { overflow: "visible" }),
+      }}
     >
-      {layer && <div style={layerStyle}>{layer}</div>}
+      {hasLayer && <div style={layerStyle}>{layer}</div>}
       {/* After the layer, so drawn above it. */}
       {isStatic && <Guide reach={attractorReach} />}
     </Attractor>
@@ -80,6 +84,7 @@ export default function Force({
  * Centres the layer on the Force's box at its own size. Positioned at 50% and
  * pulled back by half its size, it overflows the box evenly on every side, and
  * being out of flow it leaves the box, and so the pull's centre, as it is.
+ * Its overflow is set too, for the same reason as the Force's.
  */
 const layerStyle: CSSProperties = {
   position: "absolute",
