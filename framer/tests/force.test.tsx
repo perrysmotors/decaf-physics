@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // A Force's connected layer. jsdom does no layout, so where the layer is
 // drawn is read from the styles that place it: centred on the Force's box,
-// at its own size, and never clipped.
+// at its own size, and never clipped; and in the box's layout, so a Force
+// set to Fit takes the layer's size.
 import { beforeEach, expect, test } from "vitest";
 import Force from "../src/Force.js";
 import { setStatic } from "./framer.js";
@@ -58,24 +59,26 @@ test.each([
   ).toBe(true);
   expect(force().style.position).toBe("relative");
   expect(force().style.overflow).toBe("");
+  expect(force().style.display).toBe("");
 });
 
-test("a Force draws its layer centred on its box, overflowing evenly on every side", () => {
+test("a Force lays its layer out in its own box, centred, overflowing evenly on every side", () => {
+  // In its box's layout, so a Force set to Fit takes the layer's size; and
+  // flex centring overflows evenly when the box is fixed and smaller.
   mount(<Force layer={<div id="a" />} />);
 
-  expect(holder().style).toMatchObject({
-    position: "absolute",
-    left: "50%",
-    top: "50%",
-    translate: "-50% -50%",
+  expect(force().style).toMatchObject({
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
   });
+  expect(holder().style.position).toBe("");
 });
 
-test("a Force's layer is drawn at its own size, not stretched to the box", () => {
+test("a Force's layer is drawn at its own size, not squeezed or stretched to the box", () => {
   mount(<Force layer={<div id="a" />} />);
 
-  expect(holder().style.width).toBe("max-content");
-  expect(holder().style.height).toBe("max-content");
+  expect(holder().style.flex).toBe("0 0 auto");
 });
 
 test("nothing round a Force's layer clips it", () => {

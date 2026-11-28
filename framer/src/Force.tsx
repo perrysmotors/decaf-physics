@@ -5,9 +5,9 @@
 // itself.
 //
 // It is invisible unless a layer is connected. The layer is drawn at its own
-// size, centred on the Force's box, and never clipped. It sits outside the
-// box's layout, so however big it is, the box the pull is measured from stays
-// the Force's own.
+// size, centred on the Force's box, and never clipped. Set to Fit, the box
+// takes the layer's size; set to a size of its own, a bigger layer overflows
+// it evenly, and the box the pull is measured from stays the Force's own.
 //
 // On the canvas nothing moves, and a faint circle shows how far it reaches,
 // unless its Reach is Unlimited.
@@ -41,8 +41,8 @@ const defaults = {
 } satisfies Omit<Props, "layer" | "style">;
 
 /**
- * @framerSupportedLayoutWidth fixed
- * @framerSupportedLayoutHeight fixed
+ * @framerSupportedLayoutWidth any-prefer-fixed
+ * @framerSupportedLayoutHeight any-prefer-fixed
  * @framerIntrinsicWidth 20
  * @framerIntrinsicHeight 20
  */
@@ -70,7 +70,7 @@ export default function Force({
       style={{
         position: "relative",
         ...style,
-        ...(hasLayer && { overflow: "visible" }),
+        ...(hasLayer && centred),
       }}
     >
       {hasLayer && <div style={layerStyle}>{layer}</div>}
@@ -81,20 +81,23 @@ export default function Force({
 }
 
 /**
- * Centres the layer on the Force's box at its own size. Positioned at 50% and
- * pulled back by half its size, it overflows the box evenly on every side, and
- * being out of flow it leaves the box, and so the pull's centre, as it is.
- * Its overflow is set too, for the same reason as the Force's.
+ * Lays the layer out in the Force's box, centred. A box set to Fit hugs it;
+ * a box with a size of its own keeps that size, and flex centring lets a
+ * bigger layer overflow it evenly on every side.
  */
-const layerStyle: CSSProperties = {
-  position: "absolute",
-  left: "50%",
-  top: "50%",
-  translate: "-50% -50%",
-  width: "max-content",
-  height: "max-content",
+const centred: CSSProperties = {
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
   overflow: "visible",
 };
+
+/**
+ * Holds the layer at its own size: never squeezed to a smaller box, nor
+ * stretched to a bigger one. Its overflow is set for the same reason as the
+ * Force's.
+ */
+const layerStyle: CSSProperties = { flex: "none", overflow: "visible" };
 
 /**
  * A small circle filling the layer's box, and a faint one round its centre as

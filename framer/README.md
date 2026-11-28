@@ -66,7 +66,7 @@ To move only the layers you choose, and keep headings and backgrounds in the Sta
 
 ### Adding a Force
 
-A Force pulls the World's layers towards its centre, or pushes them away. On the published site it is invisible, unless you connect a layer to its **Layer** control, such as an icon or a glow. The layer is drawn at its own size, centred on the Force, and is never clipped, even when it is bigger than the Force. The pull stays at the centre of the Force's own box, however big the layer is. The layer you connect is a source layer, as a Stage is: keep it on the canvas outside your page's breakpoints, so it is not also shown on the page as an ordinary layer.
+A Force pulls the World's layers towards its centre, or pushes them away. On the published site it is invisible, unless you connect a layer to its **Layer** control, such as an icon or a glow. The layer is drawn at its own size, centred on the Force, and is never clipped, even when it is bigger than the Force. Set the Force's width and height to Fit to make it the layer's size. The pull stays at the centre of the Force's own box, however big the layer is. The layer you connect is a source layer, as a Stage is: keep it on the canvas outside your page's breakpoints, so it is not also shown on the page as an ordinary layer.
 
 It follows wherever it currently is on the page, so:
 
