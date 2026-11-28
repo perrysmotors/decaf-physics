@@ -1,13 +1,22 @@
 // @vitest-environment jsdom
 import {
   attachParticle,
+  getWorld,
+  Particle,
   World,
   type AttachOptions,
   type Attachment,
 } from "decaf-physics/react";
 import { act, useEffect, useRef } from "react";
-import { beforeEach, expect, test } from "vitest";
-import { fakeBrowser, mount, translation } from "./browser.js";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  element,
+  fakeBrowser,
+  frames,
+  mount,
+  rerender,
+  translation,
+} from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
 
@@ -114,4 +123,208 @@ test("a translate from a stylesheet stays part of Home", () => {
   expect(translation(a)).toEqual({ x: 0, y: 0 });
   act(() => attachment!.detach());
   style.remove();
+});
+
+describe("outside its World", () => {
+  test("a Particle joins a World by name", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    mount(
+      <>
+        <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />
+        <Particle id="b" world="hero">
+          b
+        </Particle>
+      </>,
+    );
+    frames(10);
+
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+    expect(getWorld("hero")!.particles).toHaveLength(1);
+  });
+
+  test("a Particle joined by name moves to the World with its new name, arriving at its Home", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    browser.layout("[data-calm]", { x: 0, y: 0, width: 400, height: 300 });
+    const scene = (world: string) => (
+      <>
+        <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />
+        <World data-calm name="calm" />
+        <Particle id="b" world={world}>
+          b
+        </Particle>
+      </>
+    );
+    mount(scene("hero"));
+    frames(10);
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+
+    rerender(scene("calm"));
+    frames(10);
+
+    expect(getWorld("hero")!.particles).toHaveLength(0);
+    expect(getWorld("calm")!.particles).toHaveLength(1);
+    // Placed at its Home, with no speed carried over from the falling.
+    expect(translation(element("#b"))).toEqual({ x: 0, y: 0 });
+  });
+
+  test("with two Worlds of one name, a Particle joined by it is in the first only, and moves to the second at its Home when the first goes", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    browser.layout("[data-second]", { x: 0, y: 0, width: 400, height: 300 });
+    const scene = (both: boolean) => (
+      <>
+        {both && <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />}
+        <World data-second name="hero" gravity={{ x: 0, y: 1000 }} />
+        <Particle id="b" world="hero">
+          b
+        </Particle>
+      </>
+    );
+    mount(scene(true));
+    const first = getWorld(element("[data-world]")!)!;
+    const second = getWorld(element("[data-second]")!)!;
+    frames(10);
+
+    expect(first.particles).toHaveLength(1);
+    expect(second.particles).toHaveLength(0);
+    expect(getWorld("hero")).toBe(first);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+
+    rerender(scene(false));
+
+    expect(second.particles).toHaveLength(1);
+    expect(getWorld("hero")).toBe(second);
+    expect(translation(element("#b"))).toEqual({ x: 0, y: 0 });
+    warn.mockRestore();
+  });
+
+  test("a Particle joined by name is drawn where its particle is after the page moves its World without resizing anything", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    mount(
+      <>
+        <World data-world name="hero" />
+        <Particle id="b" world="hero">
+          b
+        </Particle>
+      </>,
+    );
+    frames(120);
+    const world = getWorld("hero")!;
+    expect(world.particles[0]!.y).toBeCloseTo(50, 5);
+
+    // Something above the World grows, pushing it 100 px down the page; the
+    // Particle, elsewhere on the page, stays put. Neither changes size.
+    browser.layout("[data-world]", { x: 0, y: 100, width: 400, height: 300 });
+    frames(2);
+
+    // The particle stays where it was in the World, and is drawn there.
+    expect(world.particles[0]!.y).toBeCloseTo(50, 5);
+    expect(translation(element("#b"))).toEqual({ x: 0, y: 100 });
+  });
+
+  test("a Particle joined by name stays where it is in the World when its World resizes and moves at once", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    mount(
+      <>
+        <World data-world name="hero" />
+        <Particle id="b" world="hero">
+          b
+        </Particle>
+      </>,
+    );
+    frames(120);
+    const world = getWorld("hero")!;
+
+    // The World grows and is pushed 100 px down the page in one change.
+    browser.resize("[data-world]", { x: 0, y: 100, width: 400, height: 400 });
+    frames(2);
+
+    expect(world.particles[0]!.y).toBeCloseTo(50, 5);
+    expect(translation(element("#b"))).toEqual({ x: 0, y: 100 });
+  });
+
+  test("a Particle whose World name is cleared leaves its World, back in its layout position", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    const scene = (world?: string) => (
+      <>
+        <World data-world name="hero" gravity={{ x: 0, y: 1000 }} />
+        <Particle id="b" world={world}>
+          b
+        </Particle>
+      </>
+    );
+    mount(scene("hero"));
+    frames(10);
+    expect(translation(element("#b")).y).toBeGreaterThan(5);
+
+    // As Framer sends a World control left empty.
+    rerender(scene(undefined));
+    frames(10);
+
+    expect(getWorld("hero")!.particles).toHaveLength(0);
+    expect(element("#b").style.translate).toBe("");
+  });
+
+  test("an ancestor World element still wins once the name changes", () => {
+    const scene = (world: string) => (
+      <>
+        <World name="elsewhere" />
+        <World name="other" />
+        <World data-world>
+          <Particle id="a" world={world}>
+            a
+          </Particle>
+        </World>
+      </>
+    );
+    mount(scene("elsewhere"));
+
+    rerender(scene("other"));
+
+    expect(getWorld(element("#a")!)!.particles).toHaveLength(1);
+    expect(getWorld("elsewhere")!.particles).toHaveLength(0);
+    expect(getWorld("other")!.particles).toHaveLength(0);
+  });
+
+  test("an ancestor World element wins over a name", () => {
+    mount(
+      <>
+        <World name="elsewhere" />
+        <World data-world>
+          <Particle id="a" world="elsewhere">
+            a
+          </Particle>
+        </World>
+      </>,
+    );
+
+    expect(getWorld(element("#a")!)!.particles).toHaveLength(1);
+    expect(getWorld("elsewhere")!.particles).toHaveLength(0);
+  });
+  test("a Particle joined by name keeps its place in the World when its own element resizes, taking its new radius", () => {
+    browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+    mount(
+      <>
+        <World data-world name="hero" />
+        <Particle id="b" world="hero">
+          b
+        </Particle>
+      </>,
+    );
+    frames(120);
+    const particle = getWorld("hero")!.particles[0]!;
+    expect(particle.radius).toBe(10);
+
+    // It grows to 40 × 40 from its top-left corner, so its centre, and with
+    // it its Home, moves 10 px right and 10 px down.
+    browser.resize("#b", { x: 190, y: 40, width: 40, height: 40 });
+    frames(2);
+
+    // The particle stays where it was in the World, now 20 px across.
+    expect(particle.x).toBeCloseTo(200, 5);
+    expect(particle.y).toBeCloseTo(50, 5);
+    expect(particle.radius).toBe(20);
+    expect(translation(element("#b"))).toEqual({ x: -10, y: -10 });
+  });
 });
