@@ -101,8 +101,8 @@ addPropertyControls<Partial<Props>>(Force, {
     title: "Strength",
     defaultValue: defaults.strength,
     min: 0,
-    max: 20000,
-    step: 100,
+    max: 50000,
+    step: 500,
     description:
       "Limited: strongest at the centre, fading to nothing at Distance. Unlimited: this strong everywhere.",
   },
