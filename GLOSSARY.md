@@ -63,8 +63,12 @@ _Avoid_: Hit, contact, overlap
 ### Elements
 
 **World element**:
-The DOM element whose box is a world's bounds and whose descendants can be attached to that world.
+The DOM element whose box is a world's bounds. Its descendants join that world.
 _Avoid_: Container, stage
+
+**World name**:
+A name a world can be listed under, so an element outside its World element can join it. One world holds a name at a time; others with the same name wait their turn.
+_Avoid_: Channel, id, key
 
 **Attachment**:
 The link that makes one DOM element a particle: the element is measured, a particle is created for it, and the element then follows the particle.
