@@ -48,16 +48,16 @@ export default function Force({
   style,
 }: Partial<Props>) {
   const isStatic = useIsStaticRenderer();
-  const unlimited = reach === "unlimited";
+  const attractorReach = reach === "unlimited" ? Infinity : distance;
 
   return (
     <Attractor
       strength={mode === "repel" ? -strength : strength}
-      reach={unlimited ? Infinity : distance}
+      reach={attractorReach}
       world={world.trim() || undefined}
       style={{ position: "relative", ...style }}
     >
-      {isStatic && <Guide distance={unlimited ? undefined : distance} />}
+      {isStatic && <Guide reach={attractorReach} />}
     </Attractor>
   );
 }
@@ -67,18 +67,18 @@ export default function Force({
  * far as the Force reaches. An unlimited Reach has no edge to draw, so it
  * gets only the small one.
  */
-function Guide({ distance }: { distance: number | undefined }) {
+function Guide({ reach }: { reach: number }) {
   return (
     <>
-      {distance !== undefined && (
+      {Number.isFinite(reach) && (
         <div
           data-decaf-guide=""
           style={{
             ...guideStyle,
-            left: `calc(50% - ${distance}px)`,
-            top: `calc(50% - ${distance}px)`,
-            width: distance * 2,
-            height: distance * 2,
+            left: `calc(50% - ${reach}px)`,
+            top: `calc(50% - ${reach}px)`,
+            width: reach * 2,
+            height: reach * 2,
           }}
         />
       )}
@@ -104,7 +104,7 @@ addPropertyControls<Partial<Props>>(Force, {
     max: 20000,
     step: 100,
     description:
-      "Strongest at the centre, fading to nothing at the edge of its Reach, unless Reach is Unlimited.",
+      "Limited: strongest at the centre, fading to nothing at Distance. Unlimited: this strong everywhere.",
   },
   reach: {
     type: ControlType.Enum,

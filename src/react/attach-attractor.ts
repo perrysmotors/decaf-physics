@@ -10,7 +10,8 @@ import type { RunningWorld } from "./running-world.js";
 export type AttractorOptions = {
   /**
    * The pull at the element's centre, in px/s², fading to nothing at the
-   * edge of its reach. Negative pushes away instead. Defaults to 2000.
+   * edge of its reach, or the pull everywhere when `reach` is `Infinity`.
+   * Negative pushes away instead. Defaults to 2000.
    */
   strength?: number;
   /**
