@@ -15,14 +15,14 @@ export type AttractorProps = ComponentPropsWithoutRef<"div"> & AttractorOptions;
  */
 export function Attractor({
   strength,
-  radius,
+  reach,
   world,
   children,
   ...rest
 }: AttractorProps) {
   const ref = useRef<HTMLDivElement>(null);
   const attractor = useRef<AttachedAttractor>(null);
-  const options: AttractorOptions = { strength, radius, world };
+  const options: AttractorOptions = { strength, reach, world };
 
   // Attached with the options of the render that mounted it; later changes
   // arrive through the effect after this one.
@@ -38,7 +38,7 @@ export function Attractor({
   // A changed option mutates the running Force; a changed `world` moves it.
   useEffect(() => {
     attractor.current?.update(options);
-  }, [strength, radius, world]);
+  }, [strength, reach, world]);
 
   return (
     <div {...rest} ref={ref}>

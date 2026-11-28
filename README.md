@@ -90,7 +90,7 @@ A `div` whose box is the World's bounds. Particles and Attractors anywhere insid
 | `collisions`      | `boolean`                        | `true`     | Whether particles collide with each other.                                                                                                                                                                                                                |
 | `pointer`         | `"none" \| "attract" \| "repel"` | `"none"`   | A force that follows the mouse anywhere in the viewport, including over elements above the World, or a finger while it is down. It never blocks scrolling.                                                                                                |
 | `pointerStrength` | `number`                         | `2000`     | The pointer's pull or push at its centre, in px/s².                                                                                                                                                                                                       |
-| `pointerRadius`   | `number`                         | `150`      | How far the pointer reaches, in px.                                                                                                                                                                                                                       |
+| `pointerReach`    | `number`                         | `150`      | How far the pointer reaches, in px.                                                                                                                                                                                                                       |
 | `name`            | `string`                         | none       | Registers the World under a name, so a `Particle` or `Attractor` rendered outside the World element can join it.                                                                                                                                          |
 | `startInView`     | `boolean`                        | `false`    | Holds every particle at its Home until the World is first well in view (half of it, or half the screen if it is taller), so its opening motion is seen. Read when the World starts.                                                                       |
 | `still`           | `boolean`                        | `false`    | Runs no simulation: elements stay in their layout positions and cannot be dragged, but are still measured, so `getWorld` reports each particle at its Home with its radius (useful for drawing guides in an editor). Changing it starts the World afresh. |
@@ -122,11 +122,11 @@ Changing an option updates the existing particle in place.
 
 A `div` whose current position on screen pulls the particles of its World towards it, or pushes them away. Its element is measured every frame, so a CSS animation, layout or anything else that moves it moves the pull, and its moving wakes a settled World. It does not move itself and is not a particle; adoption skips it, and any child that holds it. It accepts every `div` prop, plus:
 
-| Prop       | Type     | Default | What it does                                                                                                         |
-| ---------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `strength` | `number` | `2000`  | The pull at the element's centre, in px/s², fading linearly to nothing at the radius. Negative pushes away.          |
-| `radius`   | `number` | `200`   | How far the pull reaches from the element's centre, in px.                                                           |
-| `world`    | `string` | none    | The name of a World to pull in, used only when the element is not inside a World element. Read once, when it mounts. |
+| Prop       | Type     | Default | What it does                                                                                                                                                            |
+| ---------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strength` | `number` | `2000`  | The pull at the element's centre, in px/s², fading linearly to nothing at its reach. Negative pushes away.                                                              |
+| `reach`    | `number` | `200`   | How far the pull reaches from the element's centre, in px. `Infinity` pulls evenly everywhere: every particle in the World feels the full `strength`, however far away. |
+| `world`    | `string` | none    | The name of a World to pull in, used only when the element is not inside a World element. Read once, when it mounts.                                                    |
 
 ### `attachParticle(element, options?)`
 
@@ -155,7 +155,7 @@ function attachAttractor(
   options?: AttractorOptions,
 ): AttachedAttractor;
 
-type AttractorOptions = { strength?: number; radius?: number; world?: string };
+type AttractorOptions = { strength?: number; reach?: number; world?: string };
 
 type AttachedAttractor = {
   update(options: AttractorOptions): void;
@@ -165,7 +165,7 @@ type AttachedAttractor = {
 
 The function `Attractor` is built on, for code that is not a component, such as a Framer code override. It makes `element` an Attractor in the World element it sits inside, or in the World named by `options.world`, with the same options and defaults as the `Attractor` props. The World need not be running yet: the pull joins it once it starts. The element is measured every frame and never moved, and adoption skips it, and any child that holds it.
 
-`update` replaces `strength` and `radius` in place (anything left out goes back to its default) and wakes the World; `world` is read only when attaching. `detach` takes the pull out of its World, and is safe to call more than once or after the World has gone. Call `attachAttractor` from an effect or event handler, never during render.
+`update` replaces `strength` and `reach` in place (anything left out goes back to its default) and wakes the World; `world` is read only when attaching. `detach` takes the pull out of its World, and is safe to call more than once or after the World has gone. Call `attachAttractor` from an effect or event handler, never during render.
 
 ### `adoptChildren(container, options?)`
 
@@ -285,7 +285,7 @@ requestAnimationFrame(frame);
 ### Forces
 
 - **`gravity(vector)`** accelerates every particle by `vector` in px/s².
-- **`attract(target, { strength, radius })`** pulls every particle towards `target` (`{ x, y }`): `strength` px/s² at the target, fading linearly to nothing at `radius` px, and nothing beyond. A negative strength pushes away.
+- **`attract(target, { strength, reach })`** pulls every particle towards `target` (`{ x, y }`): `strength` px/s² at the target, fading linearly to nothing at `reach` px, and nothing beyond. `reach: Infinity` pulls evenly everywhere, at full `strength` at any distance. A negative strength pushes away.
 - **`wander(particle, { strength })`** pushes one particle with `strength` px/s² in a slowly turning random direction, drawn from the World's seeded generator. The direction wanders by about √t radians in t seconds (a radian in one second, two in four), whatever the Step length. Zero is off.
 - **`spring(a, b, { length?, stiffness? })`** pulls two particles towards `length` px apart (default: their distance when made). `stiffness` (default `4`) is how many times a second the spring bounces when stretched and let go. It keeps its momentum, swinging past its length and back, so only World drag settles it. The pull is shared by mass, so the lighter end moves further; a fixed end never moves. Very high values are held to the stiffest a Step can take, so a spring never goes unsteady. Zero is slack.
 - **`tether(particle, home, { stiffness? })`** is a spring of no length between a particle and `home` (`{ x, y }`), so it springs back after being pushed. `stiffness` as for a spring, default `4`; zero is off.

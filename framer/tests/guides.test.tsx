@@ -6,6 +6,7 @@
 // pixels (see `tests/react/scaled.test.tsx`).
 import { act } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
+import Force from "../src/Force.js";
 import Particle from "../src/Particle.js";
 import type { ParticleSettings } from "../src/shared.js";
 import World from "../src/World.js";
@@ -215,4 +216,27 @@ test("with Adopt Layers off, only Particles show circles", () => {
   stageWithLayers({}, false);
 
   expect(circles()).toEqual([expect.objectContaining({ border: "dotted" })]);
+});
+
+test("a Force with Reach Limited draws a Reach circle of its Distance, centred on it, and one round its own box", () => {
+  mount(<Force reach="limited" distance={150} />);
+
+  expect(circles()).toEqual([
+    {
+      left: "calc(50% - 150px)",
+      top: "calc(50% - 150px)",
+      width: "300px",
+      height: "300px",
+      border: "dashed",
+    },
+    { left: "0px", top: "0px", width: "", height: "", border: "dashed" },
+  ]);
+});
+
+test("a Force with Reach Unlimited draws only the circle round its own box", () => {
+  mount(<Force reach="unlimited" distance={150} />);
+
+  expect(circles()).toEqual([
+    { left: "0px", top: "0px", width: "", height: "", border: "dashed" },
+  ]);
 });

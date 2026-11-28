@@ -42,7 +42,7 @@ The Stage you connect is a source layer: the World shows it inside its own box. 
 Nothing moves on the canvas, so you can design in peace. Your layers sit where the Stage lays them out, and faint dashed circles show what the physics will do:
 
 - a circle round each particle shows the size it collides at;
-- a circle round each Force shows how far it reaches.
+- a circle round each Force shows how far it reaches, unless its Reach is Unlimited.
 
 The movement happens in preview and on the published site.
 
@@ -125,12 +125,13 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 
 ### Force
 
-| Control      | What it does                                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| **Mode**     | Attract (the default) pulls layers towards the Force; Repel pushes them away.                                      |
-| **Strength** | How hard it pulls or pushes. Strongest at the centre, fading to nothing at the edge of its reach. 2000 by default. |
-| **Reach**    | How far from its centre it acts, in pixels. 200 by default.                                                        |
-| **World**    | Only needed when the Force is outside a World: the World's Name.                                                   |
+| Control      | What it does                                                                                                                                                                                                      |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Mode**     | Attract (the default) pulls layers towards the Force; Repel pushes them away.                                                                                                                                     |
+| **Strength** | How hard it pulls or pushes. Strongest at the centre, fading to nothing at the edge of its reach. With Reach Unlimited it pulls this hard at any distance, so a lower Strength usually suits it. 2000 by default. |
+| **Reach**    | Limited (the default) stops at Distance. Unlimited pulls every layer in its World, however far away, so layers pushed out of a World with Edges None come back.                                                   |
+| **Distance** | How far from its centre it acts, in pixels. 200 by default. Shown when Reach is Limited.                                                                                                                          |
+| **World**    | Only needed when the Force is outside a World: the World's Name.                                                                                                                                                  |
 
 ## For maintainers
 

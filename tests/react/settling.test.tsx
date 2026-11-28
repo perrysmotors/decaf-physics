@@ -122,7 +122,7 @@ describe("a settled World wakes", () => {
       );
     });
 
-  const attractor = <Attractor id="target" strength={2000} radius={50} />;
+  const attractor = <Attractor id="target" strength={2000} reach={50} />;
   // Adds a Force that does nothing to the World it is inside, while mounted.
   function WithForce() {
     const ref = useRef<HTMLSpanElement>(null);
@@ -360,7 +360,7 @@ test("a moving Attractor keeps the World awake; once it stops, the World settles
   mount(
     <World data-world onSettle={onSettle}>
       <Particle id="a">a</Particle>
-      <Attractor id="target" strength={10} radius={20} />
+      <Attractor id="target" strength={10} reach={20} />
     </World>,
   );
 

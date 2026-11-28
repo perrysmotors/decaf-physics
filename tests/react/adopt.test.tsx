@@ -362,7 +362,7 @@ test("a child with an Attractor attached inside it is let go where it is", async
 
   const attractor = attachAttractor(element("#inner") as HTMLElement, {
     strength: 2000,
-    radius: 200,
+    reach: 200,
   });
   await act(async () => {});
   for (let i = 0; i < 10; i++) browser.frame();

@@ -86,7 +86,7 @@ Three components, each a thin wrapper over the React layer with property control
 
 - **World.** Owns one simulation. Controls: drag/viscosity, gravity, edges (none, bounce, wrap) using its own bounds, collisions on or off, a built-in pointer force (off, attract, repel) that also works with touch, and whether to start when scrolled into view.
 - **Particle.** Wraps a connected layer. Controls: mass, radius (automatic from its size, or manual), collides, fixed, wander, tether to origin with a stiffness, draggable.
-- **Force.** An attractor or repeller with strength and radius.
+- **Force.** An attractor or repeller with strength and reach.
 
 #### Attaching Framer layers to particles
 
@@ -111,7 +111,7 @@ Design points that matter:
 - **A Force reads its own element's screen position every frame** and uses that as its target. It does not store a position. This is what makes it compose with Framer: put a Force on a layer with Framer's Drag effect and it becomes a draggable attractor; put it on a looping layer and it orbits; put it inside a custom cursor component and the cursor attracts particles. The physics code needs to know nothing about any of these.
 - **How components find their world.** Prefer a DOM lookup (the nearest ancestor world element), falling back to a named world in a shared registry module for elements rendered elsewhere, such as a custom cursor. Do not depend on React context crossing Framer's linked-layer slots unless you have confirmed that it works.
 - **Dragging a particle is done in the engine**, not with Framer's Drag effect, because both would write `transform` on the same element. Pin the particle to the pointer while held and release it; Verlet supplies the throw velocity.
-- **The simulation does not run on the Framer canvas.** There, components render statically in their layout positions and draw faint guides showing each particle's collision circle and each force's radius.
+- **The simulation does not run on the Framer canvas.** There, components render statically in their layout positions and draw faint guides showing each particle's collision circle and each force's reach.
 - **Property controls should read like Framer's own:** plain titles, sensible defaults, units, and controls hidden when they do not apply.
 - **Expose events** (on collide, on settle) as event controls so designers can trigger variants.
 

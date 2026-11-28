@@ -40,7 +40,7 @@ type Props = {
   collisions: boolean;
   pointer: "none" | "attract" | "repel";
   pointerStrength: number;
-  pointerRadius: number;
+  pointerReach: number;
   startInView: boolean;
   adopt: boolean;
   /** The settings every adopted layer gets. */
@@ -58,7 +58,7 @@ const defaults = {
   collisions: true,
   pointer: "none",
   pointerStrength: 2000,
-  pointerRadius: 150,
+  pointerReach: 150,
   startInView: false,
   adopt: true,
   particles: particleDefaults,
@@ -85,7 +85,7 @@ export default function World({
   collisions = defaults.collisions,
   pointer = defaults.pointer,
   pointerStrength = defaults.pointerStrength,
-  pointerRadius = defaults.pointerRadius,
+  pointerReach = defaults.pointerReach,
   startInView = defaults.startInView,
   adopt = defaults.adopt,
   particles = defaults.particles,
@@ -147,7 +147,7 @@ export default function World({
       collisions={collisions}
       pointer={pointer}
       pointerStrength={pointerStrength}
-      pointerRadius={pointerRadius}
+      pointerReach={pointerReach}
       startInView={startInView}
       name={name.trim() || undefined}
       onSettle={onSettle}
@@ -306,10 +306,10 @@ addPropertyControls<Partial<Props>>(World, {
     step: 100,
     hidden: (props) => props.pointer === "none" || !props.pointer,
   },
-  pointerRadius: {
+  pointerReach: {
     type: ControlType.Number,
     title: "Reach",
-    defaultValue: defaults.pointerRadius,
+    defaultValue: defaults.pointerReach,
     min: 10,
     max: 1000,
     step: 10,

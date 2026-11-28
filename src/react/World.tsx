@@ -27,7 +27,7 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   /** The pointer's pull or push at its centre, in px/s². Defaults to 2000. */
   pointerStrength?: number;
   /** How far the pointer reaches, in px. Defaults to 150. */
-  pointerRadius?: number;
+  pointerReach?: number;
   /**
    * Holds every particle at its Home until the World is first well in view
    * (half of it, or half the screen), so its opening motion is seen. Read
@@ -65,7 +65,7 @@ export function World({
   name,
   pointer = "none",
   pointerStrength = 2000,
-  pointerRadius = 150,
+  pointerReach = 150,
   startInView = false,
   still = false,
   adopt = false,
@@ -85,7 +85,7 @@ export function World({
     pointer: {
       mode: pointer,
       strength: pointerStrength,
-      radius: pointerRadius,
+      reach: pointerReach,
     },
   };
 
@@ -124,7 +124,7 @@ export function World({
     name,
     pointer,
     pointerStrength,
-    pointerRadius,
+    pointerReach,
   ]);
 
   // Adoption runs after the effects of any Particles inside, so they are

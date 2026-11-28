@@ -12,7 +12,7 @@ export function PointerRepel() {
         edges="bounce"
         pointer="repel"
         pointerStrength={8000}
-        pointerRadius={140}
+        pointerReach={140}
       >
         <div className="grid">
           {Array.from({ length: COUNT }, (_, i) => (

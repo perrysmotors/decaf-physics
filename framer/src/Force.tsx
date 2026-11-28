@@ -4,7 +4,8 @@
 // on a frame around it, or a custom cursor it sits in. It is never a particle
 // itself.
 //
-// On the canvas nothing moves, and a faint circle shows how far it reaches.
+// On the canvas nothing moves, and a faint circle shows how far it reaches,
+// unless its Reach is Unlimited.
 
 import { addPropertyControls, ControlType, useIsStaticRenderer } from "framer";
 import { Attractor } from "decaf-physics/react";
@@ -14,8 +15,10 @@ import { guideStyle } from "./shared.js";
 type Props = {
   /** The pull or push at the centre, in px/s². */
   strength: number;
-  /** How far it reaches from the layer's centre, in px. */
-  radius: number;
+  /** Whether the pull stops at Distance, or reaches every particle in its World. */
+  reach: "limited" | "unlimited";
+  /** How far it reaches from the layer's centre, in px, when Reach is Limited. */
+  distance: number;
   mode: "attract" | "repel";
   /** A World to pull in by name, for a Force placed outside any World. */
   world: string;
@@ -24,7 +27,8 @@ type Props = {
 
 const defaults = {
   strength: 2000,
-  radius: 200,
+  reach: "limited",
+  distance: 200,
   mode: "attract",
   world: "",
 } satisfies Omit<Props, "style">;
@@ -37,39 +41,48 @@ const defaults = {
  */
 export default function Force({
   strength = defaults.strength,
-  radius = defaults.radius,
+  reach = defaults.reach,
+  distance = defaults.distance,
   mode = defaults.mode,
   world = defaults.world,
   style,
 }: Partial<Props>) {
   const isStatic = useIsStaticRenderer();
+  const attractorReach = reach === "unlimited" ? Infinity : distance;
 
   return (
     <Attractor
       strength={mode === "repel" ? -strength : strength}
-      radius={radius}
+      reach={attractorReach}
       world={world.trim() || undefined}
       style={{ position: "relative", ...style }}
     >
-      {isStatic && <Guide radius={radius} />}
+      {isStatic && <Guide reach={attractorReach} />}
     </Attractor>
   );
 }
 
-/** A faint circle round the layer's centre, as far as the Force reaches. */
-function Guide({ radius }: { radius: number }) {
+/**
+ * A small circle filling the layer's box, and a faint one round its centre as
+ * far as the Force reaches. An unlimited Reach has no edge to draw, so it
+ * gets only the small one.
+ */
+function Guide({ reach }: { reach: number }) {
   return (
     <>
-      <div
-        style={{
-          ...guideStyle,
-          left: `calc(50% - ${radius}px)`,
-          top: `calc(50% - ${radius}px)`,
-          width: radius * 2,
-          height: radius * 2,
-        }}
-      />
-      <div style={{ ...guideStyle, inset: 0 }} />
+      {Number.isFinite(reach) && (
+        <div
+          data-decaf-guide=""
+          style={{
+            ...guideStyle,
+            left: `calc(50% - ${reach}px)`,
+            top: `calc(50% - ${reach}px)`,
+            width: reach * 2,
+            height: reach * 2,
+          }}
+        />
+      )}
+      <div data-decaf-guide="" style={{ ...guideStyle, inset: 0 }} />
     </>
   );
 }
@@ -90,16 +103,26 @@ addPropertyControls<Partial<Props>>(Force, {
     min: 0,
     max: 20000,
     step: 100,
-    description: "Strongest at the centre, fading to nothing at the edge.",
+    description:
+      "Limited: strongest at the centre, fading to nothing at Distance. Unlimited: this strong everywhere.",
   },
-  radius: {
-    type: ControlType.Number,
+  reach: {
+    type: ControlType.Enum,
     title: "Reach",
-    defaultValue: defaults.radius,
+    defaultValue: defaults.reach,
+    options: ["limited", "unlimited"],
+    optionTitles: ["Limited", "Unlimited"],
+    displaySegmentedControl: true,
+  },
+  distance: {
+    type: ControlType.Number,
+    title: "Distance",
+    defaultValue: defaults.distance,
     min: 10,
     max: 1000,
     step: 10,
     unit: "px",
+    hidden: (props) => props.reach === "unlimited",
   },
   world: {
     type: ControlType.String,

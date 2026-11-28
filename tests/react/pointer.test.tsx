@@ -51,7 +51,7 @@ function touch(type: string, ...points: { x: number; y: number }[]) {
 
 describe("with the mouse", () => {
   test("attract pulls particles towards the pointer", () => {
-    mount(scene({ pointer: "attract", pointerRadius: 200 }));
+    mount(scene({ pointer: "attract", pointerReach: 200 }));
     mouseTo(300, 250);
     frames(10);
 
@@ -61,7 +61,7 @@ describe("with the mouse", () => {
   });
 
   test("repel pushes particles away from the pointer", () => {
-    mount(scene({ pointer: "repel", pointerRadius: 200 }));
+    mount(scene({ pointer: "repel", pointerReach: 200 }));
     mouseTo(200, 300);
     frames(10);
 
@@ -70,8 +70,8 @@ describe("with the mouse", () => {
     expect(moved.y).toBeLessThan(-1);
   });
 
-  test("the pointer reaches only as far as its radius", () => {
-    mount(scene({ pointer: "attract", pointerRadius: 50 }));
+  test("the pointer reaches only as far as its Reach", () => {
+    mount(scene({ pointer: "attract", pointerReach: 50 }));
     mouseTo(300, 250);
     frames(10);
 
@@ -81,7 +81,7 @@ describe("with the mouse", () => {
   test("it works over elements that sit above the World", () => {
     mount(
       <>
-        {scene({ pointer: "attract", pointerRadius: 200 })}
+        {scene({ pointer: "attract", pointerReach: 200 })}
         <div id="overlay" />
       </>,
     );
@@ -92,7 +92,7 @@ describe("with the mouse", () => {
   });
 
   test("it stops when the pointer leaves the window", () => {
-    mount(scene({ pointer: "attract", pointerRadius: 200 }));
+    mount(scene({ pointer: "attract", pointerReach: 200 }));
     mouseTo(300, 250);
     act(() =>
       document.body.dispatchEvent(
@@ -116,24 +116,24 @@ describe("with the mouse", () => {
     expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
   });
 
-  test("the mode, strength and radius can change while the World runs", () => {
+  test("the mode, strength and Reach can change while the World runs", () => {
     mount(scene({ pointer: "none" }));
     mouseTo(300, 250);
     frames(10);
     expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
 
-    rerender(scene({ pointer: "attract", pointerRadius: 50 }));
+    rerender(scene({ pointer: "attract", pointerReach: 50 }));
     mouseTo(300, 250);
     frames(10);
     expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
 
-    rerender(scene({ pointer: "attract", pointerRadius: 200 }));
+    rerender(scene({ pointer: "attract", pointerReach: 200 }));
     frames(10);
     const pulled = translation(element("#a")).x;
     expect(pulled).toBeGreaterThan(1);
 
     rerender(
-      scene({ pointer: "repel", pointerRadius: 200, pointerStrength: 8000 }),
+      scene({ pointer: "repel", pointerReach: 200, pointerStrength: 8000 }),
     );
     frames(30);
     expect(translation(element("#a")).x).toBeLessThan(pulled);
@@ -142,7 +142,7 @@ describe("with the mouse", () => {
 
 describe("with touch", () => {
   test("it acts only while a finger is down", () => {
-    mount(scene({ pointer: "attract", pointerRadius: 200 }));
+    mount(scene({ pointer: "attract", pointerReach: 200 }));
 
     // A touch that has already lifted by the next frame does nothing.
     touch("touchstart", { x: 300, y: 250 });
@@ -156,7 +156,7 @@ describe("with touch", () => {
   });
 
   test("it follows the finger as it moves", () => {
-    mount(scene({ pointer: "attract", pointerRadius: 200 }));
+    mount(scene({ pointer: "attract", pointerReach: 200 }));
     touch("touchstart", { x: 200, y: 250 });
     touch("touchmove", { x: 200, y: 350 });
     frames(10);
@@ -165,7 +165,7 @@ describe("with touch", () => {
   });
 
   test("it never prevents scrolling", () => {
-    mount(scene({ pointer: "repel", pointerRadius: 200 }));
+    mount(scene({ pointer: "repel", pointerReach: 200 }));
 
     for (const type of ["touchstart", "touchmove", "touchend"]) {
       expect(touch(type, { x: 200, y: 250 }).defaultPrevented).toBe(false);
@@ -196,7 +196,7 @@ describe("listeners", () => {
   });
 
   test("are removed while the World is offscreen", () => {
-    mount(scene({ pointer: "attract", pointerRadius: 200 }));
+    mount(scene({ pointer: "attract", pointerReach: 200 }));
     expect(browser.leftRunning().listeners).toBeGreaterThan(loopListeners);
 
     browser.scroll("[data-world]", false);
