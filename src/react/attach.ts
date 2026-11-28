@@ -63,10 +63,11 @@ export type DetachOptions = {
  * Makes `element` a particle in the World it sits inside. The element is
  * measured relative to the World element, a particle is created where it is
  * drawn, and from then on the World's loop moves the element by writing its
- * CSS `translate`. An inline `translate` already there when it attaches is
- * taken as its offset, so the particle starts there, still, with that offset
- * left out of its Home. Two particle attachments on one element at once are
- * not supported.
+ * CSS `translate`, in the element's own pixels, so it is drawn where its
+ * particle is even inside a scaled frame (see ADR 0007). An inline
+ * `translate` already there when it attaches is taken as its offset, so the
+ * particle starts there, still, with that offset left out of its Home. Two
+ * particle attachments on one element at once are not supported.
  *
  * Call it from an effect, never during render. The World need not be running
  * yet: the element joins it once it starts.
@@ -118,6 +119,9 @@ export function startMoving(
   // Half the element's larger side, used unless a radius is given.
   let automaticRadius = 0;
   const home = { x: 0, y: 0 };
+  // How many World pixels each of the element's own takes on screen, which
+  // its `translate` is in. Measured with its Home, and never more often.
+  let scale = { x: 1, y: 1 };
   // Read by the particle's own Forces on every Step.
   const wanderOptions = { strength: 0 };
   const tetherOptions = { stiffness: 0 };
@@ -147,24 +151,28 @@ export function startMoving(
     }
   }
 
-  // Where the element's Home is in the World, and the radius its size gives.
+  // Where the element's Home is in the World, the radius its size gives, and
+  // the scale its `translate` is drawn at.
   function measureIn(worldElement: HTMLElement) {
-    // Its layout box, leaving out any effect its own `transform` is playing.
+    // Its layout box, leaving out any effect its own transform is playing.
     const box = layoutBoxIn(worldElement, element);
     return {
-      // The box includes the offset the element is drawn at, so take it off.
+      // The box includes the offset the element is drawn at, so take it off,
+      // in World pixels.
       at: {
-        x: box.x - mover.offset.x,
-        y: box.y - mover.offset.y,
+        x: box.x - mover.offset.x * box.scaleX,
+        y: box.y - mover.offset.y * box.scaleY,
       },
       radius: Math.max(box.width, box.height) / 2,
+      scale: { x: box.scaleX, y: box.scaleY },
     };
   }
 
-  // Measures the element's Home and size again, moving the particle by as
-  // much as its Home moved, so it keeps its offset from it.
+  // Measures the element's Home, size and scale again, moving the particle
+  // by as much as its Home moved, so it keeps its offset from it.
   function measure(worldElement: HTMLElement) {
-    const { at, radius } = measureIn(worldElement);
+    const { at, radius, scale: measured } = measureIn(worldElement);
+    scale = measured;
     particle.x += at.x - home.x;
     particle.px += at.x - home.x;
     particle.y += at.y - home.y;
@@ -175,14 +183,15 @@ export function startMoving(
     apply();
   }
 
-  // Measures the element's Home and size again, leaving the particle where
-  // it is in the World, and says whether either changed.
+  // Measures the element's Home, size and scale again, leaving the particle
+  // where it is in the World, and says whether any of them changed.
   function rehome(worldElement: HTMLElement) {
-    const { at, radius } = measureIn(worldElement);
+    const { at, radius, scale: measured } = measureIn(worldElement);
     // Less than `show` would draw is no move.
     const shifted =
       toHundredths(at.x - home.x) !== 0 || toHundredths(at.y - home.y) !== 0;
     const resized = radius !== automaticRadius;
+    const rescaled = measured.x !== scale.x || measured.y !== scale.y;
     if (shifted) {
       home.x = at.x;
       home.y = at.y;
@@ -191,7 +200,8 @@ export function startMoving(
       automaticRadius = radius;
       apply();
     }
-    return shifted || resized;
+    scale = measured;
+    return shifted || resized || rescaled;
   }
 
   const drift = wander(particle, wanderOptions);
@@ -223,9 +233,12 @@ export function startMoving(
         x = within(x, bounds.x + radius, bounds.x + bounds.width - radius);
         y = within(y, bounds.y + radius, bounds.y + bounds.height - radius);
       }
-      // Rounded to a hundredth of a pixel, so an element that is not moving
-      // is not written to at all.
-      mover.move(toHundredths(x - home.x), toHundredths(y - home.y));
+      // In the element's own pixels, and rounded to a hundredth of one, so
+      // an element that is not moving is not written to at all.
+      mover.move(
+        toHundredths((x - home.x) / scale.x),
+        toHundredths((y - home.y) / scale.y),
+      );
     },
     hide() {
       // Leaving writes nothing; a World stopping puts the element back.
@@ -246,8 +259,8 @@ export function startMoving(
     // Placed where the element is drawn, not moving: at its Home, unless it
     // started with an inline offset.
     measure(world.element);
-    particle.x = particle.px = home.x + mover.offset.x;
-    particle.y = particle.py = home.y + mover.offset.y;
+    particle.x = particle.px = home.x + mover.offset.x * scale.x;
+    particle.y = particle.py = home.y + mover.offset.y * scale.y;
     world.add(moved);
     // An element outside the World can be anywhere on the page, and the
     // page can move it relative to the World without resizing anything,

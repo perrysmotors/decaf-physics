@@ -5,7 +5,11 @@
 
 import { removeFrom } from "./remove-from.js";
 
-/** Writes an element's `translate`, starting from the offset already on it. */
+/**
+ * Writes an element's `translate`, starting from the offset already on it.
+ * Its numbers are the element's own pixels, exactly as `translate` holds
+ * them, whatever scale it is drawn at in its World.
+ */
 export type Mover = {
   /** The offset in px the element is drawn at now, from its layout position. */
   readonly offset: { readonly x: number; readonly y: number };

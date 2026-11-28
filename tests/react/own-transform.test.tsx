@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // A particle's Home and automatic radius come from where layout put its
-// element, whatever the element's own CSS `transform` is doing when it is
-// measured: an appear, loop or hover effect is not part of its Home.
+// element, whatever the element's own CSS `transform`, `rotate` and `scale`
+// are doing when it is measured: an appear, loop or hover effect is not part
+// of its Home.
 // jsdom does not resolve a transform, so these tests write the matrix a
 // browser would compute for it.
 import {
@@ -34,11 +35,27 @@ function attachTransformed(
   origin = "",
   { inHalfFrame = false } = {},
 ): { a: HTMLElement; attachment: Attachment } {
-  mount(<World data-world />);
+  return attachStyled({ transform, transformOrigin: origin }, { inHalfFrame });
+}
+
+/**
+ * Attaches a plain element laid out as `#a`, with `style` written on it, in
+ * a still World or one with `gravity` and edges that bounce. With
+ * `inHalfFrame`, as for `attachTransformed`.
+ */
+function attachStyled(
+  style: Partial<
+    Pick<
+      CSSStyleDeclaration,
+      "transform" | "transformOrigin" | "rotate" | "scale"
+    >
+  >,
+  { inHalfFrame = false, gravity = 0 } = {},
+): { a: HTMLElement; attachment: Attachment } {
+  mount(<World data-world gravity={{ x: 0, y: gravity }} edges="bounce" />);
   const a = document.createElement("div");
   a.id = "a";
-  a.style.transform = transform;
-  a.style.transformOrigin = origin;
+  Object.assign(a.style, style);
   let parent = element("[data-world]");
   if (inHalfFrame) parent = halfFrame(parent);
   parent.append(a);
@@ -98,6 +115,53 @@ describe.each(transforms)(
     });
   },
 );
+
+/**
+ * Each of an element's own `rotate` and `scale` properties, which play on top
+ * of its `translate` as its `transform` does, and are undone with it.
+ */
+const properties: [string, Parameters<typeof attachStyled>[0]][] = [
+  ["scale: 2", { scale: "2" }],
+  ["scale: 1.3 0.8", { scale: "1.3 0.8" }],
+  ["rotate: 30deg", { rotate: "30deg" }],
+  [
+    "rotate: 30deg and scale: 1.3, with translateX(20px)",
+    { rotate: "30deg", scale: "1.3", transform: "matrix(1, 0, 0, 1, 20, 0)" },
+  ],
+  [
+    "scale: 2 about its top-left corner",
+    { scale: "2", transformOrigin: "0px 0px" },
+  ],
+];
+
+describe.each(properties)("an element measured with %s", (_, style) => {
+  test("has its Home and automatic radius from its layout box", () => {
+    const { attachment } = attachStyled(style);
+    frames(1);
+    expect(attachment.particle.x).toBeCloseTo(200, 5);
+    expect(attachment.particle.y).toBeCloseTo(150, 5);
+    expect(attachment.particle.radius).toBeCloseTo(20, 5);
+    attachment.detach();
+  });
+
+  test("inside a frame scaled by half, has its Home and radius as the frame draws its layout box", () => {
+    const { attachment } = attachStyled(style, { inHalfFrame: true });
+    frames(1);
+    expect(attachment.particle.x).toBeCloseTo(100, 5);
+    expect(attachment.particle.y).toBeCloseTo(75, 5);
+    expect(attachment.particle.radius).toBeCloseTo(10, 5);
+    attachment.detach();
+  });
+
+  test("is drawn moving by as much as its particle", () => {
+    const { a, attachment } = attachStyled(style, { gravity: 1000 });
+    frames(600);
+    // Resting on the floor at 300, 130 px below its Home.
+    expect(attachment.particle.y).toBeCloseTo(280, 1);
+    expect(translation(a)).toEqual({ x: 0, y: 130 });
+    attachment.detach();
+  });
+});
 
 test.each([
   ["no transform", "none"],

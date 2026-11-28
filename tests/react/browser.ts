@@ -347,11 +347,14 @@ function clearPage() {
 }
 
 /**
- * What the element's own `transform` does to a point on the page, given the
- * element's layout box, `box`. A browser's box on screen includes it. jsdom does not resolve a transform to
- * a matrix, so a test writes the matrix a browser would compute, `matrix()`
- * or `matrix3d()`, whose 2D part is used. Its `transform-origin` is the
- * centre unless a test writes one in px.
+ * What the element's own `transform`, `rotate` and `scale` do to a point on
+ * the page, given the element's layout box, `box`. A browser's box on screen
+ * includes them, applied as CSS does: `rotate`, then `scale`, then
+ * `transform`, innermost last. jsdom does not resolve a transform to a
+ * matrix, so a test writes the matrix a browser would compute, `matrix()` or
+ * `matrix3d()`, whose 2D part is used. A test writes `rotate` in degrees and
+ * `scale` as one or two numbers. Its `transform-origin` is the centre unless
+ * a test writes one in px.
  */
 function transformOf(
   element: HTMLElement,
@@ -362,11 +365,37 @@ function transformOf(
     .exec(style.transform)?.[1]
     ?.split(",")
     .map(Number);
-  if (!values) return (point) => point;
-  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] =
-    values.length === 16
-      ? [values[0], values[1], values[4], values[5], values[12], values[13]]
+  const own = !values
+    ? [1, 0, 0, 1, 0, 0]
+    : values.length === 16
+      ? [
+          values[0]!,
+          values[1]!,
+          values[4]!,
+          values[5]!,
+          values[12]!,
+          values[13]!,
+        ]
       : values;
+  const turn = style.rotate.endsWith("deg")
+    ? (parseFloat(style.rotate) * Math.PI) / 180
+    : 0;
+  const [sx = 1, sy = sx] =
+    style.scale && style.scale !== "none"
+      ? style.scale.split(" ").map(Number)
+      : [];
+  const rotated = [
+    Math.cos(turn),
+    Math.sin(turn),
+    -Math.sin(turn),
+    Math.cos(turn),
+    0,
+    0,
+  ];
+  const [a, b, c, d, e, f] = times(
+    times(rotated, [sx, 0, 0, sy, 0, 0]),
+    own,
+  ) as [number, number, number, number, number, number];
   const [ox = box.width / 2, oy = box.height / 2] = style.transformOrigin
     .split(" ")
     .map((part) => (part.endsWith("px") ? parseFloat(part) : undefined));
@@ -376,6 +405,20 @@ function transformOf(
     x: originX + a * (x - originX) + c * (y - originY) + e,
     y: originY + b * (x - originX) + d * (y - originY) + f,
   });
+}
+
+/** The 2D matrix `p` then `q`, as CSS composes `p q`: `q` applies first. */
+function times(p: number[], q: number[]): number[] {
+  const [pa = 1, pb = 0, pc = 0, pd = 1, pe = 0, pf = 0] = p;
+  const [qa = 1, qb = 0, qc = 0, qd = 1, qe = 0, qf = 0] = q;
+  return [
+    pa * qa + pc * qb,
+    pb * qa + pd * qb,
+    pa * qc + pc * qd,
+    pb * qc + pd * qd,
+    pa * qe + pc * qf + pe,
+    pb * qe + pd * qf + pf,
+  ];
 }
 
 /** Where an element has been moved to by `translate`, in px. */

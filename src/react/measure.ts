@@ -2,17 +2,22 @@
 // positions come in screen pixels, where an ancestor's CSS transform (a
 // zoomed editor canvas, a scaled section of a page) may have scaled
 // everything. The engine works in the World element's own, untransformed
-// pixels, the ones the `translate` written on each element is in, so every
-// measurement is converted by the World element's scale on screen at the
-// moment it is taken. Then the engine's numbers mean the same at any scale.
+// pixels, so every measurement is converted by the World element's scale on
+// screen at the moment it is taken. Then the engine's numbers mean the same
+// at any scale. The `translate` written on an element is in its own pixels,
+// which are the World's only when nothing between the two is scaled
+// differently, so `layoutBoxIn` also gives the scale between them.
 
 type Box = { x: number; y: number; width: number; height: number };
+
+/** How many pixels of another scale each of one's own takes, across and down. */
+type Scale = { scaleX: number; scaleY: number };
 
 /**
  * The World element as it is on screen: where its top-left corner is, how
  * much it is scaled across and down, and its size in its own pixels.
  */
-type OnScreen = Box & { scaleX: number; scaleY: number };
+type OnScreen = Box & Scale;
 
 function onScreen(world: HTMLElement): OnScreen {
   const box = world.getBoundingClientRect();
@@ -76,22 +81,37 @@ export function boxIn(world: HTMLElement, element: Element): Box {
 
 /**
  * Where layout put `element` in the World, in the World element's own
- * pixels: like `boxIn`, but with the element's own CSS `transform` undone, so
- * an appear, loop or hover effect playing on it when it is measured is left
- * out. Its size is its laid-out size, as drawn in the World. Transforms on
+ * pixels: like `boxIn`, but with the element's own CSS `transform`, `rotate`
+ * and `scale` undone, so an appear, loop or hover effect playing on it when it
+ * is measured is left out. Its size is its laid-out size, as drawn in the World. Transforms on
  * the elements it sits inside stay in, as they do for `boxIn`.
  *
- * Its own transform is undone at the scale those elements draw it at, so
- * inside a scaled frame it is undone by as much as it moved the element on
- * screen. That scale is only what a scale on them does, found from rounded
- * sizes, so it is close but not exact, and a scale within a pixel of 1 is
- * taken as 1. A rotation on them is not allowed for, and leaves the result
- * approximate.
+ * With the box comes its scale: how many of the World's pixels each of the
+ * element's own takes on screen, across and down, which is what its
+ * `translate` is in. It is 1 unless something between the element and the
+ * World, a scaled frame around the element or a different scale on the
+ * World, draws them at different scales. Its own transform is undone at that
+ * scale, so inside a scaled frame it is undone by as much as it moved the
+ * element on screen. The scale is only what a scale between them does, found
+ * from rounded sizes, so it is close but not exact, and a scale within a
+ * pixel of 1 is taken as 1. A rotation between them is not allowed for, and
+ * leaves the result approximate.
  */
-export function layoutBoxIn(world: HTMLElement, element: HTMLElement): Box {
+export function layoutBoxIn(
+  world: HTMLElement,
+  element: HTMLElement,
+): Box & Scale {
   const box = boxIn(world, element);
   const own = ownTransform(element);
-  if (!own) return box;
+  if (!own) {
+    return {
+      ...box,
+      ...scales(
+        scaleOf(box.width, element.offsetWidth),
+        scaleOf(box.height, element.offsetHeight),
+      ),
+    };
+  }
   const [a, b, c, d, e, f] = own.matrix;
   const { width, height, ownWidth, ownHeight, scaleX, scaleY } =
     laidOutSizeAndScale(element, box, own.matrix);
@@ -106,6 +126,8 @@ export function layoutBoxIn(world: HTMLElement, element: HTMLElement): Box {
     y: box.y - (b * fromOriginX + d * fromOriginY + f - fromOriginY) * scaleY,
     width,
     height,
+    scaleX,
+    scaleY,
   };
 }
 
@@ -171,27 +193,100 @@ function laidOutSizeAndScale(
 }
 
 /**
- * The 2D part of the element's own computed `transform`, and its
- * `transform-origin` in px from its top-left corner, or undefined for none.
- * The computed value is `none`, `matrix()` or `matrix3d()`.
+ * The 2D part of the element's own transform, and its `transform-origin` in
+ * px from its top-left corner, or undefined for none. Its own transform is
+ * its computed `rotate`, `scale` and `transform`, composed as CSS draws them:
+ * all inside its `translate`, which is the World's to write, so all of them
+ * are undone, as ADR 0006 says.
  */
 function ownTransform(
   element: HTMLElement,
 ): { matrix: Matrix; originX?: number; originY?: number } | undefined {
   const style = getComputedStyle(element);
-  const [, is3d, list] = /^matrix(3d)?\(([^)]*)\)$/.exec(style.transform) ?? [];
+  const parts = [
+    rotation(style.rotate),
+    scaling(style.scale),
+    transformMatrix(style.transform),
+  ].filter((part) => part !== undefined);
+  if (parts.length === 0) return undefined;
+  // A browser computes the origin in px; anything else is taken as the
+  // default, the centre.
+  const [originX, originY] = style.transformOrigin
+    .split(" ")
+    .map((part) => (part.endsWith("px") ? parseFloat(part) : undefined));
+  return { matrix: parts.reduce(times), originX, originY };
+}
+
+/**
+ * The 2D part of a computed `transform`: `none`, `matrix()` or `matrix3d()`.
+ */
+function transformMatrix(value: string): Matrix | undefined {
+  const [, is3d, list] = /^matrix(3d)?\(([^)]*)\)$/.exec(value) ?? [];
   if (list === undefined) return undefined;
   const numbers = list.split(",").map(Number);
   const matrix = is3d ? [0, 1, 4, 5, 12, 13].map((i) => numbers[i]) : numbers;
   if (matrix.length !== 6 || !matrix.every((n) => Number.isFinite(n))) {
     return undefined;
   }
-  // A browser computes the origin in px; anything else is taken as the
-  // default, the centre.
-  const [originX, originY] = style.transformOrigin
-    .split(" ")
-    .map((part) => (part.endsWith("px") ? parseFloat(part) : undefined));
-  return { matrix: matrix as Matrix, originX, originY };
+  return matrix as Matrix;
+}
+
+/**
+ * A computed `rotate` as a matrix: an angle, about the z axis given by name
+ * or as `0 0 z`. A turn about any other axis is 3D, and is left out.
+ */
+function rotation(value: string | undefined): Matrix | undefined {
+  const parts = (value ?? "").split(" ").filter(Boolean);
+  const angle = parts.pop();
+  if (angle === undefined || angle === "none") return undefined;
+  const axis = parts.join(" ");
+  const turnsAboutZ =
+    axis === "" || axis === "z" || /^0 0 [\d.]*[1-9]/.test(axis);
+  const turnsBackAboutZ = /^0 0 -[\d.]*[1-9]/.test(axis);
+  if (!turnsAboutZ && !turnsBackAboutZ) return undefined;
+  const radians = toRadians(angle) * (turnsBackAboutZ ? -1 : 1);
+  if (!Number.isFinite(radians)) return undefined;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  return [cos, sin, -sin, cos, 0, 0];
+}
+
+/** A CSS angle in radians, or NaN for one it cannot read. */
+function toRadians(angle: string): number {
+  const amount = parseFloat(angle);
+  if (angle.endsWith("grad")) return (amount * Math.PI) / 200;
+  if (angle.endsWith("deg")) return (amount * Math.PI) / 180;
+  if (angle.endsWith("rad")) return amount;
+  if (angle.endsWith("turn")) return amount * 2 * Math.PI;
+  return angle === "0" ? 0 : NaN;
+}
+
+/**
+ * A computed `scale` as a matrix: across, then down, which is across unless
+ * given, each a number or a percentage. A scale along z is 3D, and left out.
+ */
+function scaling(value: string | undefined): Matrix | undefined {
+  const parts = (value ?? "").split(" ").filter(Boolean);
+  if (parts.length === 0 || parts[0] === "none") return undefined;
+  const [across = 1, down = across] = parts.map((part) =>
+    part.endsWith("%") ? parseFloat(part) / 100 : Number(part),
+  );
+  if (!Number.isFinite(across) || !Number.isFinite(down)) return undefined;
+  return [across, 0, 0, down, 0, 0];
+}
+
+/** The matrix `p q`, as CSS composes them: `q` acts first, then `p`. */
+function times(p: Matrix, q: Matrix): Matrix {
+  const [pa, pb, pc, pd, pe, pf] = p;
+  const [qa, qb, qc, qd, qe, qf] = q;
+  return [
+    pa * qa + pc * qb,
+    pb * qa + pd * qb,
+    pa * qc + pc * qd,
+    pb * qc + pd * qd,
+    pa * qe + pc * qf + pe,
+    pb * qe + pd * qf + pf,
+  ];
 }
 
 /** A point on screen, as a pointer reports it, in the World's own pixels. */
