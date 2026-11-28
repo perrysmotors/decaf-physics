@@ -7,7 +7,7 @@
 import { createParticle, tether, wander, type Particle } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
 import { claimToMove, type Mover } from "./claims.js";
-import { boxIn } from "./measure.js";
+import { layoutBoxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
 import type { MovedElement } from "./running-world.js";
 
@@ -149,7 +149,8 @@ export function startMoving(
 
   // Where the element's Home is in the World, and the radius its size gives.
   function measureIn(worldElement: HTMLElement) {
-    const box = boxIn(worldElement, element);
+    // Its layout box, leaving out any effect its own `transform` is playing.
+    const box = layoutBoxIn(worldElement, element);
     return {
       // The box includes the offset the element is drawn at, so take it off.
       at: {

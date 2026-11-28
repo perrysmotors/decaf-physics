@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+// A particle's Home and automatic radius come from where layout put its
+// element, whatever the element's own CSS `transform` is doing when it is
+// measured: an appear, loop or hover effect is not part of its Home.
+// jsdom does not resolve a transform, so these tests write the matrix a
+// browser would compute for it.
+import {
+  attachAttractor,
+  attachParticle,
+  Particle,
+  World,
+  type Attachment,
+} from "decaf-physics/react";
+import { act } from "react";
+import { beforeEach, describe, expect, test } from "vitest";
+import { element, fakeBrowser, frames, mount, translation } from "./browser.js";
+
+let browser: ReturnType<typeof fakeBrowser>;
+
+beforeEach(() => {
+  browser = fakeBrowser();
+  browser.layout("[data-world]", { x: 0, y: 0, width: 400, height: 300 });
+  // Laid out centred at (200, 150), 40 × 20: radius 20.
+  browser.layout("#a", { x: 180, y: 140, width: 40, height: 20 });
+});
+
+/** Attaches a plain element laid out as `#a`, with its own transform. */
+function attachTransformed(
+  transform: string,
+  origin = "",
+): { a: HTMLElement; attachment: Attachment } {
+  mount(<World data-world />);
+  const a = document.createElement("div");
+  a.id = "a";
+  a.style.transform = transform;
+  a.style.transformOrigin = origin;
+  element("[data-world]").append(a);
+  let attachment: Attachment | undefined;
+  act(() => {
+    attachment = attachParticle(a, {});
+  });
+  return { a, attachment: attachment! };
+}
+
+const cos = Math.cos(Math.PI / 6);
+const sin = Math.sin(Math.PI / 6);
+const half = Math.SQRT1_2;
+
+describe.each([
+  ["no transform", "none", ""],
+  ["translateX(20px) scale(1.3)", "matrix(1.3, 0, 0, 1.3, 20, 0)", ""],
+  ["rotate(30deg)", `matrix(${cos}, ${sin}, ${-sin}, ${cos}, 0, 0)`, ""],
+  // Its sides cannot be told apart from its bounding box.
+  ["rotate(45deg)", `matrix(${half}, ${half}, ${-half}, ${half}, 0, 0)`, ""],
+  ["scale(2) about its top-left corner", "matrix(2, 0, 0, 2, 0, 0)", "0px 0px"],
+  [
+    "a 3D matrix",
+    "matrix3d(1.3, 0, 0, 0, 0, 1.3, 0, 0, 0, 0, 1, 0, 20, -80, 5, 1)",
+    "",
+  ],
+])("an element measured with %s", (_, transform, origin) => {
+  test("has its Home at the centre of its layout box", () => {
+    const { attachment } = attachTransformed(transform, origin);
+    frames(1);
+    expect(attachment.particle.x).toBeCloseTo(200, 5);
+    expect(attachment.particle.y).toBeCloseTo(150, 5);
+    attachment.detach();
+  });
+
+  test("has the automatic radius of its laid-out size", () => {
+    const { attachment } = attachTransformed(transform, origin);
+    frames(1);
+    expect(attachment.particle.radius).toBeCloseTo(20, 5);
+    attachment.detach();
+  });
+});
+
+test.each([
+  ["no transform", "none"],
+  ["an identity matrix", "matrix(1, 0, 0, 1, 0, 0)"],
+  ["translateY(-80px)", "matrix(1, 0, 0, 1, 0, -80)"],
+  ["scale(1.3)", "matrix(1.3, 0, 0, 1.3, 0, 0)"],
+])(
+  "an element of a fractional size has its exact radius with %s",
+  (_, transform) => {
+    browser.layout("#a", { x: 180, y: 140, width: 40.4, height: 20 });
+    const { attachment } = attachTransformed(transform);
+    frames(1);
+    expect(attachment.particle.radius).toBeCloseTo(20.2, 5);
+    attachment.detach();
+  },
+);
+
+test("an element whose appear effect ends lies on the floor like one without", () => {
+  // Two 60 × 60 elements in a row, one starting 80 px up, as Framer's
+  // appear effect does, which ends while they fall.
+  browser.layout("#a", { x: 60, y: 20, width: 60, height: 60 });
+  browser.layout("#b", { x: 200, y: 20, width: 60, height: 60 });
+  mount(
+    <World data-world adopt gravity={{ x: 0, y: 1000 }} edges="bounce">
+      <div id="a" style={{ transform: "matrix(1, 0, 0, 1, 0, -80)" }} />
+      <div id="b" />
+    </World>,
+  );
+  frames(30);
+  element("#a").style.transform = "none";
+  frames(600);
+
+  // The floor is at 300: each centre rests 30 px above it, 220 px below
+  // where layout put it.
+  expect(translation(element("#b")).y).toBeCloseTo(220, 0);
+  expect(translation(element("#a"))).toEqual(translation(element("#b")));
+});
+
+test("measured again after a layout change, an element's Home leaves out its transform", () => {
+  const { a, attachment } = attachTransformed("matrix(1, 0, 0, 1, 0, -80)");
+  frames(1);
+  browser.resize("#a", { x: 180, y: 100, width: 40, height: 20 });
+  frames(1);
+
+  // Moved up with its layout, by 40 px, and not by the 80 of its transform.
+  expect(attachment.particle.y).toBeCloseTo(110, 5);
+  expect(translation(a)).toEqual({ x: 0, y: 0 });
+  attachment.detach();
+});
+
+test("an element outside its World keeps its Home while its transform plays", () => {
+  browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+  mount(
+    <>
+      <World data-world name="hero" />
+      <Particle id="b" world="hero">
+        b
+      </Particle>
+    </>,
+  );
+  frames(10);
+  element("#b").style.transform = "matrix(1, 0, 0, 1, 50, 0)";
+  frames(10);
+
+  // Looked at on every frame, its Home has not moved, so neither has it.
+  expect(translation(element("#b"))).toEqual({ x: 0, y: 0 });
+});
+
+test("in a scaled World, an element's Home still leaves out its transform", () => {
+  browser.scalePage(2);
+  const { attachment } = attachTransformed("matrix(1.3, 0, 0, 1.3, 20, 0)");
+  frames(1);
+  expect(attachment.particle.x).toBeCloseTo(200, 5);
+  expect(attachment.particle.y).toBeCloseTo(150, 5);
+  expect(attachment.particle.radius).toBeCloseTo(20, 5);
+  attachment.detach();
+});
+
+test("an Attractor pulls towards where its element is drawn, transform included", () => {
+  // Laid out 100 px right of a particle, but drawn 100 px left of it.
+  browser.layout("#a", { x: 190, y: 140, width: 20, height: 20 });
+  browser.layout("#target", { x: 295, y: 145, width: 10, height: 10 });
+  mount(
+    <World data-world>
+      <Particle id="a">a</Particle>
+    </World>,
+  );
+  const target = document.createElement("div");
+  target.id = "target";
+  target.style.transform = "matrix(1, 0, 0, 1, -200, 0)";
+  element("[data-world]").append(target);
+  const attractor = attachAttractor(target, { strength: 2000, reach: 200 });
+  frames(10);
+
+  expect(translation(element("#a")).x).toBeLessThan(-1);
+  attractor.detach();
+});

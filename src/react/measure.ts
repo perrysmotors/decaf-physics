@@ -66,6 +66,91 @@ export function boxIn(world: HTMLElement, element: Element): Box {
   };
 }
 
+/**
+ * Where layout put `element` in the World, in the World element's own
+ * pixels: like `boxIn`, but with the element's own CSS `transform` undone, so
+ * an appear, loop or hover effect playing on it when it is measured is left
+ * out. Its size is its laid-out size. Transforms on the elements it sits
+ * inside stay in, as they do for `boxIn`, and the element's own pixels are
+ * taken to be the World's: an element scaled by one of them is out by that
+ * scale.
+ */
+export function layoutBoxIn(world: HTMLElement, element: HTMLElement): Box {
+  const box = boxIn(world, element);
+  const own = ownTransform(element);
+  if (!own) return box;
+  const [a, b, c, d, e, f] = own.matrix;
+  const { width, height } = laidOutSize(element, box, own.matrix);
+  // A transformed box is symmetric about its centre, so the centre of its
+  // bounding box is where the transform took the layout box's centre. That
+  // move is taken back off.
+  const fromOriginX = width / 2 - (own.originX ?? width / 2);
+  const fromOriginY = height / 2 - (own.originY ?? height / 2);
+  return {
+    x: box.x - (a * fromOriginX + c * fromOriginY + e - fromOriginX),
+    y: box.y - (b * fromOriginX + d * fromOriginY + f - fromOriginY),
+    width,
+    height,
+  };
+}
+
+/** The 2D part of a CSS transform matrix: `matrix(a, b, c, d, e, f)`. */
+type Matrix = [
+  a: number,
+  b: number,
+  c: number,
+  d: number,
+  e: number,
+  f: number,
+];
+
+/**
+ * The element's laid-out size, from the size of its transformed bounding
+ * box, which is exact where `offsetWidth` and `offsetHeight` are rounded.
+ * The bounding box is `|a|·width + |c|·height` across and
+ * `|b|·width + |d|·height` down, which is solved for the two. Turned close to
+ * 45°, the two sides cannot be told apart, and the rounded sizes are used.
+ */
+function laidOutSize(
+  element: HTMLElement,
+  box: Box,
+  [a, b, c, d]: Matrix,
+): { width: number; height: number } {
+  const [ac, bc, cc, dc] = [a, b, c, d].map(Math.abs) as Matrix;
+  const determinant = ac * dc - cc * bc;
+  if (Math.abs(determinant) < 0.1 * (ac * dc + cc * bc)) {
+    return { width: element.offsetWidth, height: element.offsetHeight };
+  }
+  return {
+    width: (dc * box.width - cc * box.height) / determinant,
+    height: (ac * box.height - bc * box.width) / determinant,
+  };
+}
+
+/**
+ * The 2D part of the element's own computed `transform`, and its
+ * `transform-origin` in px from its top-left corner, or undefined for none.
+ * The computed value is `none`, `matrix()` or `matrix3d()`.
+ */
+function ownTransform(
+  element: HTMLElement,
+): { matrix: Matrix; originX?: number; originY?: number } | undefined {
+  const style = getComputedStyle(element);
+  const [, is3d, list] = /^matrix(3d)?\(([^)]*)\)$/.exec(style.transform) ?? [];
+  if (list === undefined) return undefined;
+  const numbers = list.split(",").map(Number);
+  const matrix = is3d ? [0, 1, 4, 5, 12, 13].map((i) => numbers[i]) : numbers;
+  if (matrix.length !== 6 || !matrix.every((n) => Number.isFinite(n))) {
+    return undefined;
+  }
+  // A browser computes the origin in px; anything else is taken as the
+  // default, the centre.
+  const [originX, originY] = style.transformOrigin
+    .split(" ")
+    .map((part) => (part.endsWith("px") ? parseFloat(part) : undefined));
+  return { matrix: matrix as Matrix, originX, originY };
+}
+
 /** A point on screen, as a pointer reports it, in the World's own pixels. */
 export function pointIn(
   world: HTMLElement,

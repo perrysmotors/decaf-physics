@@ -98,8 +98,8 @@ export function fakeBrowser() {
 
   // Layout boxes, found by CSS selector so they can be given before React
   // has rendered anything. As in a browser, an element's box on screen
-  // includes any `translate` written on it or on the elements it sits
-  // inside, and the whole page can be scaled
+  // includes its own `transform` and any `translate` written on it or on
+  // the elements it sits inside, and the whole page can be scaled
   // by a CSS transform from the viewport's top-left corner, as a zoomed
   // editor canvas is. `offsetWidth` and `offsetHeight` stay in the element's
   // own pixels, rounded to whole ones.
@@ -114,7 +114,7 @@ export function fakeBrowser() {
   }
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
-      const box = laidOut(this);
+      const box = transformed(this, laidOut(this));
       let dx = 0;
       let dy = 0;
       for (
@@ -331,6 +331,43 @@ function clearPage() {
     configurable: true,
     get: () => "visible",
   });
+}
+
+/**
+ * The bounding box of `box` once the element's own `transform` has moved it,
+ * as a browser's box on screen includes it. jsdom does not resolve a
+ * transform to a matrix, so a test writes the matrix a browser would compute,
+ * `matrix()` or `matrix3d()`, whose 2D part is used. Its `transform-origin`
+ * is the centre unless a test writes one in px.
+ */
+function transformed(element: HTMLElement, box: Box): Box {
+  const style = getComputedStyle(element);
+  const values = /^matrix(?:3d)?\((.*)\)$/
+    .exec(style.transform)?.[1]
+    ?.split(",")
+    .map(Number);
+  if (!values) return box;
+  const [a, b, c, d, e, f] =
+    values.length === 16
+      ? [values[0], values[1], values[4], values[5], values[12], values[13]]
+      : values;
+  const [ox = box.width / 2, oy = box.height / 2] = style.transformOrigin
+    .split(" ")
+    .map((part) => (part.endsWith("px") ? parseFloat(part) : undefined));
+  const corners = [
+    [0, 0],
+    [box.width, 0],
+    [0, box.height],
+    [box.width, box.height],
+  ].map(([x, y]) => ({
+    x: box.x + ox + a! * (x! - ox) + c! * (y! - oy) + e!,
+    y: box.y + oy + b! * (x! - ox) + d! * (y! - oy) + f!,
+  }));
+  const xs = corners.map((corner) => corner.x);
+  const ys = corners.map((corner) => corner.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }
 
 /** Where an element has been moved to by `translate`, in px. */
