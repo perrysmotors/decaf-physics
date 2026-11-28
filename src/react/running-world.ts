@@ -52,11 +52,6 @@ export type MovedElement = {
    */
   measure(worldElement: HTMLElement): void;
   /**
-   * Measures the element and puts the particle where the element is drawn,
-   * not moving: at its Home, unless it started with an inline offset.
-   */
-  placeWhereShown(worldElement: HTMLElement): void;
-  /**
    * Measures the element's Home and size again, leaving the particle where
    * it is in the World, and says whether either changed. For an element
    * outside the World element, which the page can move relative to the World,
@@ -231,7 +226,6 @@ export function startWorld(
     add(attached) {
       if (attachments.has(attached)) return;
       attachments.add(attached);
-      attached.placeWhereShown(element);
       engine.particles.push(attached.particle);
       resizes.observe(attached.element);
       // An element joined by name can be anywhere on the page, and the page

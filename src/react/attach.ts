@@ -181,13 +181,6 @@ export function startMoving(
       pullHome(world, dt);
     },
     measure,
-    placeWhereShown(worldElement) {
-      measure(worldElement);
-      // Where the element is shown, which is its Home unless it started
-      // with an offset.
-      particle.x = particle.px = home.x + mover.offset.x;
-      particle.y = particle.py = home.y + mover.offset.y;
-    },
     rehome(worldElement) {
       const { at, radius } = measureIn(worldElement);
       // Less than `show` would draw is no move.
@@ -236,6 +229,11 @@ export function startMoving(
   apply();
   let left = false;
   const member = memberOf(element, options.world, (world) => {
+    // Placed where the element is drawn, not moving: at its Home, unless it
+    // started with an inline offset.
+    measure(world.element);
+    particle.x = particle.px = home.x + mover.offset.x;
+    particle.y = particle.py = home.y + mover.offset.y;
     world.add(moved);
     return () => {
       // Left mid-hold, for whatever reason, the hold has nothing to follow
