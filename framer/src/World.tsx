@@ -302,8 +302,8 @@ addPropertyControls<Partial<Props>>(World, {
     title: "Strength",
     defaultValue: defaults.pointerStrength,
     min: 0,
-    max: 20000,
-    step: 100,
+    max: 50000,
+    step: 500,
     hidden: (props) => props.pointer === "none" || !props.pointer,
   },
   pointerReach: {
