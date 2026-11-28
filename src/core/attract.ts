@@ -6,13 +6,17 @@ export type AttractOptions = {
    * Like gravity, it accelerates heavy and light particles alike.
    */
   strength: number;
-  /** How far the pull reaches, in px. It fades linearly to nothing here. */
+  /**
+   * How far the pull reaches, in px. It fades linearly to nothing here.
+   * `Infinity` pulls evenly everywhere, at full `strength` at any distance.
+   */
   reach: number;
 };
 
 /**
  * Pulls every particle towards `target`: strongest at the target, fading
- * linearly to zero at `reach` px, and nothing beyond.
+ * linearly to zero at `reach` px, and nothing beyond. With `reach: Infinity`
+ * there is no fade and no edge: every particle feels the full `strength`.
  *
  * The target and options are read on every Step, so move the target or change
  * the strength by changing the objects.

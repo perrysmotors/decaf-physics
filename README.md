@@ -122,11 +122,11 @@ Changing an option updates the existing particle in place.
 
 A `div` whose current position on screen pulls the particles of its World towards it, or pushes them away. Its element is measured every frame, so a CSS animation, layout or anything else that moves it moves the pull, and its moving wakes a settled World. It does not move itself and is not a particle; adoption skips it, and any child that holds it. It accepts every `div` prop, plus:
 
-| Prop       | Type     | Default | What it does                                                                                                         |
-| ---------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
-| `strength` | `number` | `2000`  | The pull at the element's centre, in px/s², fading linearly to nothing at its reach. Negative pushes away.           |
-| `reach`    | `number` | `200`   | How far the pull reaches from the element's centre, in px.                                                           |
-| `world`    | `string` | none    | The name of a World to pull in, used only when the element is not inside a World element. Read once, when it mounts. |
+| Prop       | Type     | Default | What it does                                                                                                                                                            |
+| ---------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `strength` | `number` | `2000`  | The pull at the element's centre, in px/s², fading linearly to nothing at its reach. Negative pushes away.                                                              |
+| `reach`    | `number` | `200`   | How far the pull reaches from the element's centre, in px. `Infinity` pulls evenly everywhere: every particle in the World feels the full `strength`, however far away. |
+| `world`    | `string` | none    | The name of a World to pull in, used only when the element is not inside a World element. Read once, when it mounts.                                                    |
 
 ### `attachParticle(element, options?)`
 
@@ -285,7 +285,7 @@ requestAnimationFrame(frame);
 ### Forces
 
 - **`gravity(vector)`** accelerates every particle by `vector` in px/s².
-- **`attract(target, { strength, reach })`** pulls every particle towards `target` (`{ x, y }`): `strength` px/s² at the target, fading linearly to nothing at `reach` px, and nothing beyond. A negative strength pushes away.
+- **`attract(target, { strength, reach })`** pulls every particle towards `target` (`{ x, y }`): `strength` px/s² at the target, fading linearly to nothing at `reach` px, and nothing beyond. `reach: Infinity` pulls evenly everywhere, at full `strength` at any distance. A negative strength pushes away.
 - **`wander(particle, { strength })`** pushes one particle with `strength` px/s² in a slowly turning random direction, drawn from the World's seeded generator. The direction wanders by about √t radians in t seconds (a radian in one second, two in four), whatever the Step length. Zero is off.
 - **`spring(a, b, { length?, stiffness? })`** pulls two particles towards `length` px apart (default: their distance when made). `stiffness` (default `4`) is how many times a second the spring bounces when stretched and let go. It keeps its momentum, swinging past its length and back, so only World drag settles it. The pull is shared by mass, so the lighter end moves further; a fixed end never moves. Very high values are held to the stiffest a Step can take, so a spring never goes unsteady. Zero is slack.
 - **`tether(particle, home, { stiffness? })`** is a spring of no length between a particle and `home` (`{ x, y }`), so it springs back after being pushed. `stiffness` as for a spring, default `4`; zero is off.

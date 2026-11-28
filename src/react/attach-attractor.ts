@@ -13,7 +13,11 @@ export type AttractorOptions = {
    * edge of its reach. Negative pushes away instead. Defaults to 2000.
    */
   strength?: number;
-  /** How far the pull reaches from the element's centre, in px. Defaults to 200. */
+  /**
+   * How far the pull reaches from the element's centre, in px. `Infinity`
+   * pulls every particle in the World at full strength, however far away.
+   * Defaults to 200.
+   */
   reach?: number;
   /** The name of the World to pull in, used when the element is not inside a World element. */
   world?: string;
