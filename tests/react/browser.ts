@@ -98,8 +98,8 @@ export function fakeBrowser() {
 
   // Layout boxes, found by CSS selector so they can be given before React
   // has rendered anything. As in a browser, an element's box on screen
-  // includes any `translate` written on it or on the elements it sits
-  // inside, and the whole page can be scaled
+  // includes any `transform` and `translate` written on it or on the
+  // elements it sits inside, and the whole page can be scaled
   // by a CSS transform from the viewport's top-left corner, as a zoomed
   // editor canvas is. `offsetWidth` and `offsetHeight` stay in the element's
   // own pixels, rounded to whole ones.
@@ -115,22 +115,35 @@ export function fakeBrowser() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
       const box = laidOut(this);
-      let dx = 0;
-      let dy = 0;
+      // Each corner is moved by the element's own transform and translate,
+      // then by each of the elements it sits inside, innermost first.
+      let corners = [
+        { x: box.x, y: box.y },
+        { x: box.x + box.width, y: box.y },
+        { x: box.x, y: box.y + box.height },
+        { x: box.x + box.width, y: box.y + box.height },
+      ];
       for (
-        let at: Element | null = this as HTMLElement;
+        let at: HTMLElement | null = this as HTMLElement;
         at;
         at = at.parentElement
       ) {
+        const move = transformOf(at, laidOut(at));
         const { x, y } = translation(at);
-        dx += x;
-        dy += y;
+        corners = corners.map((corner) => {
+          const moved = move(corner);
+          return { x: moved.x + x, y: moved.y + y };
+        });
       }
+      const xs = corners.map((corner) => corner.x * pageScale);
+      const ys = corners.map((corner) => corner.y * pageScale);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
       return DOMRect.fromRect({
-        x: (box.x + dx) * pageScale,
-        y: (box.y + dy) * pageScale,
-        width: box.width * pageScale,
-        height: box.height * pageScale,
+        x,
+        y,
+        width: Math.max(...xs) - x,
+        height: Math.max(...ys) - y,
       });
     },
   );
@@ -330,6 +343,38 @@ function clearPage() {
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
     get: () => "visible",
+  });
+}
+
+/**
+ * What the element's own `transform` does to a point on the page, given the
+ * element's layout box, `box`. A browser's box on screen includes it. jsdom does not resolve a transform to
+ * a matrix, so a test writes the matrix a browser would compute, `matrix()`
+ * or `matrix3d()`, whose 2D part is used. Its `transform-origin` is the
+ * centre unless a test writes one in px.
+ */
+function transformOf(
+  element: HTMLElement,
+  box: Box,
+): (point: { x: number; y: number }) => { x: number; y: number } {
+  const style = getComputedStyle(element);
+  const values = /^matrix(?:3d)?\((.*)\)$/
+    .exec(style.transform)?.[1]
+    ?.split(",")
+    .map(Number);
+  if (!values) return (point) => point;
+  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] =
+    values.length === 16
+      ? [values[0], values[1], values[4], values[5], values[12], values[13]]
+      : values;
+  const [ox = box.width / 2, oy = box.height / 2] = style.transformOrigin
+    .split(" ")
+    .map((part) => (part.endsWith("px") ? parseFloat(part) : undefined));
+  const originX = box.x + ox;
+  const originY = box.y + oy;
+  return ({ x, y }) => ({
+    x: originX + a * (x - originX) + c * (y - originY) + e,
+    y: originY + b * (x - originX) + d * (y - originY) + f,
   });
 }
 
