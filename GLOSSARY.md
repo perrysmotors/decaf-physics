@@ -14,6 +14,14 @@ _Avoid_: Scene, physics, engine instance
 A circular body with a position, mass and radius. It is the only kind of body.
 _Avoid_: Body, node, ball
 
+**Radius**:
+The size of the circle a particle collides as. It fits the element's longer side unless one is given.
+_Avoid_: Size (reserved for Framer's manual radius control)
+
+**Density**:
+How heavy a particle is for its size. A particle given a density has a mass that grows with the area of its collision circle, measured against a 50px radius; one given a mass keeps it whatever its size.
+_Avoid_: Weight, heaviness
+
 **Fixed particle**:
 A particle that never moves, but that other particles still collide with and attach to.
 _Avoid_: Static, pinned, locked
