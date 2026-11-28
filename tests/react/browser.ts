@@ -347,8 +347,8 @@ function clearPage() {
 }
 
 /**
- * What the element's own `transform` does to a point, laid out as `box`. A
- * browser's box on screen includes it. jsdom does not resolve a transform to
+ * What the element's own `transform` does to a point on the page, given the
+ * element's layout box, `box`. A browser's box on screen includes it. jsdom does not resolve a transform to
  * a matrix, so a test writes the matrix a browser would compute, `matrix()`
  * or `matrix3d()`, whose 2D part is used. Its `transform-origin` is the
  * centre unless a test writes one in px.

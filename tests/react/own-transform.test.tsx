@@ -24,17 +24,24 @@ beforeEach(() => {
   browser.layout("#a", { x: 180, y: 140, width: 40, height: 20 });
 });
 
-/** Attaches a plain element laid out as `#a`, with its own transform. */
+/**
+ * Attaches a plain element laid out as `#a`, with its own transform. With
+ * `inHalfFrame`, it sits inside a frame that fills the World and is scaled
+ * by half about its top-left corner.
+ */
 function attachTransformed(
   transform: string,
   origin = "",
+  { inHalfFrame = false } = {},
 ): { a: HTMLElement; attachment: Attachment } {
   mount(<World data-world />);
   const a = document.createElement("div");
   a.id = "a";
   a.style.transform = transform;
   a.style.transformOrigin = origin;
-  element("[data-world]").append(a);
+  let parent = element("[data-world]");
+  if (inHalfFrame) parent = halfFrame(parent);
+  parent.append(a);
   let attachment: Attachment | undefined;
   act(() => {
     attachment = attachParticle(a, {});
@@ -42,11 +49,23 @@ function attachTransformed(
   return { a, attachment: attachment! };
 }
 
+/** A frame laid out as `#frame`, scaled by half about its top-left corner. */
+function halfFrame(parent: HTMLElement): HTMLElement {
+  browser.layout("#frame", { x: 0, y: 0, width: 400, height: 300 });
+  const frame = document.createElement("div");
+  frame.id = "frame";
+  frame.style.transform = "matrix(0.5, 0, 0, 0.5, 0, 0)";
+  frame.style.transformOrigin = "0px 0px";
+  parent.append(frame);
+  return frame;
+}
+
 const cos = Math.cos(Math.PI / 6);
 const sin = Math.sin(Math.PI / 6);
 const half = Math.SQRT1_2;
 
-describe.each([
+/** Each transform an element is measured with: a name, its matrix, its origin. */
+const transforms: [string, string, string][] = [
   ["no transform", "none", ""],
   ["translateX(20px) scale(1.3)", "matrix(1.3, 0, 0, 1.3, 20, 0)", ""],
   ["rotate(30deg)", `matrix(${cos}, ${sin}, ${-sin}, ${cos}, 0, 0)`, ""],
@@ -58,22 +77,27 @@ describe.each([
     "matrix3d(1.3, 0, 0, 0, 0, 1.3, 0, 0, 0, 0, 1, 0, 20, -80, 5, 1)",
     "",
   ],
-])("an element measured with %s", (_, transform, origin) => {
-  test("has its Home at the centre of its layout box", () => {
-    const { attachment } = attachTransformed(transform, origin);
-    frames(1);
-    expect(attachment.particle.x).toBeCloseTo(200, 5);
-    expect(attachment.particle.y).toBeCloseTo(150, 5);
-    attachment.detach();
-  });
+];
 
-  test("has the automatic radius of its laid-out size", () => {
-    const { attachment } = attachTransformed(transform, origin);
-    frames(1);
-    expect(attachment.particle.radius).toBeCloseTo(20, 5);
-    attachment.detach();
-  });
-});
+describe.each(transforms)(
+  "an element measured with %s",
+  (_, transform, origin) => {
+    test("has its Home at the centre of its layout box", () => {
+      const { attachment } = attachTransformed(transform, origin);
+      frames(1);
+      expect(attachment.particle.x).toBeCloseTo(200, 5);
+      expect(attachment.particle.y).toBeCloseTo(150, 5);
+      attachment.detach();
+    });
+
+    test("has the automatic radius of its laid-out size", () => {
+      const { attachment } = attachTransformed(transform, origin);
+      frames(1);
+      expect(attachment.particle.radius).toBeCloseTo(20, 5);
+      attachment.detach();
+    });
+  },
+);
 
 test.each([
   ["no transform", "none"],
@@ -152,43 +176,41 @@ test("in a scaled World, an element's Home still leaves out its transform", () =
   attachment.detach();
 });
 
-describe.each([
-  ["translateY(-80px)", "matrix(1, 0, 0, 1, 0, -80)", ""],
-  ["translateX(20px) scale(1.3)", "matrix(1.3, 0, 0, 1.3, 20, 0)", ""],
-  ["rotate(30deg)", `matrix(${cos}, ${sin}, ${-sin}, ${cos}, 0, 0)`, ""],
-  ["rotate(45deg)", `matrix(${half}, ${half}, ${-half}, ${half}, 0, 0)`, ""],
-  ["scale(2) about its top-left corner", "matrix(2, 0, 0, 2, 0, 0)", "0px 0px"],
-])(
+describe.each(transforms)(
   "inside a frame scaled by half, an element measured with %s",
   (_, transform, origin) => {
-    // The frame fills the World and is scaled about its top-left corner, so
-    // the element is drawn centred at (100, 75), 20 × 10: radius 10.
+    // Drawn by the frame centred at (100, 75), 20 × 10: radius 10.
     test("has its Home and radius as the frame draws its layout box", () => {
-      browser.layout("#frame", { x: 0, y: 0, width: 400, height: 300 });
-      mount(<World data-world />);
-      const frame = document.createElement("div");
-      frame.id = "frame";
-      frame.style.transform = "matrix(0.5, 0, 0, 0.5, 0, 0)";
-      frame.style.transformOrigin = "0px 0px";
-      const a = document.createElement("div");
-      a.id = "a";
-      a.style.transform = transform;
-      a.style.transformOrigin = origin;
-      frame.append(a);
-      element("[data-world]").append(frame);
-      let attachment: Attachment | undefined;
-      act(() => {
-        attachment = attachParticle(a, {});
+      const { attachment } = attachTransformed(transform, origin, {
+        inHalfFrame: true,
       });
       frames(1);
-
-      expect(attachment!.particle.x).toBeCloseTo(100, 5);
-      expect(attachment!.particle.y).toBeCloseTo(75, 5);
-      expect(attachment!.particle.radius).toBeCloseTo(10, 5);
-      attachment!.detach();
+      expect(attachment.particle.x).toBeCloseTo(100, 5);
+      expect(attachment.particle.y).toBeCloseTo(75, 5);
+      expect(attachment.particle.radius).toBeCloseTo(10, 5);
+      attachment.detach();
     });
   },
 );
+
+test("an element outside its World, in a frame scaled by half, keeps its Home while its transform plays", () => {
+  browser.layout("#b", { x: 190, y: 40, width: 20, height: 20 });
+  mount(<World data-world name="hero" />);
+  const b = document.createElement("div");
+  b.id = "b";
+  halfFrame(document.body).append(b);
+  let attachment: Attachment | undefined;
+  act(() => {
+    attachment = attachParticle(b, { world: "hero" });
+  });
+  frames(10);
+  b.style.transform = "matrix(1, 0, 0, 1, 50, 0)";
+  frames(10);
+
+  // Looked at on every frame, its Home has not moved, so neither has it.
+  expect(translation(b)).toEqual({ x: 0, y: 0 });
+  attachment!.detach();
+});
 
 test("an Attractor pulls towards where its element is drawn, transform included", () => {
   // Laid out 100 px right of a particle, but drawn 100 px left of it.

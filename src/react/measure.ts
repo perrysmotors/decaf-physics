@@ -36,8 +36,8 @@ function onScreen(world: HTMLElement): OnScreen {
  */
 function scaleOf(scaledSize: number, ownSize: number): number | undefined {
   if (!(ownSize > 0 && scaledSize > 0)) return undefined;
-  // Offset sizes are whole pixels, so a difference of less than one is
-  // rounding, not scale.
+  // An own size is a whole-pixel offset size, or made from them, so a
+  // difference of less than one is taken as rounding, not scale.
   return Math.abs(scaledSize - ownSize) < 1 ? 1 : scaledSize / ownSize;
 }
 
@@ -80,19 +80,25 @@ export function boxIn(world: HTMLElement, element: Element): Box {
  * an appear, loop or hover effect playing on it when it is measured is left
  * out. Its size is its laid-out size, as drawn in the World. Transforms on
  * the elements it sits inside stay in, as they do for `boxIn`.
+ *
+ * Its own transform is undone at the scale those elements draw it at, so
+ * inside a scaled frame it is undone by as much as it moved the element on
+ * screen. That scale is only what a scale on them does, found from rounded
+ * sizes, so it is close but not exact, and a scale within a pixel of 1 is
+ * taken as 1. A rotation on them is not allowed for, and leaves the result
+ * approximate.
  */
 export function layoutBoxIn(world: HTMLElement, element: HTMLElement): Box {
   const box = boxIn(world, element);
   const own = ownTransform(element);
   if (!own) return box;
   const [a, b, c, d, e, f] = own.matrix;
-  const { width, height, scaleX, scaleY } = laidOut(element, box, own.matrix);
+  const { width, height, ownWidth, ownHeight, scaleX, scaleY } =
+    laidOutSizeAndScale(element, box, own.matrix);
   // A transformed box is symmetric about its centre, so the centre of its
   // bounding box is where the transform took the layout box's centre. That
   // move is worked out in the element's own pixels, where its transform and
   // origin are, and taken back off in the World's.
-  const ownWidth = width / scaleX;
-  const ownHeight = height / scaleY;
   const fromOriginX = ownWidth / 2 - (own.originX ?? ownWidth / 2);
   const fromOriginY = ownHeight / 2 - (own.originY ?? ownHeight / 2);
   return {
@@ -114,8 +120,8 @@ type Matrix = [
 ];
 
 /**
- * The element's laid-out size in the World's own pixels, and how many of
- * those each of its own pixels takes: more or less than one when an element
+ * The element's laid-out size, in the World's own pixels and in its own, and
+ * how many of the World's each of its own pixels takes: more or less than one when an element
  * it sits inside, between it and the World, is scaled.
  *
  * Its bounding box, `box`, is `|a|·width + |c|·height` across and
@@ -125,29 +131,42 @@ type Matrix = [
  * cannot be told apart from the bounding box, and the rounded sizes are
  * scaled instead.
  */
-function laidOut(element: HTMLElement, box: Box, [a, b, c, d]: Matrix) {
+function laidOutSizeAndScale(
+  element: HTMLElement,
+  box: Box,
+  [a, b, c, d]: Matrix,
+) {
   const [ac, bc, cc, dc] = [a, b, c, d].map(Math.abs) as Matrix;
-  const ownWidth = element.offsetWidth;
-  const ownHeight = element.offsetHeight;
+  const offsetWidth = element.offsetWidth;
+  const offsetHeight = element.offsetHeight;
   const determinant = ac * dc - cc * bc;
   if (Math.abs(determinant) < 0.1 * (ac * dc + cc * bc)) {
     const { scaleX, scaleY } = scales(
-      scaleOf(box.width, ac * ownWidth + cc * ownHeight),
-      scaleOf(box.height, bc * ownWidth + dc * ownHeight),
+      scaleOf(box.width, ac * offsetWidth + cc * offsetHeight),
+      scaleOf(box.height, bc * offsetWidth + dc * offsetHeight),
     );
     return {
-      width: ownWidth * scaleX,
-      height: ownHeight * scaleY,
+      width: offsetWidth * scaleX,
+      height: offsetHeight * scaleY,
+      ownWidth: offsetWidth,
+      ownHeight: offsetHeight,
       scaleX,
       scaleY,
     };
   }
   const width = (dc * box.width - cc * box.height) / determinant;
   const height = (ac * box.height - bc * box.width) / determinant;
+  const { scaleX, scaleY } = scales(
+    scaleOf(width, offsetWidth),
+    scaleOf(height, offsetHeight),
+  );
   return {
     width,
     height,
-    ...scales(scaleOf(width, ownWidth), scaleOf(height, ownHeight)),
+    ownWidth: width / scaleX,
+    ownHeight: height / scaleY,
+    scaleX,
+    scaleY,
   };
 }
 
