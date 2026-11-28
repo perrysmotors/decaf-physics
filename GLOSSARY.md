@@ -104,5 +104,9 @@ _Avoid_: Release (reserved for dragging), yield, detach
 An element whose current on-screen position pulls particles towards it, or pushes them away when its strength is negative.
 _Avoid_: Force (reserved for the general term), repeller, magnet
 
+**Reach**:
+How far an attractor's pull extends from it. The pull fades to nothing at that distance. An attractor with unlimited reach pulls equally at any distance.
+_Avoid_: Radius (reserved for a particle's size), range
+
 **Pointer force**:
 A world's built-in attractor that follows the mouse or a touch.
