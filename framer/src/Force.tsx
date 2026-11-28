@@ -15,7 +15,7 @@ type Props = {
   /** The pull or push at the centre, in px/s². */
   strength: number;
   /** How far it reaches from the layer's centre, in px. */
-  radius: number;
+  reach: number;
   mode: "attract" | "repel";
   /** A World to pull in by name, for a Force placed outside any World. */
   world: string;
@@ -24,7 +24,7 @@ type Props = {
 
 const defaults = {
   strength: 2000,
-  radius: 200,
+  reach: 200,
   mode: "attract",
   world: "",
 } satisfies Omit<Props, "style">;
@@ -37,7 +37,7 @@ const defaults = {
  */
 export default function Force({
   strength = defaults.strength,
-  radius = defaults.radius,
+  reach = defaults.reach,
   mode = defaults.mode,
   world = defaults.world,
   style,
@@ -47,26 +47,26 @@ export default function Force({
   return (
     <Attractor
       strength={mode === "repel" ? -strength : strength}
-      radius={radius}
+      reach={reach}
       world={world.trim() || undefined}
       style={{ position: "relative", ...style }}
     >
-      {isStatic && <Guide radius={radius} />}
+      {isStatic && <Guide reach={reach} />}
     </Attractor>
   );
 }
 
 /** A faint circle round the layer's centre, as far as the Force reaches. */
-function Guide({ radius }: { radius: number }) {
+function Guide({ reach }: { reach: number }) {
   return (
     <>
       <div
         style={{
           ...guideStyle,
-          left: `calc(50% - ${radius}px)`,
-          top: `calc(50% - ${radius}px)`,
-          width: radius * 2,
-          height: radius * 2,
+          left: `calc(50% - ${reach}px)`,
+          top: `calc(50% - ${reach}px)`,
+          width: reach * 2,
+          height: reach * 2,
         }}
       />
       <div style={{ ...guideStyle, inset: 0 }} />
@@ -92,10 +92,10 @@ addPropertyControls<Partial<Props>>(Force, {
     step: 100,
     description: "Strongest at the centre, fading to nothing at the edge.",
   },
-  radius: {
+  reach: {
     type: ControlType.Number,
     title: "Reach",
-    defaultValue: defaults.radius,
+    defaultValue: defaults.reach,
     min: 10,
     max: 1000,
     step: 10,

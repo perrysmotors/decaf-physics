@@ -7,12 +7,12 @@ export type AttractOptions = {
    */
   strength: number;
   /** How far the pull reaches, in px. It fades linearly to nothing here. */
-  radius: number;
+  reach: number;
 };
 
 /**
  * Pulls every particle towards `target`: strongest at the target, fading
- * linearly to zero at `radius`, and nothing beyond.
+ * linearly to zero at `reach` px, and nothing beyond.
  *
  * The target and options are read on every Step, so move the target or change
  * the strength by changing the objects.
@@ -22,19 +22,19 @@ export function attract(
   options: AttractOptions,
 ): Force {
   return (world) => {
-    const { strength, radius } = options;
-    if (strength === 0 || !(radius > 0)) return;
+    const { strength, reach } = options;
+    if (strength === 0 || !(reach > 0)) return;
 
     for (const particle of world.particles) {
       const dx = target.x - particle.x;
       const dy = target.y - particle.y;
       const distance = Math.sqrt(dx * dx + dy * dy);
-      // Beyond the radius there is no pull, and exactly at the target there
+      // Beyond its reach there is no pull, and exactly at the target there
       // is no direction to pull in.
-      if (distance >= radius || distance === 0) continue;
+      if (distance >= reach || distance === 0) continue;
 
       const pull =
-        (strength * (1 - distance / radius) * particle.mass) / distance;
+        (strength * (1 - distance / reach) * particle.mass) / distance;
       particle.fx += dx * pull;
       particle.fy += dy * pull;
     }

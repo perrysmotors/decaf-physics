@@ -10,11 +10,11 @@ import type { RunningWorld } from "./running-world.js";
 export type AttractorOptions = {
   /**
    * The pull at the element's centre, in px/s², fading to nothing at the
-   * radius. Negative pushes away instead. Defaults to 2000.
+   * edge of its reach. Negative pushes away instead. Defaults to 2000.
    */
   strength?: number;
   /** How far the pull reaches from the element's centre, in px. Defaults to 200. */
-  radius?: number;
+  reach?: number;
   /** The name of the World to pull in, used when the element is not inside a World element. */
   world?: string;
 };
@@ -41,12 +41,12 @@ export function attachAttractor(
   // Read live by the Force. The target is overwritten every frame from the
   // element's box: it is never the source of the position.
   const target = { x: 0, y: 0 };
-  const settings: AttractOptions = { strength: 0, radius: 0 };
+  const settings: AttractOptions = { strength: 0, reach: 0 };
   const force: Force = attract(target, settings);
 
   function apply(next: AttractorOptions) {
     settings.strength = next.strength ?? 2000;
-    settings.radius = next.radius ?? 200;
+    settings.reach = next.reach ?? 200;
   }
   apply(options);
 

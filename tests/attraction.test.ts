@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 /** The distance a particle starting still moves in one Step of `dt` under `attract`. */
 function firstStepPull(
   distance: number,
-  options: { strength: number; radius: number },
+  options: { strength: number; reach: number },
   dt = 0.1,
 ) {
   const world = createWorld();
@@ -19,18 +19,18 @@ test("attraction pulls a particle towards its target", () => {
   const world = createWorld();
   const particle = createParticle({ x: 30, y: 40 });
   world.particles.push(particle);
-  world.forces.push(attract({ x: 0, y: 0 }, { strength: 100, radius: 100 }));
+  world.forces.push(attract({ x: 0, y: 0 }, { strength: 100, reach: 100 }));
 
   step(world, 0.1);
 
-  // 50 px from the target, halfway to the radius: half strength, 50 px/s²,
+  // 50 px from the target, halfway to its Reach: half strength, 50 px/s²,
   // so 0.5 px in the first Step, along the line to the target (3-4-5).
   expect(particle.x).toBeCloseTo(30 - 0.3, 10);
   expect(particle.y).toBeCloseTo(40 - 0.4, 10);
 });
 
-test("the pull is strongest at the centre, fades linearly to zero at the radius, and is nothing beyond", () => {
-  const options = { strength: 100, radius: 100 };
+test("the pull is strongest at the centre, fades linearly to zero at its Reach, and is nothing beyond", () => {
+  const options = { strength: 100, reach: 100 };
   // With dt = 0.1 s, a pull of a px/s² moves a particle starting still a/100 px.
   expect(firstStepPull(1, options)).toBeCloseTo(0.99, 10);
   expect(firstStepPull(25, options)).toBeCloseTo(0.75, 10);
@@ -42,18 +42,18 @@ test("the pull is strongest at the centre, fades linearly to zero at the radius,
 });
 
 test("negative strength pushes particles away", () => {
-  expect(firstStepPull(50, { strength: -100, radius: 100 })).toBeCloseTo(
+  expect(firstStepPull(50, { strength: -100, reach: 100 })).toBeCloseTo(
     -0.5,
     10,
   );
-  expect(firstStepPull(150, { strength: -100, radius: 100 })).toBe(0);
+  expect(firstStepPull(150, { strength: -100, reach: 100 })).toBe(0);
 });
 
 test("a particle exactly at the target produces no NaN", () => {
   const world = createWorld();
   const particle = createParticle({ x: 10, y: 20 });
   world.particles.push(particle);
-  world.forces.push(attract({ x: 10, y: 20 }, { strength: 500, radius: 100 }));
+  world.forces.push(attract({ x: 10, y: 20 }, { strength: 500, reach: 100 }));
 
   for (let i = 0; i < 10; i++) step(world, 1 / 60);
 
@@ -61,26 +61,26 @@ test("a particle exactly at the target produces no NaN", () => {
   expect(particle.y).toBe(20);
 });
 
-test("a zero radius pulls nothing and produces no NaN", () => {
-  expect(firstStepPull(0, { strength: 100, radius: 0 })).toBe(0);
-  expect(firstStepPull(10, { strength: 100, radius: 0 })).toBe(0);
+test("a zero Reach pulls nothing and produces no NaN", () => {
+  expect(firstStepPull(0, { strength: 100, reach: 0 })).toBe(0);
+  expect(firstStepPull(10, { strength: 100, reach: 0 })).toBe(0);
 });
 
-test("the target, strength and radius are read live on every Step", () => {
+test("the target, strength and Reach are read live on every Step", () => {
   const world = createWorld();
   const particle = createParticle({ x: 50, y: 0 });
   world.particles.push(particle);
   const target = { x: 0, y: 0 };
-  const options = { strength: 100, radius: 100 };
+  const options = { strength: 100, reach: 100 };
   world.forces.push(attract(target, options));
 
   // Out of reach: nothing happens.
-  options.radius = 10;
+  options.reach = 10;
   step(world, 0.1);
   expect(particle.x).toBe(50);
 
   // Back in reach, now pushing.
-  options.radius = 100;
+  options.reach = 100;
   options.strength = -100;
   step(world, 0.1);
   expect(particle.x).toBeCloseTo(50.5, 10);

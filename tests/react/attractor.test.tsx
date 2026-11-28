@@ -27,7 +27,7 @@ test("an Attractor pulls particles towards its element", () => {
   mount(
     <World data-world>
       <Particle id="a">a</Particle>
-      <Attractor id="target" strength={2000} radius={200} />
+      <Attractor id="target" strength={2000} reach={200} />
     </World>,
   );
   frames(10);
@@ -41,7 +41,7 @@ test("a World adopting its children leaves an Attractor alone", () => {
   mount(
     <World data-world adopt>
       <div id="a">a</div>
-      <Attractor id="target" strength={2000} radius={200} />
+      <Attractor id="target" strength={2000} reach={200} />
     </World>,
   );
   frames(10);
@@ -57,7 +57,7 @@ test("a World adopting its children leaves a child holding an Attractor alone", 
     <World data-world adopt>
       <div id="a">a</div>
       <div id="holder">
-        <Attractor id="target" strength={2000} radius={200} />
+        <Attractor id="target" strength={2000} reach={200} />
       </div>
     </World>,
   );
@@ -77,7 +77,7 @@ describe("outside its World", () => {
     mount(
       wrap(
         <>
-          <Attractor id="target" world="hero" strength={2000} radius={200} />
+          <Attractor id="target" world="hero" strength={2000} reach={200} />
           <World data-world name="hero">
             <Particle id="a">a</Particle>
           </World>
@@ -94,7 +94,7 @@ describe("outside its World", () => {
     browser.layout("#c", { x: 190, y: 140, width: 20, height: 20 });
     const scene = (world: string) => (
       <>
-        <Attractor id="target" world={world} strength={2000} radius={200} />
+        <Attractor id="target" world={world} strength={2000} reach={200} />
         <World data-world name="hero">
           <Particle id="a">a</Particle>
         </World>
@@ -138,7 +138,7 @@ test("a negative strength pushes particles away", () => {
   mount(
     <World data-world>
       <Particle id="a">a</Particle>
-      <Attractor id="target" strength={-2000} radius={200} />
+      <Attractor id="target" strength={-2000} reach={200} />
     </World>,
   );
   frames(10);
@@ -150,7 +150,7 @@ test("the pull follows its element wherever it moves on screen", () => {
   mount(
     <World data-world>
       <Particle id="a">a</Particle>
-      <Attractor id="target" strength={2000} radius={200} />
+      <Attractor id="target" strength={2000} reach={200} />
     </World>,
   );
   frames(10);
@@ -164,16 +164,16 @@ test("the pull follows its element wherever it moves on screen", () => {
   expect(translation(element("#a")).x).toBeLessThan(0);
 });
 
-test("changing strength or radius changes the running pull in place", () => {
-  const scene = (strength: number, radius: number) => (
+test("changing strength or Reach changes the running pull in place", () => {
+  const scene = (strength: number, reach: number) => (
     <World data-world>
       <Particle id="a">a</Particle>
-      <Attractor id="target" strength={strength} radius={radius} />
+      <Attractor id="target" strength={strength} reach={reach} />
     </World>
   );
   mount(scene(2000, 50));
   frames(10);
-  // Beyond the radius: nothing happens.
+  // Beyond its Reach: nothing happens.
   expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
   const forces = getWorld(element("[data-world]")!)!.forces.length;
 
@@ -197,7 +197,7 @@ describe("a settled World with an Attractor", () => {
   ) => (
     <World data-world {...events}>
       <Particle id="a">a</Particle>
-      <Attractor id="target" strength={2000} radius={50} />
+      <Attractor id="target" strength={2000} reach={50} />
     </World>
   );
   const moveTarget = (x: number) =>

@@ -70,9 +70,7 @@ const scenes: Scene[] = [
       const world = createWorld({ drag: 1 });
       const particle = createParticle({ x: 150, y: 0 });
       world.particles.push(particle);
-      world.forces.push(
-        attract({ x: 0, y: 0 }, { strength: 800, radius: 300 }),
-      );
+      world.forces.push(attract({ x: 0, y: 0 }, { strength: 800, reach: 300 }));
       return { world, watched: [particle] };
     },
   },

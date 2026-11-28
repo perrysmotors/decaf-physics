@@ -121,7 +121,7 @@ test.each([2, 0.5])(
   "inside an ancestor scaled by %s, the pointer pulls towards where it is",
   (scale) => {
     const attracting = (
-      <World data-world pointer="attract" pointerRadius={200}>
+      <World data-world pointer="attract" pointerReach={200}>
         <Particle id="a">a</Particle>
         <Particle id="b">b</Particle>
       </World>
@@ -196,7 +196,7 @@ test.each([2, 0.5])(
       <World data-world>
         <Particle id="a">a</Particle>
         <Particle id="b">b</Particle>
-        <Attractor id="target" strength={2000} radius={200} />
+        <Attractor id="target" strength={2000} reach={200} />
       </World>
     );
     const unscaled = run(1, attracting);
@@ -211,7 +211,7 @@ test.each([2, 0.5])(
 
 test("zooming while a World runs changes nothing, even once it measures again", () => {
   const attracting = (
-    <World data-world pointer="attract" pointerRadius={200}>
+    <World data-world pointer="attract" pointerReach={200}>
       <Particle id="a">a</Particle>
       <Particle id="b">b</Particle>
     </World>

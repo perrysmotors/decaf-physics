@@ -30,7 +30,7 @@ export function Attraction() {
           );
         })}
       </div>
-      <Attractor className="attractor" strength={1500} radius={REACH} />
+      <Attractor className="attractor" strength={1500} reach={REACH} />
     </World>
   );
 }

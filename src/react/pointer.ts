@@ -15,11 +15,11 @@ export type PointerSettings = {
   /** The pull or push at the pointer itself, in px/s². */
   strength: number;
   /** How far it reaches, in px. */
-  radius: number;
+  reach: number;
 };
 
 export type PointerForce = {
-  /** Changes the mode, strength or radius in place. */
+  /** Changes the mode, strength or reach in place. */
   update(settings: PointerSettings): void;
   /** Removes the Force, its listeners and its observer. */
   stop(): void;
@@ -42,13 +42,13 @@ export function startPointer(
   everyFrame: (callback: () => void) => () => void,
   wake: () => void,
 ): PointerForce {
-  const settings: PointerSettings = { mode: "none", strength: 0, radius: 0 };
+  const settings: PointerSettings = { mode: "none", strength: 0, reach: 0 };
   // Where the pointer is on screen, and whether it is there at all: the
   // mouse is in the window, or a finger is down.
   const pointer = { x: 0, y: 0, present: false };
   // Read live by the Force, and set every frame.
   const target = { x: 0, y: 0 };
-  const options: AttractOptions = { strength: 0, radius: 0 };
+  const options: AttractOptions = { strength: 0, reach: 0 };
   const force = attract(target, options);
   engine.forces.push(force);
 
@@ -64,7 +64,7 @@ export function startPointer(
     target.y = at.y;
     options.strength =
       settings.mode === "repel" ? -settings.strength : settings.strength;
-    options.radius = settings.radius;
+    options.reach = settings.reach;
   });
 
   // Pointer input wakes a sleeping World: the pointer may now be pushing
@@ -128,7 +128,7 @@ export function startPointer(
     update(next) {
       settings.mode = next.mode;
       settings.strength = next.strength;
-      settings.radius = next.radius;
+      settings.reach = next.reach;
       const on = next.mode !== "none";
       if (on && !observing) observer.observe(element);
       if (!on && observing) observer.unobserve(element);

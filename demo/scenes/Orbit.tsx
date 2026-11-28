@@ -33,7 +33,7 @@ export function Orbit() {
       <Attractor
         className="attractor orbit"
         strength={2500}
-        radius={REACH}
+        reach={REACH}
         style={{ "--reach": `${REACH}px` } as CSSProperties}
       />
     </World>

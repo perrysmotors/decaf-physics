@@ -44,7 +44,7 @@ function mountWorld() {
 
 test("an element attached with attachAttractor pulls the particles of its World", () => {
   const target = mountWorld();
-  const attractor = attachAttractor(target, { strength: 2000, radius: 200 });
+  const attractor = attachAttractor(target, { strength: 2000, reach: 200 });
   frames(10);
 
   const moved = translation(element("#a"));
@@ -55,12 +55,12 @@ test("an element attached with attachAttractor pulls the particles of its World"
 
 test("update changes the running pull in place", () => {
   const target = mountWorld();
-  // Beyond the radius: nothing happens.
-  const attractor = attachAttractor(target, { strength: 2000, radius: 50 });
+  // Beyond its Reach: nothing happens.
+  const attractor = attachAttractor(target, { strength: 2000, reach: 50 });
   frames(10);
   expect(translation(element("#a"))).toEqual({ x: 0, y: 0 });
 
-  attractor.update({ strength: 2000, radius: 200 });
+  attractor.update({ strength: 2000, reach: 200 });
   frames(10);
 
   expect(translation(element("#a")).x).toBeGreaterThan(1);
@@ -70,7 +70,7 @@ test("update changes the running pull in place", () => {
 test("detach takes the pull out of its World", () => {
   const target = mountWorld();
   const forces = getWorld(element("[data-world]")!)!.forces.length;
-  const attractor = attachAttractor(target, { strength: 2000, radius: 200 });
+  const attractor = attachAttractor(target, { strength: 2000, reach: 200 });
   expect(getWorld(element("[data-world]")!)!.forces).toHaveLength(forces + 1);
 
   attractor.detach();

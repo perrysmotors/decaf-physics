@@ -38,7 +38,7 @@ export type WorldSettings = {
   pointer?: PointerSettings;
 };
 
-const NO_POINTER: PointerSettings = { mode: "none", strength: 0, radius: 0 };
+const NO_POINTER: PointerSettings = { mode: "none", strength: 0, reach: 0 };
 
 /** An element moved as a particle by an attachment, as the World sees it. */
 export type MovedElement = {
