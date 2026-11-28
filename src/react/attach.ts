@@ -11,9 +11,32 @@ import { layoutBoxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
 import type { MovedElement } from "./running-world.js";
 
-export type AttachOptions = {
-  /** Defaults to 1. */
-  mass?: number;
+/** The radius, in World pixels, at which a density is the particle's mass. */
+const MASS_RADIUS = 50;
+/** The power of the radius that mass grows with when given a density. */
+const MASS_POWER = 2;
+
+/**
+ * A particle's mass is given directly, or comes from a Density and the size
+ * of its collision circle (ADR 0008); not both. Neither is mass 1.
+ */
+type MassOptions =
+  | {
+      /** Defaults to 1. */
+      mass?: number;
+      density?: never;
+    }
+  | {
+      /**
+       * Gives the particle a mass that grows with its collision circle's
+       * area: `density × (radius / 50)²`, so density 1 is mass 1 for a
+       * 100 px circle.
+       */
+      density?: number;
+      mass?: never;
+    };
+
+export type AttachOptions = MassOptions & {
   /** The collision radius in px. Leave it out to use half the element's larger side. */
   radius?: number;
   /** Whether the particle collides with others. Defaults to true. */
@@ -131,8 +154,8 @@ export function startMoving(
   let outside = false;
 
   function apply() {
-    particle.mass = current.mass ?? 1;
     particle.radius = current.radius ?? automaticRadius;
+    particle.mass = massOf(current, particle.radius);
     particle.collides = current.collides ?? true;
     wanderOptions.strength = current.wander ?? 0;
     tetherOptions.stiffness = current.tether ?? 0;
@@ -299,6 +322,17 @@ export function startMoving(
       member.leave();
     },
   };
+}
+
+/**
+ * The mass `options` give a particle whose collision radius is `radius`, in
+ * World pixels. A mass, when given, wins over a density; the radius counts as
+ * at least 1 px, so a density never makes a particle fixed.
+ */
+function massOf(options: AttachOptions, radius: number): number {
+  if (options.mass !== undefined) return options.mass;
+  if (options.density === undefined) return 1;
+  return options.density * (Math.max(radius, 1) / MASS_RADIUS) ** MASS_POWER;
 }
 
 /**

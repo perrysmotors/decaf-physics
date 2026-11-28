@@ -18,6 +18,7 @@ const FIT_CONTENT = { width: "fit-content", height: "fit-content" };
  */
 export function Particle({
   mass,
+  density,
   radius,
   collides,
   fixed,
@@ -40,7 +41,8 @@ export function Particle({
   });
 
   const options: AttachOptions = {
-    mass,
+    // The types allow one or the other; given both anyway, the mass wins.
+    ...(mass !== undefined ? { mass } : { density }),
     radius,
     collides,
     fixed,
@@ -65,7 +67,17 @@ export function Particle({
   // A changed option mutates the existing particle; a changed `world` moves it.
   useEffect(() => {
     attachment.current?.update(options);
-  }, [mass, radius, collides, fixed, wander, tether, draggable, world]);
+  }, [
+    mass,
+    density,
+    radius,
+    collides,
+    fixed,
+    wander,
+    tether,
+    draggable,
+    world,
+  ]);
 
   return (
     <div {...rest} style={{ ...FIT_CONTENT, ...style }} ref={ref}>
