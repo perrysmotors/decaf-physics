@@ -152,6 +152,44 @@ test("in a scaled World, an element's Home still leaves out its transform", () =
   attachment.detach();
 });
 
+describe.each([
+  ["translateY(-80px)", "matrix(1, 0, 0, 1, 0, -80)", ""],
+  ["translateX(20px) scale(1.3)", "matrix(1.3, 0, 0, 1.3, 20, 0)", ""],
+  ["rotate(30deg)", `matrix(${cos}, ${sin}, ${-sin}, ${cos}, 0, 0)`, ""],
+  ["rotate(45deg)", `matrix(${half}, ${half}, ${-half}, ${half}, 0, 0)`, ""],
+  ["scale(2) about its top-left corner", "matrix(2, 0, 0, 2, 0, 0)", "0px 0px"],
+])(
+  "inside a frame scaled by half, an element measured with %s",
+  (_, transform, origin) => {
+    // The frame fills the World and is scaled about its top-left corner, so
+    // the element is drawn centred at (100, 75), 20 × 10: radius 10.
+    test("has its Home and radius as the frame draws its layout box", () => {
+      browser.layout("#frame", { x: 0, y: 0, width: 400, height: 300 });
+      mount(<World data-world />);
+      const frame = document.createElement("div");
+      frame.id = "frame";
+      frame.style.transform = "matrix(0.5, 0, 0, 0.5, 0, 0)";
+      frame.style.transformOrigin = "0px 0px";
+      const a = document.createElement("div");
+      a.id = "a";
+      a.style.transform = transform;
+      a.style.transformOrigin = origin;
+      frame.append(a);
+      element("[data-world]").append(frame);
+      let attachment: Attachment | undefined;
+      act(() => {
+        attachment = attachParticle(a, {});
+      });
+      frames(1);
+
+      expect(attachment!.particle.x).toBeCloseTo(100, 5);
+      expect(attachment!.particle.y).toBeCloseTo(75, 5);
+      expect(attachment!.particle.radius).toBeCloseTo(10, 5);
+      attachment!.detach();
+    });
+  },
+);
+
 test("an Attractor pulls towards where its element is drawn, transform included", () => {
   // Laid out 100 px right of a particle, but drawn 100 px left of it.
   browser.layout("#a", { x: 190, y: 140, width: 20, height: 20 });
