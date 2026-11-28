@@ -50,6 +50,8 @@ The movement happens in preview and on the published site.
 
 Every particle is a circle, however its layer is shaped. By default the circle is as wide as the layer's longer side, so a long, thin tag bumps into others from further away than it looks. Set a Particle's **Radius** to Manual and give it a smaller **Size** to let wide layers pack closer together. Layers do not rotate.
 
+The circle comes from the layer's width and height, not from how it is drawn. A scale or rotation on the layer, and any appear, hover or loop effect, leave the circle and the layer's place as they are. To make a layer collide smaller, resize it, or set its **Radius**, rather than scaling it.
+
 ### Giving one layer its own settings
 
 Every layer the World moves by itself (with **Adopt Layers** on) gets the same settings, from the World's **Layers** controls. To give one layer settings of its own:
@@ -82,6 +84,7 @@ The World has an **On Settle** event and a Particle an **On Collide** event, for
 - When the World is scrolled out of view or the browser tab is hidden, it stops working, so it costs nothing. When everything has stopped moving it settles and stops too, and wakes again when the pointer moves, a layer is dragged or a Force's layer moves.
 - When the World changes size at a breakpoint, layers shift with their new positions rather than jumping back, and text that rewraps gets a new circle.
 - Your layers' own links, hover effects and animations keep working while they move.
+- An effect plays on top of where the layer's particle is. An appear effect that slides a layer in while it is already falling draws it off its particle until the effect ends: it can bounce short of the floor the first time. Give the effect time to finish before the first bounce, with a shorter effect or lower Gravity.
 
 ## What each control does
 
