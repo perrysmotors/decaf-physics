@@ -63,7 +63,7 @@ To make every direct child a particle without wrapping each one, use `adopt`:
 
 The loop writes each moving element's CSS `translate` property, never `transform`, so any transform, transition or hover effect the element already has keeps working. The World owns `translate` on the elements it moves: don't set it yourself. A `Particle` moves a wrapper `div` it renders around its content; an adopted element is moved itself.
 
-Each particle is a circle. Its radius is half the element's larger side, measured again whenever the element changes size, unless you give one. Home and radius come from where layout puts the element, with the element's own `transform` left out, whether it is an effect playing or a fixed scale or rotation (see `docs/adr/0006`).
+Each particle is a circle. Its radius is half the element's larger side, measured again whenever the element changes size, unless you give one. Home and radius come from where layout puts the element, with the element's own `transform`, `rotate` and `scale` left out, whether it is an effect playing or a fixed scale or rotation (see `docs/adr/0006`).
 
 ### What the World does by itself
 
