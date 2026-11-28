@@ -63,7 +63,7 @@ Seen on 26 November 2026 in the "decaf-physics scratch" project. The five genera
 
 ### Layout
 
-- **Layout annotations.** Particle declares `@framerSupportedLayoutWidth auto` and `@framerSupportedLayoutHeight auto`. World declares `any-prefer-fixed` for both, with an intrinsic size of 600 × 400; Force the same, at 20 × 20. Test: a new Particle offers only Fit for width and height; a new World inserts at 600 × 400, fixed, and can be set to Fill; a new Force inserts at 20 × 20.
+- **Layout annotations.** Particle declares `@framerSupportedLayoutWidth auto` and `@framerSupportedLayoutHeight auto`. World declares `any-prefer-fixed` for both, with an intrinsic size of 600 × 400. Force declares `fixed` for both, at 20 × 20: it has nothing in its own layout (its Layer is drawn outside the box, so the pull's centre stays put), so Fit Content would collapse it. Test: a new Particle offers only Fit for width and height; a new World inserts at 600 × 400, fixed, and can be set to Fill; a new Force inserts at 20 × 20 and does not offer Fit Content. Note whether it still offers Fill, and whether a Force set to Fit Content before this change keeps it or is reset. Result, for Force's `fixed`: not yet checked.
 - **Breakpoints.** Test: with a Fill-width World, switch breakpoints in preview. Particles should shift with their new layout position, with no visible reset, and wrapped text should get a new radius.
 
 ### The canvas

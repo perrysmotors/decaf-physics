@@ -41,8 +41,8 @@ const defaults = {
 } satisfies Omit<Props, "layer" | "style">;
 
 /**
- * @framerSupportedLayoutWidth any-prefer-fixed
- * @framerSupportedLayoutHeight any-prefer-fixed
+ * @framerSupportedLayoutWidth fixed
+ * @framerSupportedLayoutHeight fixed
  * @framerIntrinsicWidth 20
  * @framerIntrinsicHeight 20
  */
