@@ -50,6 +50,8 @@ The movement happens in preview and on the published site.
 
 Every particle is a circle, however its layer is shaped. By default the circle is as wide as the layer's longer side, so a long, thin tag bumps into others from further away than it looks. Set a Particle's **Radius** to Manual and give it a smaller **Size** to let wide layers pack closer together. Layers do not rotate.
 
+With **Mass** set to By size, a layer's mass grows with the area of that circle, so a big layer shoves a small one aside. Its **Density** says how heavy it is for its size. Adopted layers all share the World's density, so among themselves only their sizes count; to make one lighter or heavier than its size, put it in a Particle with a density of its own.
+
 The circle comes from the layer's width and height, not from how it is drawn. A scale or rotation on the layer, and any appear, hover or loop effect, leave the circle and the layer's place as they are. To make a layer collide smaller, resize it, or set its **Radius**, rather than scaling it.
 
 ### Giving one layer its own settings
@@ -116,7 +118,9 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 | Control        | What it does                                                                                                                                                                                                                  |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Layer**      | The layer this Particle moves. Only one.                                                                                                                                                                                      |
-| **Mass**       | How heavy it is. A heavier layer pushes lighter ones aside. 1 by default. Hidden when Fixed is on.                                                                                                                            |
+| **Mass**       | Set (the default) gives it a mass of its own; By size makes its mass grow with its circle, from a Density. A heavier layer pushes lighter ones aside. Hidden when Fixed is on.                                                |
+| **Mass**       | How heavy it is: 1 by default. Shown when Mass is Set.                                                                                                                                                                        |
+| **Density**    | How heavy it is for its size, from 0.1 to 10. At 1, a layer whose circle is 100 px across has mass 1, one twice as wide has 4, and one half as wide a quarter. 1 by default. Shown when Mass is By size.                      |
 | **Radius**     | The size of the circle it collides at. Auto (the default) fits the layer's longer side; Manual lets you set it.                                                                                                               |
 | **Size**       | The circle's radius in pixels: from the centre to the edge. Shown when Radius is Manual.                                                                                                                                      |
 | **Collides**   | Off, it passes through other layers. On by default.                                                                                                                                                                           |
