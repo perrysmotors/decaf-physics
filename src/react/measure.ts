@@ -84,7 +84,9 @@ export function boxIn(world: HTMLElement, element: Element): Box {
  * pixels: like `boxIn`, but with the element's own CSS `transform`, `rotate`
  * and `scale` undone, so an appear, loop or hover effect playing on it when it
  * is measured is left out. Its size is its laid-out size, as drawn in the World. Transforms on
- * the elements it sits inside stay in, as they do for `boxIn`.
+ * the elements it sits inside stay in, as they do for `boxIn`. So does
+ * Framer's centring, a leading −50% translate in its inline `transform`,
+ * which is layout (ADR 0006).
  *
  * With the box comes its scale: how many of the World's pixels each of the
  * element's own takes on screen, across and down, which is what its
@@ -121,15 +123,46 @@ export function layoutBoxIn(
   // origin are, and taken back off in the World's.
   const fromOriginX = ownWidth / 2 - (own.originX ?? ownWidth / 2);
   const fromOriginY = ownHeight / 2 - (own.originY ?? ownHeight / 2);
+  // With all of it undone, a centring that is layout is put back: its move
+  // in the element's own pixels, not scaled or turned by its own `scale` and
+  // `rotate`, since those are undone.
+  const [centringAcross, centringDown] = centring(element);
+  const centredX = centringAcross * ownWidth;
+  const centredY = centringDown * ownHeight;
   return {
-    x: box.x - (a * fromOriginX + c * fromOriginY + e - fromOriginX) * scaleX,
-    y: box.y - (b * fromOriginX + d * fromOriginY + f - fromOriginY) * scaleY,
+    x:
+      box.x -
+      (a * fromOriginX + c * fromOriginY + e - fromOriginX - centredX) * scaleX,
+    y:
+      box.y -
+      (b * fromOriginX + d * fromOriginY + f - fromOriginY - centredY) * scaleY,
     width,
     height,
     scaleX,
     scaleY,
   };
 }
+
+/**
+ * How far Framer's centring moves `element`, as fractions of its laid-out
+ * width and height: a leading `translate(-50%, -50%)`, `translateX(-50%)` or
+ * `translateY(-50%)` in its inline `transform`, which is layout, not an
+ * effect (ADR 0006). Framer writes an effect after it in the same property,
+ * so it is found in the inline text, where it is first, and not in the
+ * computed matrix. Any other transform is no centring: `[0, 0]`.
+ */
+function centring(element: HTMLElement): [across: number, down: number] {
+  const transform = element.style.transform;
+  const found = centrings.find(([prefix]) => prefix.test(transform));
+  return found ? found[1] : [0, 0];
+}
+
+/** Framer's centring translates, each with how far it moves an element. */
+const centrings: [prefix: RegExp, move: [across: number, down: number]][] = [
+  [/^\s*translate\(\s*-50%\s*,\s*-50%\s*\)/, [-0.5, -0.5]],
+  [/^\s*translateX\(\s*-50%\s*\)/, [-0.5, 0]],
+  [/^\s*translateY\(\s*-50%\s*\)/, [0, -0.5]],
+];
 
 /** The 2D part of a CSS transform matrix: `matrix(a, b, c, d, e, f)`. */
 type Matrix = [
@@ -197,7 +230,8 @@ function laidOutSizeAndScale(
  * px from its top-left corner, or undefined for none. Its own transform is
  * its computed `rotate`, `scale` and `transform`, composed as CSS draws them:
  * all inside its `translate`, which is the World's to write, so all of them
- * are undone, as ADR 0006 says.
+ * are undone, as ADR 0006 says. Framer's centring is in it too, and is put
+ * back by `layoutBoxIn`.
  */
 function ownTransform(
   element: HTMLElement,

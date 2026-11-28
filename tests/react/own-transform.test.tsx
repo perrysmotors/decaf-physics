@@ -4,7 +4,8 @@
 // are doing when it is measured: an appear, loop or hover effect is not part
 // of its Home.
 // jsdom does not resolve a transform, so these tests write the matrix a
-// browser would compute for it.
+// browser would compute for it, or a list of functions the fake browser
+// resolves to one.
 import {
   attachAttractor,
   attachParticle,
@@ -294,4 +295,145 @@ test("an Attractor pulls towards where its element is drawn, transform included"
 
   expect(translation(element("#a")).x).toBeLessThan(-1);
   attractor.detach();
+});
+
+/**
+ * Framer centres a layer sized to Fit and pinned to the centre with a
+ * leading translate in its inline `transform`, which is layout and stays in.
+ * `#a` is laid out 40 × 20, centred at (200, 150).
+ */
+const centrings: [string, { x: number; y: number }][] = [
+  ["translateY(-50%)", { x: 200, y: 140 }],
+  ["translateX(-50%)", { x: 180, y: 150 }],
+  ["translate(-50%, -50%)", { x: 180, y: 140 }],
+];
+
+describe.each(centrings)("an element centred by %s", (centring, home) => {
+  test("has its Home at the centre of where it is drawn", () => {
+    const { attachment } = attachStyled({ transform: centring });
+    frames(1);
+    expect(attachment.particle.x).toBeCloseTo(home.x, 5);
+    expect(attachment.particle.y).toBeCloseTo(home.y, 5);
+    expect(attachment.particle.radius).toBeCloseTo(20, 5);
+    attachment.detach();
+  });
+});
+
+/**
+ * A centring with more after it: an effect Framer writes into the same
+ * `transform`, or the element's own `rotate` and `scale`. The rest is undone,
+ * the centring stays.
+ */
+const centredWithMore: [
+  string,
+  Parameters<typeof attachStyled>[0],
+  { x: number; y: number },
+][] = [
+  [
+    "translateY(-50%) translateY(-80px)",
+    { transform: "translateY(-50%) translateY(-80px)" },
+    { x: 200, y: 140 },
+  ],
+  [
+    "translateY(-50%) scale(1.3)",
+    { transform: "translateY(-50%) scale(1.3)" },
+    { x: 200, y: 140 },
+  ],
+  [
+    "translate(-50%, -50%) translateX(20px) scale(1.3)",
+    { transform: "translate(-50%, -50%) translateX(20px) scale(1.3)" },
+    { x: 180, y: 140 },
+  ],
+  [
+    "translateY(-50%) and scale: 0.5",
+    { transform: "translateY(-50%)", scale: "0.5" },
+    { x: 200, y: 140 },
+  ],
+  [
+    "translateY(-50%) and scale: 2 about its top-left corner",
+    { transform: "translateY(-50%)", scale: "2", transformOrigin: "0px 0px" },
+    { x: 200, y: 140 },
+  ],
+  [
+    "translate(-50%, -50%) and rotate: 30deg",
+    { transform: "translate(-50%, -50%)", rotate: "30deg" },
+    { x: 180, y: 140 },
+  ],
+];
+
+describe.each(centredWithMore)(
+  "an element centred, with %s",
+  (_, style, home) => {
+    test("keeps its centring in its Home, with the rest undone", () => {
+      const { attachment } = attachStyled(style);
+      frames(1);
+      expect(attachment.particle.x).toBeCloseTo(home.x, 5);
+      expect(attachment.particle.y).toBeCloseTo(home.y, 5);
+      expect(attachment.particle.radius).toBeCloseTo(20, 5);
+      attachment.detach();
+    });
+  },
+);
+
+test.each([
+  ["a -50% translate that is not first", "scale(2) translateY(-50%)"],
+  ["a -50% translate after another", "translateX(20px) translateY(-50%)"],
+  ["a translate of another amount", "translateY(-10px)"],
+  ["a -50% translate of one axis only", "translate(-50%)"],
+])("an element with %s has it undone in full", (_, transform) => {
+  const { attachment } = attachStyled({ transform });
+  frames(1);
+  expect(attachment.particle.x).toBeCloseTo(200, 5);
+  expect(attachment.particle.y).toBeCloseTo(150, 5);
+  expect(attachment.particle.radius).toBeCloseTo(20, 5);
+  attachment.detach();
+});
+
+test("an element centred only by a stylesheet has it undone in full", () => {
+  const sheet = document.createElement("style");
+  sheet.textContent = "#a { transform: translateY(-50%); }";
+  document.head.append(sheet);
+  const { attachment } = attachStyled({});
+  frames(1);
+  expect(attachment.particle.y).toBeCloseTo(150, 5);
+  attachment.detach();
+  sheet.remove();
+});
+
+test("a centred element is drawn on its particle as it falls", () => {
+  const { a, attachment } = attachStyled(
+    { transform: "translateY(-50%)" },
+    { gravity: 1000 },
+  );
+  frames(600);
+  // Resting on the floor at 300, 140 px below its centred Home at 140.
+  expect(attachment.particle.y).toBeCloseTo(280, 1);
+  expect(translation(a)).toEqual({ x: 0, y: 140 });
+  attachment.detach();
+});
+
+test("inside a frame scaled by half, a centred element has its Home where it is drawn", () => {
+  // The frame draws its layout box centred at (100, 75), 20 × 10, and its
+  // centring moves it up 10 of its own pixels: 5 of the World's.
+  const { attachment } = attachStyled(
+    { transform: "translateY(-50%) translateY(-80px)" },
+    { inHalfFrame: true },
+  );
+  frames(1);
+  expect(attachment.particle.x).toBeCloseTo(100, 5);
+  expect(attachment.particle.y).toBeCloseTo(70, 5);
+  expect(attachment.particle.radius).toBeCloseTo(10, 5);
+  attachment.detach();
+});
+
+test("inside a frame scaled by half, a centred element is drawn on its particle as it falls", () => {
+  const { a, attachment } = attachStyled(
+    { transform: "translateY(-50%)" },
+    { inHalfFrame: true, gravity: 1000 },
+  );
+  frames(600);
+  // Resting on the floor at 300, 220 px below its Home at 70: 440 of its own.
+  expect(attachment.particle.y).toBeCloseTo(290, 1);
+  expect(translation(a)).toEqual({ x: 0, y: 440 });
+  attachment.detach();
 });
