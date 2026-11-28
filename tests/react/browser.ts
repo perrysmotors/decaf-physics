@@ -158,6 +158,23 @@ export function fakeBrowser() {
     },
   );
 
+  // A browser computes `transform` as one matrix. jsdom gives back the text
+  // written, so a list of functions is resolved here, with percentages of the
+  // element's layout box. A single `matrix()` or `matrix3d()` is left as
+  // written.
+  const computedStyle = window.getComputedStyle.bind(window);
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+    const style = computedStyle(element, pseudo);
+    const transform = resolveTransform(
+      style.transform,
+      laidOut(element as HTMLElement),
+    );
+    return new Proxy(style, {
+      get: (target, property) =>
+        property === "transform" ? transform : Reflect.get(target, property),
+    });
+  });
+
   /** Sets where layout puts the element matching `selector`, unscaled. */
   function layout(selector: string, box: Box) {
     boxes.set(selector, box);
@@ -350,8 +367,8 @@ function clearPage() {
  * What the element's own `transform`, `rotate` and `scale` do to a point on
  * the page, given the element's layout box, `box`. A browser's box on screen
  * includes them, applied as CSS does: `rotate`, then `scale`, then
- * `transform`, innermost last. jsdom does not resolve a transform to a
- * matrix, so a test writes the matrix a browser would compute, `matrix()` or
+ * `transform`, innermost last. Its `transform` is
+ * computed as a browser does (see `resolveTransform`), `matrix()` or
  * `matrix3d()`, whose 2D part is used. A test writes `rotate` in degrees and
  * `scale` as one or two numbers. Its `transform-origin` is the centre unless
  * a test writes one in px.
@@ -405,6 +422,47 @@ function transformOf(
     x: originX + a * (x - originX) + c * (y - originY) + e,
     y: originY + b * (x - originX) + d * (y - originY) + f,
   });
+}
+
+/**
+ * A `transform` as a browser computes it: `none`, a single `matrix()` or
+ * `matrix3d()` as written, or a list of `matrix()`, `translate()`,
+ * `translateX()`, `translateY()` and `scale()` as one `matrix()`, with
+ * percentages of `box`. A list with any other function is left as written.
+ */
+function resolveTransform(value: string, box: Box): string {
+  if (value === "" || value === "none") return "none";
+  if (/^matrix(3d)?\([^)]*\)$/.test(value)) return value;
+  const length = (part: string, size: number) =>
+    part.endsWith("%") ? (parseFloat(part) / 100) * size : parseFloat(part);
+  let matrix = [1, 0, 0, 1, 0, 0];
+  for (const [, name, list = ""] of value.matchAll(/(\w+)\(([^)]*)\)/g)) {
+    const args = list.split(",").map((part) => part.trim());
+    const [first = "0", second] = args;
+    const step =
+      name === "matrix"
+        ? args.map(Number)
+        : name === "translate"
+          ? [
+              1,
+              0,
+              0,
+              1,
+              length(first, box.width),
+              length(second ?? "0", box.height),
+            ]
+          : name === "translateX"
+            ? [1, 0, 0, 1, length(first, box.width), 0]
+            : name === "translateY"
+              ? [1, 0, 0, 1, 0, length(first, box.height)]
+              : name === "scale"
+                ? [Number(first), 0, 0, Number(second ?? first), 0, 0]
+                : undefined;
+    // Anything else is left as written, which reads as no transform.
+    if (!step) return value;
+    matrix = times(matrix, step);
+  }
+  return `matrix(${matrix.join(", ")})`;
 }
 
 /** The 2D matrix `p` then `q`, as CSS composes `p q`: `q` applies first. */
