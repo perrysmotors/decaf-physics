@@ -13,7 +13,7 @@ export function Attraction() {
         {Array.from({ length: COUNT }, (_, i) => {
           const size = SIZES[i % SIZES.length]!;
           return (
-            <Particle key={i} mass={size / 32}>
+            <Particle key={i} density={1}>
               <div
                 className="ball"
                 style={
