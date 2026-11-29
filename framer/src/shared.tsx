@@ -7,7 +7,9 @@ import type { CSSProperties } from "react";
 
 /** A particle's settings as the property panel holds them. */
 export type ParticleSettings = {
+  massMode: "set" | "size";
   mass: number;
+  density: number;
   radiusMode: "auto" | "manual";
   radius: number;
   collides: boolean;
@@ -19,7 +21,10 @@ export type ParticleSettings = {
 };
 
 export const particleDefaults: ParticleSettings = {
+  // Set, so projects made before By size keep their mass.
+  massMode: "set",
   mass: 1,
+  density: 1,
   radiusMode: "auto",
   radius: 40,
   collides: true,
@@ -33,7 +38,9 @@ export const particleDefaults: ParticleSettings = {
 /** The options a particle is attached with, in the React layer's terms. */
 export function attachOptions(settings: Partial<ParticleSettings>) {
   const {
+    massMode,
     mass,
+    density,
     radiusMode,
     radius,
     collides,
@@ -44,7 +51,8 @@ export function attachOptions(settings: Partial<ParticleSettings>) {
     draggable,
   } = { ...particleDefaults, ...settings };
   return {
-    mass,
+    // Both are kept, but only the one the mode picks is sent.
+    ...(massMode === "size" ? { density } : { mass }),
     radius: radiusMode === "manual" ? radius : undefined,
     collides,
     fixed,
@@ -65,6 +73,15 @@ export const particleControls: {
     Partial<ParticleSettings>
   >;
 } = {
+  massMode: {
+    type: ControlType.Enum,
+    title: "Mass",
+    defaultValue: particleDefaults.massMode,
+    options: ["set", "size"],
+    optionTitles: ["Set", "By size"],
+    displaySegmentedControl: true,
+    hidden: (props) => props.fixed === true,
+  },
   mass: {
     type: ControlType.Number,
     title: "Mass",
@@ -73,7 +90,17 @@ export const particleControls: {
     max: 10,
     step: 0.1,
     description: "A heavier particle pushes lighter ones aside.",
-    hidden: (props) => props.fixed === true,
+    hidden: (props) => props.fixed === true || props.massMode === "size",
+  },
+  density: {
+    type: ControlType.Number,
+    title: "Density",
+    defaultValue: particleDefaults.density,
+    min: 0.1,
+    max: 10,
+    step: 0.1,
+    description: "Mass grows with the layer's size.",
+    hidden: (props) => props.fixed === true || props.massMode !== "size",
   },
   radiusMode: {
     type: ControlType.Enum,

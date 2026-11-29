@@ -23,7 +23,7 @@ export function Throwing() {
         {Array.from({ length: COUNT }, (_, i) => {
           const size = SIZES[i % SIZES.length]!;
           return (
-            <Particle key={i} draggable mass={size / 32} className="draggable">
+            <Particle key={i} draggable density={1} className="draggable">
               <div
                 className="ball"
                 style={

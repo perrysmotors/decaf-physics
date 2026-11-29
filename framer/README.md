@@ -50,6 +50,8 @@ The movement happens in preview and on the published site.
 
 Every particle is a circle, however its layer is shaped. By default the circle is as wide as the layer's longer side, so a long, thin tag bumps into others from further away than it looks. Set a Particle's **Radius** to Manual and give it a smaller **Size** to let wide layers pack closer together. Layers do not rotate.
 
+With **Mass** set to By size, a layer's mass grows with the area of that circle, so a big layer shoves a small one aside. Its **Density** says how heavy it is for its size. Adopted layers all share the World's density, so among themselves only their sizes count; to make one lighter or heavier than its size, put it in a Particle with a density of its own.
+
 The circle comes from the layer's width and height, not from how it is drawn. A scale or rotation on the layer, and any appear, hover or loop effect, leave the circle and the layer's place as they are. To make a layer collide smaller, resize it, or set its **Radius**, rather than scaling it.
 
 ### Giving one layer its own settings
@@ -113,20 +115,22 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 
 ### Particle
 
-| Control        | What it does                                                                                                                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Layer**      | The layer this Particle moves. Only one.                                                                                                                                                                                      |
-| **Mass**       | How heavy it is. A heavier layer pushes lighter ones aside. 1 by default. Hidden when Fixed is on.                                                                                                                            |
-| **Radius**     | The size of the circle it collides at. Auto (the default) fits the layer's longer side; Manual lets you set it.                                                                                                               |
-| **Size**       | The circle's radius in pixels: from the centre to the edge. Shown when Radius is Manual.                                                                                                                                      |
-| **Collides**   | Off, it passes through other layers. On by default.                                                                                                                                                                           |
-| **Fixed**      | It never moves, but others still bump into it, like an obstacle. Off by default.                                                                                                                                              |
-| **Wander**     | Makes it drift about by itself, turning as it goes. 0 (the default) is off; higher numbers drift harder. A World with a wandering layer never settles. Hidden when Fixed is on.                                               |
-| **Tether**     | Springs it back to where you placed it after it is pushed. Off by default. Hidden when Fixed is on.                                                                                                                           |
-| **Stiffness**  | How many times a second it bounces as it springs back, from 0.1 to 6. Higher is snappier; the World's Drag settles it. 2 by default. Shown when Tether is on.                                                                 |
-| **Draggable**  | Visitors can pick it up and throw it, and it pushes others out of the way. A link inside still works when tapped, but not after a drag. On a phone, a swipe that starts on it drags it rather than scrolling. Off by default. |
-| **World**      | Only needed when the Particle is outside a World: the World's Name.                                                                                                                                                           |
-| **On Collide** | An event that fires when it bumps into another layer: once per bump, not continuously while they touch.                                                                                                                       |
+| Control                  | What it does                                                                                                                                                                                                                  |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layer**                | The layer this Particle moves. Only one.                                                                                                                                                                                      |
+| **Mass** (Set / By size) | Set (the default) gives it a mass of its own; By size makes its mass grow with its circle, from a Density. A heavier layer pushes lighter ones aside. Hidden when Fixed is on.                                                |
+| **Mass** (number)        | How heavy it is: 1 by default. Shown when Mass is Set.                                                                                                                                                                        |
+| **Density**              | How heavy it is for its size, from 0.1 to 10. At 1, a layer whose circle is 100 px across has mass 1, one twice as wide has 4, and one half as wide a quarter. 1 by default. Shown when Mass is By size.                      |
+| **Radius**               | The size of the circle it collides at. Auto (the default) fits the layer's longer side; Manual lets you set it.                                                                                                               |
+| **Size**                 | The circle's radius in pixels: from the centre to the edge. Shown when Radius is Manual.                                                                                                                                      |
+| **Collides**             | Off, it passes through other layers. On by default.                                                                                                                                                                           |
+| **Fixed**                | It never moves, but others still bump into it, like an obstacle. Off by default.                                                                                                                                              |
+| **Wander**               | Makes it drift about by itself, turning as it goes. 0 (the default) is off; higher numbers drift harder. A World with a wandering layer never settles. Hidden when Fixed is on.                                               |
+| **Tether**               | Springs it back to where you placed it after it is pushed. Off by default. Hidden when Fixed is on.                                                                                                                           |
+| **Stiffness**            | How many times a second it bounces as it springs back, from 0.1 to 6. Higher is snappier; the World's Drag settles it. 2 by default. Shown when Tether is on.                                                                 |
+| **Draggable**            | Visitors can pick it up and throw it, and it pushes others out of the way. A link inside still works when tapped, but not after a drag. On a phone, a swipe that starts on it drags it rather than scrolling. Off by default. |
+| **World**                | Only needed when the Particle is outside a World: the World's Name.                                                                                                                                                           |
+| **On Collide**           | An event that fires when it bumps into another layer: once per bump, not continuously while they touch.                                                                                                                       |
 
 ### Force
 
