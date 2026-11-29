@@ -10,7 +10,7 @@ We chose this because mass only matters where particles meet: every force is mul
 - A manual radius changes a particle's mass, as it changes the circle it collides as; a long thin element weighs as much as a circle across its longer side.
 - Scale counts: an element drawn at half scale (ADR 0007) has a quarter of the mass.
 - Mass follows every remeasure, so a resize mid-collision changes the share straight away. The share stays between 0 and 1, so this is stable.
-- The 1px floor means density never makes a particle fixed by itself: an element measured at 0×0 still has a little mass. Only `fixed` fixes a particle.
+- The 1px floor means an element's size never makes a particle fixed: one measured at 0×0 still has a little mass. A density of zero or less does, as a mass of zero or less does; Framer's Density control starts at 0.1, so only React code can give one.
 - Squared sizes give large ratios (20px beside 300px is about 1:225), so a small particle is pushed almost entirely by a large one.
 
 ## Considered options

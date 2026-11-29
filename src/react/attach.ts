@@ -30,7 +30,7 @@ type MassOptions =
       /**
        * Gives the particle a mass that grows with its collision circle's
        * area: `density × (radius / 50)²`, so density 1 is mass 1 for a
-       * 100 px circle.
+       * 100 px circle. Zero or less makes it fixed, as with `mass`.
        */
       density?: number;
       mass?: never;
