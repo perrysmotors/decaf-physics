@@ -38,12 +38,23 @@ export const particleDefaults: ParticleSettings = {
 
 /** The options a particle is attached with, in the React layer's terms. */
 export function attachOptions(settings: Partial<ParticleSettings>) {
+  const { sizeMode, size } = { ...particleDefaults, ...settings };
+  return {
+    ...emittedOptions(settings),
+    // Size is the circle's width; the React layer takes a radius.
+    radius: sizeMode === "manual" ? size / 2 : undefined,
+  };
+}
+
+/**
+ * The options an Emitter gives each particle it makes, in the React layer's
+ * terms: all a particle's, but for its radius, which is the circle drawn.
+ */
+export function emittedOptions(settings: Partial<ParticleSettings>) {
   const {
     massMode,
     mass,
     density,
-    sizeMode,
-    size,
     collides,
     fixed,
     wander,
@@ -54,13 +65,26 @@ export function attachOptions(settings: Partial<ParticleSettings>) {
   return {
     // Both are kept, but only the one the mode picks is sent.
     ...(massMode === "size" ? { density } : { mass }),
-    // Size is the circle's width; the React layer takes a radius.
-    radius: sizeMode === "manual" ? size / 2 : undefined,
     collides,
     fixed,
     wander,
     tether: tether ? stiffness : 0,
     draggable,
+  };
+}
+
+/** The Mass control, Set or By size, starting at `defaultValue`. */
+export function massModeControl(
+  defaultValue: ParticleSettings["massMode"],
+): ObjectPropertyControlDescription<Partial<ParticleSettings>> {
+  return {
+    type: ControlType.Enum,
+    title: "Mass",
+    defaultValue,
+    options: ["set", "size"],
+    optionTitles: ["Set", "By size"],
+    displaySegmentedControl: true,
+    hidden: (props) => props.fixed === true,
   };
 }
 
@@ -75,15 +99,7 @@ export const particleControls: {
     Partial<ParticleSettings>
   >;
 } = {
-  massMode: {
-    type: ControlType.Enum,
-    title: "Mass",
-    defaultValue: particleDefaults.massMode,
-    options: ["set", "size"],
-    optionTitles: ["Set", "By size"],
-    displaySegmentedControl: true,
-    hidden: (props) => props.fixed === true,
-  },
+  massMode: massModeControl(particleDefaults.massMode),
   mass: {
     type: ControlType.Number,
     title: "Mass",

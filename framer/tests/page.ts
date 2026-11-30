@@ -1,7 +1,8 @@
 // A page for the Framer tests to render on. jsdom does no layout and lacks
 // the observers a World uses, so this stands in for both: no-op observers
-// and animation frames, and layout boxes given by CSS selector, as offset
-// sizes and as boxes on screen, unscaled. It stands apart from
+// and animation frames, and layout boxes given by CSS selector, or by an
+// element's inline absolute position inside its parent, as offset sizes and
+// as boxes on screen, unscaled. It stands apart from
 // `tests/react/`, as the Framer folder is a consumer of the package of its
 // own.
 
@@ -36,12 +37,29 @@ export function fakePage() {
   vi.stubGlobal("requestAnimationFrame", () => 0);
   vi.stubGlobal("cancelAnimationFrame", () => {});
 
-  const boxOf = (element: Element) => {
-    let box: Box = { x: 0, y: 0, width: 0, height: 0 };
+  const boxOf = (element: Element): Box => {
+    let box: Box | undefined;
     for (const [selector, given] of boxes) {
       if (element.matches(selector)) box = given;
     }
-    return box;
+    return box ?? positioned(element) ?? { x: 0, y: 0, width: 0, height: 0 };
+  };
+  // An element given no box but positioned absolutely sits inside its
+  // parent's box, as a browser lays it out: at its px `left` and `top`, or
+  // the corner, and its px `width` and `height`, or the parent's.
+  const positioned = (element: Element): Box | undefined => {
+    const { parentElement } = element;
+    const { style } = element as HTMLElement;
+    if (style?.position !== "absolute" || !parentElement) return undefined;
+    const parent = boxOf(parentElement);
+    const px = (value: string, otherwise: number) =>
+      value.endsWith("px") ? parseFloat(value) : otherwise;
+    return {
+      x: parent.x + px(style.left, 0),
+      y: parent.y + px(style.top, 0),
+      width: px(style.width, parent.width),
+      height: px(style.height, parent.height),
+    };
   };
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
