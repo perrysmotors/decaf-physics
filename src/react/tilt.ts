@@ -48,12 +48,17 @@ let store = freshStore();
 const FIRST_READING_WITHIN = 1000;
 
 /**
- * Which way a phone's readings point. The spec has them point away from the
- * floor, as the phone's support pushes back against gravity, so gravity is
- * their opposite. Some browsers have reported them the other way round: if
- * a real phone pulls things towards the ceiling, flip this.
+ * Whether this browser's readings point away from the floor, as the spec
+ * has them: the phone's support pushes back against gravity, so gravity is
+ * their opposite. iOS reports them the other way round (on a real iPhone,
+ * things fell upwards and slid against the lean). iOS is also the browser
+ * that asks permission, which is how it is told apart, iPads included.
  */
-const READINGS_POINT_UP = true;
+function readingsPointUp(): boolean {
+  const sensor = globalThis.DeviceMotionEvent as
+    { requestPermission?: unknown } | undefined;
+  return typeof sensor?.requestPermission !== "function";
+}
 
 /** m/s² of gravity at full strength. */
 const EARTH = 9.81;
@@ -148,7 +153,7 @@ function onReading(event: Event) {
   const read = (event as DeviceMotionEvent).accelerationIncludingGravity;
   if (read?.x == null || read.y == null) return;
   // Gravity along the phone's own axes: x to its right, y to its top.
-  const sign = READINGS_POINT_UP ? -1 : 1;
+  const sign = readingsPointUp() ? -1 : 1;
   const phone = { x: (sign * read.x) / EARTH, y: (sign * read.y) / EARTH };
   // With the phone turned `angle` anticlockwise, its screen is drawn turned
   // back by as much to stay upright, so a reading along the phone's axes

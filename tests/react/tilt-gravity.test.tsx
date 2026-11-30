@@ -141,6 +141,27 @@ describe("while Tilt is On", () => {
   );
 });
 
+// iOS reports its readings the other way round from the spec: lying flat,
+// screen up, it reads `{ x: 0, y: 0, z: -9.81 }`. Found on a real iPhone,
+// where both axes were reversed. It is the browser that asks for permission.
+describe("on an iPhone, whose readings point down", () => {
+  beforeEach(async () => {
+    browser.addTiltSensor({ permission: "granted" });
+    mount(scene());
+    await act(async () => element("#tilt").click());
+  });
+
+  test("a phone standing upright gives gravity down the screen", () => {
+    browser.tilt({ x: 0, y: -G, z: 0 });
+    expectGravity({ x: 0, y: 1000 });
+  });
+
+  test("a phone leaning left pulls things left", () => {
+    browser.tilt({ x: -G / 2, y: -G * Math.cos(Math.PI / 6), z: 0 });
+    expectGravity({ x: -500, y: 866 });
+  });
+});
+
 test("a World not following Tilt keeps its own gravity while Tilt is On", () => {
   mount(scene({ tilt: undefined }));
   press();
