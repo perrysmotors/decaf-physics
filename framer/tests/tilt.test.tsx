@@ -131,14 +131,35 @@ describe.each([
     expect(firedOf(later)).toEqual(["onTurnOn"]);
   });
 
-  test("a tab that had Tilt on fires On Turn On once its readings arrive after a reload", () => {
+  // After a reload, Tilt waits up to a second to see whether it comes back
+  // on, and the mount event waits with it, so a switch built round the
+  // button starts in the right variant rather than animating Off to On.
+  test("after a reload of a tab that had Tilt on, it fires only On Turn On, once the readings arrive", () => {
     sessionStorage.setItem("decaf-physics:wants-tilt-on", "true");
     const handlers = eventHandlers();
     mount(<Tilt {...handlers} />);
+    expect(firedOf(handlers)).toEqual([]);
 
     page.tilt({ x: 0, y: 9.81, z: 0 });
 
-    expect(firedOf(handlers)).toEqual(["onTurnOff", "onTurnOn"]);
+    expect(firedOf(handlers)).toEqual(["onTurnOn"]);
+  });
+
+  test("after a reload of a tab that had Tilt on, with no readings within a second it fires only On Turn Off", () => {
+    sessionStorage.setItem("decaf-physics:wants-tilt-on", "true");
+    vi.useFakeTimers();
+    try {
+      const handlers = eventHandlers();
+      mount(<Tilt {...handlers} />);
+      act(() => vi.advanceTimersByTime(900));
+      expect(firedOf(handlers)).toEqual([]);
+
+      act(() => vi.advanceTimersByTime(200));
+
+      expect(firedOf(handlers)).toEqual(["onTurnOff"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("a re-render with new event handlers fires nothing again", () => {

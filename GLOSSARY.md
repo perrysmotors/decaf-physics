@@ -137,3 +137,6 @@ A world's built-in attractor that follows the mouse or a touch.
 **Tilt**:
 How far and which way the visitor's phone leans away from flat. A world can take its gravity from it: none when the phone lies flat, full strength when it stands upright. It is on or off for the whole site at once, by the visitor's choice.
 _Avoid_: Motion, orientation, accelerometer, gyro
+
+**Tilt gravity**:
+The gravity a world following Tilt takes from it while Tilt is on: the part of real gravity lying along the screen, so zero when the phone lies flat and the world's Tilt Strength when it stands upright, pointing towards the floor. Before Tilt's first reading, and while it is off, the world uses its own gravity.

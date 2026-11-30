@@ -11,6 +11,27 @@ export default tseslint.config(
     rules: { "decaf/framer-boundary": "error" },
   },
   {
+    // `decaf-physics/internal/tilt` is a path alias for the test harnesses
+    // alone, to empty the page's Tilt store. It is not part of the package,
+    // so source, the demo and the Framer components never import it.
+    files: ["**/*.{ts,tsx,js}"],
+    ignores: ["tests/**", "framer/tests/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "decaf-physics/internal/tilt",
+              message:
+                "For the test harnesses only: it is not part of the package.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // The engine reads no clock, DOM or browser global. The DOM types are
     // visible project-wide for the React layer, so this keeps the engine to it.
     files: ["src/core/**"],

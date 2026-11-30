@@ -10,32 +10,42 @@ import { useSyncExternalStore } from "react";
 /** Whether Tilt is on for the whole page, or cannot be turned on. */
 export type TiltState = "off" | "on" | "unavailable";
 
-let state: TiltState = "off";
+/** Everything one page load knows about Tilt, replaced whole by a reset. */
+function freshStore() {
+  return {
+    state: "off" as TiltState,
+    /**
+     * Whether the store has looked at the browser yet. It looks when first
+     * read, not when loaded, so a page set up after loading is seen as it is.
+     */
+    started: false,
+    /** Whether listening after a reload, waiting for a reading to turn On. */
+    restoring: false,
+    listening: false,
+    /** Whether the visitor has granted permission, so it is not asked again. */
+    granted: false,
+    /** Waiting for the first reading after listening starts, if it is. */
+    waiting: undefined as ReturnType<typeof setTimeout> | undefined,
+    /**
+     * The latest reading as gravity along the screen, y pointing down: a
+     * share of full strength, so of length 0 lying flat and 1 upright.
+     */
+    reading: undefined as { x: number; y: number } | undefined,
+    /** Told of every change of state, and of restoring ending: `useTilt`. */
+    stateListeners: new Set<() => void>(),
+    /** Told of every change of state and every reading: Worlds following Tilt. */
+    watchers: new Set<() => void>(),
+  };
+}
+
 /**
- * Whether the store has looked at the browser yet. It looks when first
- * read, not when loaded, so a page set up after loading is seen as it is.
+ * The page's store. A permission answer that arrives for a store since
+ * replaced, as by a page that has gone, is ignored.
  */
-let started = false;
-/** Whether listening after a reload, waiting for a reading to turn On. */
-let restoring = false;
-let listening = false;
-/** Whether the visitor has granted permission, so it is not asked again. */
-let granted = false;
-/** Waiting for the first reading after listening starts, if it is. */
-let waiting: ReturnType<typeof setTimeout> | undefined;
+let store = freshStore();
+
 /** How long to wait for a first reading before giving up, in ms. */
 const FIRST_READING_WITHIN = 1000;
-/** Counts resets, so an answer to a page that has gone is ignored. */
-let page = 0;
-const stateListeners = new Set<() => void>();
-
-/** Told of every change of state and every reading: the Worlds following Tilt. */
-const watchers = new Set<() => void>();
-/**
- * The latest reading as gravity along the screen, y pointing down: a share
- * of full strength, so of length 0 lying flat and 1 standing upright.
- */
-let reading: { x: number; y: number } | undefined;
 
 /**
  * Which way a phone's readings point. The spec has them point away from the
@@ -50,9 +60,9 @@ const EARTH = 9.81;
 
 /** Looks at the browser once, the first time the store is read. */
 function start() {
-  if (started) return;
-  started = true;
-  if (!canTilt()) state = "unavailable";
+  if (store.started) return;
+  store.started = true;
+  if (!canTilt()) store.state = "unavailable";
   else if (remembered()) restore();
 }
 
@@ -68,12 +78,16 @@ function remembered(): boolean {
 /**
  * Listens again after a reload, staying Off until a reading arrives. With
  * none in time, as when iOS wants a fresh tap, it stays Off, not
- * Unavailable, so a tap can ask again.
+ * Unavailable, so a tap can ask again. Either way, `useTilt` users hear
+ * that restoring has ended.
  */
 function restore() {
-  restoring = true;
+  store.restoring = true;
   listen();
-  waitForReading(stopListening);
+  waitForReading(() => {
+    stopListening();
+    notify(store.stateListeners);
+  });
 }
 
 /**
@@ -110,11 +124,24 @@ function remember(wantsOn: boolean) {
 }
 
 function setState(next: TiltState) {
-  if (next === state) return;
-  state = next;
+  if (next === store.state) return;
+  store.state = next;
   remember(next === "on");
-  for (const listener of [...stateListeners]) listener();
-  for (const watcher of [...watchers]) watcher();
+  notify(store.stateListeners);
+  notify(store.watchers);
+}
+
+/** Calls each of `callbacks`, as they stand when it starts. */
+function notify(callbacks: Set<() => void>) {
+  for (const callback of [...callbacks]) callback();
+}
+
+/** Adds `callback` to `callbacks`, returning a function that takes it out. */
+function addTo(callbacks: Set<() => void>, callback: () => void) {
+  callbacks.add(callback);
+  return () => {
+    callbacks.delete(callback);
+  };
 }
 
 function onReading(event: Event) {
@@ -136,13 +163,14 @@ function onReading(event: Event) {
   // The screen's y points down. A jolt can read more than gravity alone.
   const length = Math.hypot(up.x, up.y);
   const scale = length > 1 ? 1 / length : 1;
-  reading = { x: up.x * scale, y: -up.y * scale };
+  store.reading = { x: up.x * scale, y: -up.y * scale };
   stopWaiting();
-  if (restoring) {
-    restoring = false;
+  if (store.restoring) {
+    // Restoring ends as the state turns On, so `useTilt` hears both at once.
+    store.restoring = false;
     setState("on");
   }
-  for (const watcher of [...watchers]) watcher();
+  notify(store.watchers);
 }
 
 /** How far the screen is turned from the phone's natural way up, in degrees. */
@@ -156,17 +184,17 @@ function screenAngle(): number {
 }
 
 function listen() {
-  if (listening) return;
-  listening = true;
+  if (store.listening) return;
+  store.listening = true;
   window.addEventListener("devicemotion", onReading);
 }
 
 function stopListening() {
   stopWaiting();
-  restoring = false;
-  if (!listening) return;
-  listening = false;
-  reading = undefined;
+  store.restoring = false;
+  if (!store.listening) return;
+  store.listening = false;
+  store.reading = undefined;
   window.removeEventListener("devicemotion", onReading);
 }
 
@@ -177,7 +205,7 @@ function stopListening() {
  */
 export function tiltGravity(): { x: number; y: number } | undefined {
   start();
-  return state === "on" ? reading : undefined;
+  return store.state === "on" ? store.reading : undefined;
 }
 
 /**
@@ -186,48 +214,45 @@ export function tiltGravity(): { x: number; y: number } | undefined {
  */
 export function watchTilt(watcher: () => void): () => void {
   start();
-  watchers.add(watcher);
-  return () => {
-    watchers.delete(watcher);
-  };
+  return addTo(store.watchers, watcher);
 }
 
 /** Turns Tilt on if it is off, or off if it is on. */
 function toggle() {
   start();
-  if (state === "on") {
+  if (store.state === "on") {
     stopListening();
     setState("off");
     return;
   }
-  if (state !== "off") return;
+  if (store.state !== "off") return;
   // iOS asks the visitor, and only from inside a click, so this is called
   // synchronously. Elsewhere no permission is needed.
   const sensor = globalThis.DeviceMotionEvent as
     { requestPermission?: () => Promise<"granted" | "denied"> } | undefined;
-  if (granted || typeof sensor?.requestPermission !== "function") {
+  if (store.granted || typeof sensor?.requestPermission !== "function") {
     turnOn();
     return;
   }
-  const asked = page;
+  const asked = store;
   sensor.requestPermission().then(
     (answer) => {
-      if (asked !== page) return;
+      if (asked !== store) return;
       if (answer === "granted") {
-        granted = true;
+        store.granted = true;
         turnOn();
       } else {
         setState("unavailable");
       }
     },
     () => {
-      if (asked === page) setState("unavailable");
+      if (asked === store) setState("unavailable");
     },
   );
 }
 
 function turnOn() {
-  restoring = false;
+  store.restoring = false;
   listen();
   setState("on");
   // A browser can have the sensor's API yet no sensor, and so never read.
@@ -240,40 +265,52 @@ function turnOn() {
 /** Calls `giveUp` unless a reading arrives in time. */
 function waitForReading(giveUp: () => void) {
   stopWaiting();
-  waiting = setTimeout(() => {
-    waiting = undefined;
+  store.waiting = setTimeout(() => {
+    store.waiting = undefined;
     giveUp();
   }, FIRST_READING_WITHIN);
 }
 
 function stopWaiting() {
-  clearTimeout(waiting);
-  waiting = undefined;
+  clearTimeout(store.waiting);
+  store.waiting = undefined;
 }
 
-function subscribe(listener: () => void) {
-  stateListeners.add(listener);
-  return () => {
-    stateListeners.delete(listener);
-  };
-}
+const subscribe = (listener: () => void) =>
+  addTo(store.stateListeners, listener);
 
-const getState = () => {
-  start();
-  return state;
-};
 /** Whether Tilt is on for the page, read outside React. */
-export const tiltState = getState;
+export function tiltState(): TiltState {
+  start();
+  return store.state;
+}
+
+function isRestoring(): boolean {
+  start();
+  return store.restoring;
+}
+
 const serverState = (): TiltState => "off";
+const serverRestoring = () => false;
 
 /**
  * Whether Tilt is on for the page, and a `toggle` that turns it on or off.
  * Call `toggle` from inside a click handler: turning Tilt on may ask the
  * visitor for permission, which browsers allow only there.
+ *
+ * `restoring` is true for up to about a second after a reload of a tab that
+ * had Tilt on, while the store waits for a reading to turn it On again;
+ * `state` reads Off meanwhile. A switch that should start in the right
+ * position, rather than animate from Off to On, can wait for it to end.
  */
-export function useTilt(): { state: TiltState; toggle: () => void } {
+export function useTilt(): {
+  state: TiltState;
+  restoring: boolean;
+  toggle: () => void;
+} {
   return {
-    state: useSyncExternalStore(subscribe, getState, serverState),
+    state: useSyncExternalStore(subscribe, tiltState, serverState),
+    restoring: useSyncExternalStore(subscribe, isRestoring, serverRestoring),
     toggle,
   };
 }
@@ -285,10 +322,5 @@ export function useTilt(): { state: TiltState; toggle: () => void } {
  */
 export function resetTilt() {
   stopListening();
-  state = "off";
-  started = false;
-  granted = false;
-  page++;
-  stateListeners.clear();
-  watchers.clear();
+  store = freshStore();
 }

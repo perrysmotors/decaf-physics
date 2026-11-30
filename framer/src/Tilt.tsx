@@ -63,20 +63,22 @@ export default function Tilt({
   onUnavailable,
   style,
 }: Partial<Props>) {
-  const { state, toggle } = useTilt();
+  const { state, restoring, toggle } = useTilt();
   const isStatic = useIsStaticRenderer();
   const shown = isStatic ? preview : state;
 
   // The event for Tilt's state fires on mount and on every change, whichever
   // Tilt button made it, so a switch built round this one starts in the
-  // right variant and never disagrees with another. Kept in a ref, so a
-  // re-render with new handlers fires nothing.
+  // right variant and never disagrees with another. After a reload, Tilt
+  // reads Off while it waits to see whether it comes back on, so the mount
+  // event waits too, and fires once, for whichever it settles on. Kept in a
+  // ref, so a re-render with new handlers fires nothing.
   const events = { on: onTurnOn, off: onTurnOff, unavailable: onUnavailable };
   const latest = useRef(events);
   latest.current = events;
   useEffect(() => {
-    latest.current[state]?.();
-  }, [state]);
+    if (!restoring) latest.current[state]?.();
+  }, [state, restoring]);
 
   const slot = { off, on, unavailable }[shown];
   // An unconnected Slot may arrive as an empty list rather than nothing.
@@ -130,11 +132,13 @@ const centred: CSSProperties = {
 /** Holds the layer at its own size, never squeezed, stretched or clipped. */
 const layerStyle: CSSProperties = { flex: "none", overflow: "visible" };
 
+/** Tilt's states, as the Preview control and the guide name them. */
 const names: Record<TiltState, string> = {
   off: "Off",
   on: "On",
   unavailable: "Unavailable",
 };
+const states = Object.keys(names) as TiltState[];
 
 /**
  * A faint dashed box filling the button, with the previewed state's name, in
@@ -175,8 +179,8 @@ addPropertyControls<Partial<Props>>(Tilt, {
     type: ControlType.Enum,
     title: "Preview",
     defaultValue: defaults.preview,
-    options: ["off", "on", "unavailable"],
-    optionTitles: ["Off", "On", "Unavailable"],
+    options: states,
+    optionTitles: states.map((state) => names[state]),
     description: "The state the canvas shows. Never seen by visitors.",
   },
   onTurnOn: { type: ControlType.EventHandler, title: "On Turn On" },
