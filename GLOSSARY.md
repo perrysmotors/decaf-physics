@@ -16,7 +16,11 @@ _Avoid_: Body, node, ball
 
 **Radius**:
 The size of the circle a particle collides as. It fits the element's longer side unless one is given.
-_Avoid_: Size (reserved for Framer's manual radius control)
+_Avoid_: Size (a circle's diameter)
+
+**Size**:
+The diameter of a circle, such as an emitted particle's. Never its radius.
+_Avoid_: Radius, diameter
 
 **Density**:
 How heavy a particle is for its size. A particle given a density has a mass that grows with the area of its collision circle, measured against a 50px radius; one given a mass keeps it whatever its size.
@@ -98,7 +102,7 @@ Where layout placed an attached element, with the element's own CSS `transform`,
 _Avoid_: Origin, anchor, rest position
 
 **Stage**:
-The single frame a designer connects to a World in Framer. It lays out its contents, and only its direct children can become particles.
+The single frame, or Emitter, a designer connects to a World in Framer. It lays out its contents, and only its direct children can become particles.
 _Avoid_: Connected content, container, canvas
 
 **Adoption**:
@@ -107,6 +111,13 @@ A world attaching each direct child of one element (in Framer, the Stage) as a p
 **Let go**:
 Adoption ceasing to move a child because something on or inside it has become a particle or attractor of its own. The child stays where it was.
 _Avoid_: Release (reserved for dragging), yield, detach
+
+**Emitter**:
+An element that makes its own particles: plain circles, each given a random size and one of a set of colours, started all at once or one after another over a while. It joins the World whose Stage it sits in, or one it names, or is itself a World's Stage.
+_Avoid_: Spawner, generator, swarm, source
+
+**Emitted particle**:
+A particle an Emitter made. It takes its settings from its Emitter, never from the settings a World gives the layers it adopts.
 
 **Attractor**:
 An element whose current on-screen position pulls particles towards it, or pushes them away when its strength is negative.
