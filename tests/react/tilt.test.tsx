@@ -215,6 +215,39 @@ test("after a reload with Tilt On, no readings within a second leave it Off, and
   expect(element("#tilt").textContent).toBe("on");
 });
 
+/** Shows Tilt's state, or "restoring" while it waits after a reload. */
+function Restoring() {
+  const { state, restoring } = useTilt();
+  return <p id="restoring">{restoring ? "restoring" : state}</p>;
+}
+
+test.each([
+  ["a reading arrives within a second, and it is On", true, "on"],
+  ["none arrives within a second, and it is Off", false, "off"],
+])(
+  "after a reload with Tilt On, it is restoring until %s",
+  (_, reads, settled) => {
+    turnOnAndReload();
+    vi.useFakeTimers();
+    mount(<Restoring />);
+    expect(element("#restoring").textContent).toBe("restoring");
+
+    act(() => vi.advanceTimersByTime(500));
+    expect(element("#restoring").textContent).toBe("restoring");
+    if (reads) browser.tilt({ x: 0, y: 0, z: 9.81 });
+    act(() => vi.advanceTimersByTime(600));
+
+    expect(element("#restoring").textContent).toBe(settled);
+  },
+);
+
+test("Tilt is not restoring on a first visit", () => {
+  browser.addTiltSensor();
+  mount(<Restoring />);
+
+  expect(element("#restoring").textContent).toBe("off");
+});
+
 test("a session storage that throws leaves Tilt Off after a reload, and a press still turns it On", () => {
   turnOnAndReload();
   browser.breakSessionStorage();

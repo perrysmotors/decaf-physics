@@ -248,10 +248,16 @@ The engine World running for a World element, any element inside one, or a World
 ### `useTilt()`
 
 ```ts
-function useTilt(): { state: "off" | "on" | "unavailable"; toggle: () => void };
+function useTilt(): {
+  state: "off" | "on" | "unavailable";
+  restoring: boolean;
+  toggle: () => void;
+};
 ```
 
 Tilt is on or off for the whole page, by the visitor's choice, and shared by every `useTilt` user and every World with `tilt`. `toggle` turns it on from Off, asking the visitor for permission where the browser needs it (as iOS does), and off from On. Call it from a click handler, since permission can only be asked for there. Permission denied makes Tilt unavailable, and `toggle` then does nothing. Readings never re-render a component: Worlds read them in their loops. There is no button component: build one from `useTilt`.
+
+Tilt stays on through a reload of the tab. After one, `restoring` is true for up to about a second while Tilt waits for the phone's first reading: `state` reads Off meanwhile, then On if a reading arrives, or stays Off if none does (as when iOS wants a fresh tap). A switch that animates between Off and On can wait for `restoring` to end, so it starts in the right position instead of sliding from Off to On.
 
 ### Types
 
