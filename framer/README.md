@@ -77,6 +77,8 @@ An **Emitter** makes its own particles, so you need not draw each one: confetti,
 
 The particles take their settings from the Emitter's own controls, never from the World's Layers controls, so an Emitter behaves the same wherever you put it. They bump into adopted layers, Particles and other Emitters' particles in the same World, and Forces and the pointer act on them.
 
+Like any layer, an Emitter's box catches clicks, even where it has no particles, so a button or link under it cannot be clicked. To let clicks through to the layers below, set the Emitter's **Pointer Events** to None. Draggable particles can still be picked up.
+
 The arrangement comes from the **Seed**: the canvas, preview and the published site all start from the same one. Change the Seed to reroll it. On the canvas every particle shows where it starts, even with Mount set to Over time, and nothing moves. With Start Centred they sit in one stack, smallest on top, and spread out as soon as the World runs.
 
 ### Adding a Force
