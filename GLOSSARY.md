@@ -15,8 +15,12 @@ A circular body with a position, mass and radius. It is the only kind of body.
 _Avoid_: Body, node, ball
 
 **Radius**:
-The size of the circle a particle collides as. It fits the element's longer side unless one is given.
+The radius of a particle's collision circle. It fits the element's longer side unless one is given.
 _Avoid_: Size (a circle's diameter)
+
+**Collision circle**:
+The circle a particle collides as, centred on it. Its radius is the particle's Radius and its width is its Size. Framer's **Circle** control chooses whether it fits the layer's longer side (Auto) or takes a Size (Manual).
+_Avoid_: Hitbox, hit area, bounds
 
 **Size**:
 The diameter of a circle, such as an emitted particle's. Never its radius.
