@@ -134,6 +134,21 @@ test("at random, a circle wider than the box starts centred across it", () => {
   }
 });
 
+test("an Emitter with no size yet makes its particles once it is laid out, even in a moving World", () => {
+  browser.layout("[data-emitter]", { x: 0, y: 0, width: 0, height: 0 });
+  emit({ count: 5, start: "center" });
+  frames(5);
+  expect(particles()).toHaveLength(0);
+
+  browser.resize("[data-emitter]", { x: 100, y: 50, width: 300, height: 200 });
+
+  expect(particles()).toHaveLength(5);
+  for (const { x, y } of particles()) {
+    expect(x).toBeCloseTo(250, 5);
+    expect(y).toBeCloseTo(150, 5);
+  }
+});
+
 test("particles start still, and overlapping ones ease apart", () => {
   emit({ count: 10, start: "center", minSize: 20, maxSize: 20 });
   for (const particle of particles()) {

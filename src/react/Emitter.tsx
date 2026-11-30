@@ -125,14 +125,21 @@ export function Emitter({
 
   // The box is read when the Emitter mounts, and again when it resizes only
   // while its World is still, as on an editor's canvas: a moving World has
-  // already started its particles from where they were.
+  // already started its particles from where they were. A box with no size,
+  // as one hidden at a breakpoint has, is not laid out yet: nothing is made
+  // until it has a size, whatever the World is doing.
   useEffect(() => {
     const element = root.current!;
-    const measure = () =>
-      setBox({ width: element.offsetWidth, height: element.offsetHeight });
+    let measured = false;
+    const measure = () => {
+      const width = element.offsetWidth;
+      const height = element.offsetHeight;
+      measured = width > 0 || height > 0;
+      setBox(measured ? { width, height } : undefined);
+    };
     measure();
     const observer = new ResizeObserver(() => {
-      if (!moving.current) measure();
+      if (!moving.current || !measured) measure();
     });
     observer.observe(element);
     return () => observer.disconnect();

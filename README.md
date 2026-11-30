@@ -137,7 +137,7 @@ Makes its own particles: `count` plain circles, each a random Size (its width, e
 
 It also takes the particle options of a `<Particle>`, given to every particle it makes: `mass` or `density`, `collides`, `fixed`, `wander`, `tether` and `draggable`. It takes no `radius`: each particle's radius is half its Size. A tethered particle springs back to where it started, so tethered particles started at the centre gather into a clump.
 
-Its box is read when it mounts. Changing the seed, count or Sizes makes the particles that changed afresh; changing a particle option updates them in place. While the World is still it reads its box again whenever it resizes.
+Its box is read when it mounts; one with no size yet, as one hidden at a breakpoint has, makes nothing until it is laid out. Changing the seed, count or Sizes makes the particles that changed afresh; changing a particle option updates them in place. While the World is still it reads its box again whenever it resizes.
 
 ### `<Attractor>`
 
