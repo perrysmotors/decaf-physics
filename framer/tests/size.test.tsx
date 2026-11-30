@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// A particle's Size: the circle's diameter, as the glossary has it. With
-// Circle Manual, the engine is given half the Size as the particle's radius;
-// with Circle Auto, the radius fits the layer's longer side.
+// A particle's Size: the circle's width, edge to edge, as the glossary has
+// it. With Circle Manual, the engine is given half the Size as the particle's
+// radius; with Circle Auto, the radius fits the layer's longer side.
 import { getWorld } from "decaf-physics/react";
 import { beforeEach, expect, test } from "vitest";
 import Particle from "../src/Particle.js";
@@ -73,7 +73,7 @@ test("mass By size, Density 1, Circle Manual Size 100 gives mass 1", () => {
   expect([particle!.mass, b!.mass]).toEqual([1, 1]);
 });
 
-test("a fresh Manual circle is 80 px across, as it was before Size was a diameter", () => {
+test("a fresh Manual circle is 80 px across, as it was before Size was its width", () => {
   const [particle] = particles({ sizeMode: "manual" });
 
   expect(particle!.radius).toBe(40);

@@ -85,17 +85,17 @@ function Guide({ radius, collides }: { radius?: number; collides: boolean }) {
     return () => clearInterval(timer);
   }, [radius]);
 
-  const shown = radius ?? autoRadius;
+  const shownRadius = radius ?? autoRadius;
   return (
     <div
       ref={ref}
       data-decaf-guide=""
       style={{
         ...collisionGuideStyle(collides),
-        left: `calc(50% - ${shown}px)`,
-        top: `calc(50% - ${shown}px)`,
-        width: shown * 2,
-        height: shown * 2,
+        left: `calc(50% - ${shownRadius}px)`,
+        top: `calc(50% - ${shownRadius}px)`,
+        width: shownRadius * 2,
+        height: shownRadius * 2,
       }}
     />
   );

@@ -68,7 +68,7 @@ test("a Particle joined to a World by name draws its circle too", () => {
   expect(circles()).toMatchObject([{ width: "40px", border: "dashed" }]);
 });
 
-test("with Circle Auto, the circle is half the box's longer side, and follows a resize", () => {
+test("with Circle Auto, the circle is as wide as the box's longer side, and follows a resize", () => {
   layout(WRAPPER, { x: 0, y: 0, width: 120, height: 80 });
   mount(<Particle layer={<div id="a" />} />);
   expect(circles()[0]).toMatchObject({ width: "120px", height: "120px" });
@@ -191,7 +191,7 @@ test("adopted layers get their circles from the World, centred on each", () => {
   ]);
 });
 
-test("adopted layers get Size as their radius, and dotted circles with Layers Collides off", () => {
+test("adopted layers get half their Size as their radius, so circles Size across, and dotted circles with Layers Collides off", () => {
   stageWithLayers({ sizeMode: "manual", size: 30, collides: false });
 
   expect(circles().slice(1)).toEqual([

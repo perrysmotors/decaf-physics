@@ -11,7 +11,7 @@ export type ParticleSettings = {
   mass: number;
   density: number;
   sizeMode: "auto" | "manual";
-  /** The circle's diameter, used when `sizeMode` is `"manual"`. */
+  /** The circle's width, edge to edge, used when `sizeMode` is `"manual"`. */
   size: number;
   collides: boolean;
   fixed: boolean;
@@ -54,7 +54,7 @@ export function attachOptions(settings: Partial<ParticleSettings>) {
   return {
     // Both are kept, but only the one the mode picks is sent.
     ...(massMode === "size" ? { density } : { mass }),
-    // Size is a diameter; the React layer takes a radius.
+    // Size is the circle's width; the React layer takes a radius.
     radius: sizeMode === "manual" ? size / 2 : undefined,
     collides,
     fixed,
