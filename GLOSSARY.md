@@ -133,3 +133,7 @@ _Avoid_: Radius (reserved for a particle's size), range
 
 **Pointer force**:
 A world's built-in attractor that follows the mouse or a touch.
+
+**Tilt**:
+How far and which way the visitor's phone leans away from flat. A world can take its gravity from it: none when the phone lies flat, full strength when it stands upright. It is on or off for the whole site at once, by the visitor's choice.
+_Avoid_: Motion, orientation, accelerometer, gyro
