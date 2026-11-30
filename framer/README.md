@@ -1,9 +1,10 @@
 # decaf-physics for Framer
 
-Framer code components that make layers on a Framer site float, collide, get thrown about and spring back, with no code. There are three:
+Framer code components that make layers on a Framer site float, collide, get thrown about and spring back, with no code. There are four:
 
 - **World**: the place where physics happens. You connect one frame to it, the Stage, and the layers inside the Stage start to move.
 - **Particle**: gives one layer settings of its own, such as being heavier, springing back or being draggable.
+- **Emitter**: makes its own particles, plain circles in a range of sizes and a set of colours, all at once or one after another.
 - **Force**: pulls layers towards wherever it is, or pushes them away.
 
 ## Licence

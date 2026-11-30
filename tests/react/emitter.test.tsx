@@ -220,6 +220,13 @@ describe("over time", () => {
     expect(browser.frameQueued()).toBe(false);
   });
 
+  test("a single particle arrives as soon as the World runs", () => {
+    emit({ ...overTime, count: 1 });
+
+    frames(1);
+    expect(particles()).toHaveLength(1);
+  });
+
   test("a still World shows every particle at once", () => {
     browser.preferReducedMotion();
     emit(overTime);

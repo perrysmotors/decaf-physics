@@ -110,7 +110,7 @@ export function Emitter({
   // How many particles have arrived, when adding them over time.
   const [arrived, setArrived] = useState(0);
   // Whether the World it joined is moving, so the box is read only once.
-  const live = useRef(false);
+  const moving = useRef(false);
 
   const planned = useMemo(
     () => plan(count, minSize, maxSize, colors, seed),
@@ -132,7 +132,7 @@ export function Emitter({
       setBox({ width: element.offsetWidth, height: element.offsetHeight });
     measure();
     const observer = new ResizeObserver(() => {
-      if (!live.current) measure();
+      if (!moving.current) measure();
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -144,9 +144,9 @@ export function Emitter({
   const time = useRef(0);
   useEffect(() => {
     const member = memberOf(root.current!, world, (running) => {
-      live.current = !running.still;
+      moving.current = !running.still;
       // A still World shows every particle, as it will be once all are added.
-      if (!live.current) {
+      if (!moving.current) {
         setArrived(Infinity);
         return () => {};
       }
@@ -155,7 +155,6 @@ export function Emitter({
         const { count, duration } = schedule.current;
         return dueBy(time.current, count, duration);
       };
-      if (due() >= schedule.current.count) return () => {};
       // Kept awake until the last has arrived, and counting only the time
       // the World runs.
       const release = running.keepAwake();
@@ -175,7 +174,7 @@ export function Emitter({
     });
     return () => {
       member.leave();
-      live.current = false;
+      moving.current = false;
     };
   }, [world, mount]);
 
