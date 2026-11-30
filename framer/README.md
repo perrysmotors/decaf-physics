@@ -116,7 +116,9 @@ For a switch that animates between off and on, build it as a Framer component of
 2. Put a Tilt button inside it, leave all its slots empty, and size it to cover the switch. It is an invisible button that catches the tap.
 3. In the Interactions panel, set the Tilt button's **On Turn On** event to change to the On variant, and **On Turn Off** to change to Off. Add **On Unavailable** too if you want a third look, or set it to hide the switch.
 
-The events fire as soon as the switch appears, for Tilt's state at that moment, and again whenever Tilt changes, from this switch or any other Tilt button on the page. So the switch starts in the right variant after the visitor moves to another page, and two switches never disagree. After a reload with Tilt on, the first event waits up to about a second for the phone to report again, then fires On Turn On, or On Turn Off if it does not, so the switch never slides from Off to On by itself.
+The events fire as soon as the switch appears, for Tilt's state at that moment, and again whenever Tilt changes, from this switch or any other Tilt button on the page. So the switch shows the right variant after the visitor moves to another page, and two switches never disagree. After a reload with Tilt on, the first event waits up to about a second for the phone to report again, then fires On Turn On, or On Turn Off if it does not.
+
+A switch always appears in the component's default variant first, and the first event then changes it like any other variant change. So with Tilt on, a switch whose default is Off animates into On as the page loads, using the transition you gave it. To avoid that, make On the default variant only if most visitors will have Tilt on, or give the switch a short transition.
 
 ### Events
 

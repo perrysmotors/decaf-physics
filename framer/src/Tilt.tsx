@@ -68,8 +68,9 @@ export default function Tilt({
   const shown = isStatic ? preview : state;
 
   // The event for Tilt's state fires on mount and on every change, whichever
-  // Tilt button made it, so a switch built round this one starts in the
-  // right variant and never disagrees with another. After a reload, Tilt
+  // Tilt button made it, so a switch built round this one ends up in the
+  // right variant and never disagrees with another. Framer shows the switch's
+  // default variant first, so it may animate into the right one. After a reload, Tilt
   // reads Off while it waits to see whether it comes back on, so the mount
   // event waits too, and fires once, for whichever it settles on. Kept in a
   // ref, so a re-render with new handlers fires nothing.
