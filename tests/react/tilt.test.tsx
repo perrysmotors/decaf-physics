@@ -110,7 +110,7 @@ test("two useTilt users see the same state after either one presses", () => {
 
 test("Tilt starts Unavailable where the main pointer is a mouse or trackpad", () => {
   browser.addTiltSensor();
-  browser.useMouse();
+  browser.setPointer("fine");
   mount(<TiltButton />);
 
   expect(element("#tilt").textContent).toBe("unavailable");

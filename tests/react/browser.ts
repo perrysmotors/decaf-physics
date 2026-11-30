@@ -293,9 +293,9 @@ export function fakeBrowser({
   function preferReducedMotion() {
     reducedMotion = true;
   }
-  /** Makes the main pointer a mouse or trackpad, as on a desktop. */
-  function useMouse() {
-    finePointer = true;
+  /** Sets the main pointer: "fine" for a mouse or trackpad, as on a desktop. */
+  function setPointer(next: "fine" | "coarse") {
+    finePointer = next === "fine";
   }
 
   // Listeners on the document and window, counted by type.
@@ -395,7 +395,7 @@ export function fakeBrowser({
     resize,
     scroll,
     preferReducedMotion,
-    useMouse,
+    setPointer,
     leftRunning,
     setTabHidden,
     sessionStorage,

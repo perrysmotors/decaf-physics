@@ -146,8 +146,8 @@ export function startWorld(
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
   // change takes effect without replacing any of them. Gravity is the
   // World's own, or Tilt gravity while following Tilt.
-  const pull = { ...settings.gravity };
-  engine.forces.push(gravity(pull));
+  const appliedGravity = { ...settings.gravity };
+  engine.forces.push(gravity(appliedGravity));
   const reportCollision = (a: Particle, b: Particle) => {
     for (const attached of attachments) {
       if (attached.particle === a || attached.particle === b) {
@@ -209,21 +209,21 @@ export function startWorld(
     if (!share) return undefined;
     return { x: share.x * settings.tilt!, y: share.y * settings.tilt! };
   }
-  // Whether `pull` is Tilt gravity, so it is smoothed rather than set.
+  // Whether `appliedGravity` is Tilt gravity, so it is smoothed rather than set.
   let tilting = false;
   function applyGravity(elapsed: number) {
     const target = tiltTarget();
     if (!target) {
       tilting = false;
-      pull.x = settings.gravity.x;
-      pull.y = settings.gravity.y;
+      appliedGravity.x = settings.gravity.x;
+      appliedGravity.y = settings.gravity.y;
       return;
     }
     // Switching to Tilt gravity takes it at once; after that it is smoothed.
     const follow = tilting ? 1 - Math.exp(-elapsed / TILT_SMOOTHING) : 1;
     tilting = true;
-    pull.x += (target.x - pull.x) * follow;
-    pull.y += (target.y - pull.y) * follow;
+    appliedGravity.x += (target.x - appliedGravity.x) * follow;
+    appliedGravity.y += (target.y - appliedGravity.y) * follow;
   }
 
   function frame(elapsed: number) {
@@ -259,7 +259,10 @@ export function startWorld(
         if (tiltOn !== wasOn) return running.wake();
         const target = tiltTarget();
         if (!target) return;
-        const moved = Math.hypot(target.x - pull.x, target.y - pull.y);
+        const moved = Math.hypot(
+          target.x - appliedGravity.x,
+          target.y - appliedGravity.y,
+        );
         if (!tilting || moved > TILT_WAKE * settings.tilt) running.wake();
       });
 
