@@ -1,14 +1,18 @@
 // Stand-ins for the parts of a browser jsdom does not provide or cannot
-// measure: animation frames, resize and intersection observers, layout boxes
-// and the reduced-motion preference. Each test calls `fakeBrowser()` and gets
-// handles to drive them and to see what was left running. Each call starts a
-// fresh page, with its clock at zero, so a test can compare runs on two
-// pages by calling it once for each. Below it are the
+// measure: animation frames, resize and intersection observers, layout boxes,
+// the reduced-motion preference and pointer kind, session and local storage,
+// and a phone's Tilt readings and screen rotation. Each test calls
+// `fakeBrowser()` and gets handles to drive them and to see what was left
+// running. Each call starts a fresh page, with its clock at zero and a fresh
+// Tilt store, so a test can compare runs on two pages by calling it once for
+// each, or reload a page by passing it as `reloading`. Below it are the
 // helpers every test uses to render and to run frames.
 
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, vi } from "vitest";
+// Internal, never exported from the package: the store lasts the whole page.
+import { resetTilt } from "../../src/react/tilt.js";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -17,9 +21,29 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
 
-export function fakeBrowser() {
+export function fakeBrowser({
+  reloading,
+}: {
+  /**
+   * The page this one reloads: the tab's session storage carries over, as
+   * a browser keeps it across reloads of the same tab.
+   */
+  reloading?: { sessionStorage: FakeStorage };
+} = {}) {
   clearPage();
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+  // Storage: the tab's session, fresh unless this page reloads another, and
+  // the site's, always fresh.
+  const sessionStorage = reloading?.sessionStorage ?? new FakeStorage();
+  sessionStorage.broken = false;
+  const localStorage = new FakeStorage();
+  vi.stubGlobal("sessionStorage", sessionStorage);
+  vi.stubGlobal("localStorage", localStorage);
+  /** Makes every use of session storage throw, as a blocked one does. */
+  function breakSessionStorage() {
+    sessionStorage.broken = true;
+  }
 
   // Animation frames: queued, then run when a test says time has passed.
   let nextFrame = 1;
@@ -254,16 +278,24 @@ export function fakeBrowser() {
     }
   }
 
-  // The reduced-motion preference.
+  // The reduced-motion preference, and whether the main pointer is a mouse or
+  // trackpad (fine) or a finger (coarse, as on a phone).
   let reducedMotion = false;
+  let finePointer = false;
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("prefers-reduced-motion") && reducedMotion,
+    matches:
+      (query.includes("prefers-reduced-motion") && reducedMotion) ||
+      (query.includes("pointer: fine") && finePointer),
     media: query,
     addEventListener() {},
     removeEventListener() {},
   }));
   function preferReducedMotion() {
     reducedMotion = true;
+  }
+  /** Sets the main pointer: "fine" for a mouse or trackpad, as on a desktop. */
+  function setPointer(next: "fine" | "coarse") {
+    finePointer = next === "fine";
   }
 
   // Listeners on the document and window, counted by type.
@@ -281,6 +313,57 @@ export function fakeBrowser() {
         remove(type, ...rest);
       },
     );
+  }
+
+  /**
+   * Gives the page a `DeviceMotionEvent`, the browser's source of Tilt
+   * readings. With `permission`, it has a `requestPermission` that answers
+   * so, as iOS does once the visitor has chosen; without, it needs none, as
+   * on Android. Returns that `requestPermission`, to check how it was called.
+   */
+  function addTiltSensor({
+    permission,
+  }: { permission?: "granted" | "denied" } = {}) {
+    const requestPermission = permission
+      ? vi.fn(() => Promise.resolve(permission))
+      : undefined;
+    class FakeDeviceMotionEvent extends Event {}
+    vi.stubGlobal(
+      "DeviceMotionEvent",
+      Object.assign(FakeDeviceMotionEvent, { requestPermission }),
+    );
+    return { requestPermission };
+  }
+
+  /** Takes away `DeviceMotionEvent`, as a browser with no Tilt readings. */
+  function removeTiltSensor() {
+    vi.stubGlobal("DeviceMotionEvent", undefined);
+  }
+
+  /**
+   * Sends one Tilt reading: the phone's `accelerationIncludingGravity`, in
+   * m/s² along its own axes (x to its right, y to its top, z out of its
+   * screen). Lying flat, screen up, it reads `{ x: 0, y: 0, z: 9.81 }`;
+   * standing upright, `{ x: 0, y: 9.81, z: 0 }`.
+   */
+  function tilt(reading: { x: number; y: number; z: number }) {
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("devicemotion"), {
+          accelerationIncludingGravity: reading,
+        }),
+      );
+    });
+  }
+
+  /** Turns the screen to `angle` degrees, as `screen.orientation.angle`. */
+  function rotateScreen(angle: 0 | 90 | 180 | 270) {
+    vi.stubGlobal("screen", { orientation: { angle } });
+  }
+
+  /** How many listeners of `type` are on the document and window. */
+  function listening(type: string) {
+    return listeners.get(type) ?? 0;
   }
 
   /** What is still running: queued frames, live observers and listeners. */
@@ -312,12 +395,57 @@ export function fakeBrowser() {
     resize,
     scroll,
     preferReducedMotion,
+    setPointer,
     leftRunning,
     setTabHidden,
+    sessionStorage,
+    localStorage,
+    breakSessionStorage,
+    addTiltSensor,
+    removeTiltSensor,
+    tilt,
+    rotateScreen,
+    listening,
     frameQueued: () => frames.size > 0,
     /** How many mutation observers are observing. */
     mutationObservers: () => mutationObservers.size,
   };
+}
+
+/**
+ * A browser's `Storage`, kept in memory. While `broken`, every use throws,
+ * as a browser's does when the visitor blocks storage.
+ */
+class FakeStorage implements Storage {
+  broken = false;
+  private items = new Map<string, string>();
+  private check() {
+    if (this.broken) throw new DOMException("Blocked", "SecurityError");
+  }
+  get length() {
+    this.check();
+    return this.items.size;
+  }
+  key(index: number) {
+    this.check();
+    return [...this.items.keys()][index] ?? null;
+  }
+  getItem(key: string) {
+    this.check();
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.check();
+    this.items.set(key, String(value));
+  }
+  removeItem(key: string) {
+    this.check();
+    this.items.delete(key);
+  }
+  clear() {
+    this.check();
+    this.items.clear();
+  }
 }
 
 // The latest fake browser's frame, and what the test has rendered.
@@ -366,11 +494,13 @@ afterEach(clearPage);
 
 /**
  * Unmounts what was rendered and undoes every fake. Worlds can be registered
- * by name for the whole page, so nothing one page mounted is left for the
- * next.
+ * by name for the whole page, and the Tilt store is the page's own, so
+ * nothing one page mounted or turned on is left for the next.
  */
 function clearPage() {
   unmount();
+  resetTilt();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.innerHTML = "";

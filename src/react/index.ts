@@ -24,3 +24,5 @@ export { adoptChildren } from "./adopt.js";
 export type { Adoption } from "./adopt.js";
 export type { Edges } from "./running-world.js";
 export type { PointerMode } from "./pointer.js";
+export { useTilt } from "./tilt.js";
+export type { TiltState } from "./tilt.js";
