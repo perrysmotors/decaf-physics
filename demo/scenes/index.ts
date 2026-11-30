@@ -6,6 +6,7 @@ import { Throwing } from "./Throwing.js";
 import { Attraction } from "./Attraction.js";
 import { PointerRepel } from "./PointerRepel.js";
 import { Orbit } from "./Orbit.js";
+import { Emitting } from "./Emitting.js";
 
 export type Scene = {
   /** Used in the address, as `#id`. */
@@ -67,5 +68,12 @@ export const scenes: Scene[] = [
     about:
       "Chips tethered to their Home spring back after the wandering ball pushes past. Stop the ball and the World settles and sleeps.",
     Scene: Tethered,
+  },
+  {
+    id: "emitter",
+    title: "Emitter",
+    about:
+      "An Emitter fills the World with 60 circles of random sizes and colours from a seed. Reroll for a new arrangement, start them in a burst from the centre, add them over three seconds, or tether them where they started. The pointer pushes them about.",
+    Scene: Emitting,
   },
 ];
