@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 // The Tilt component: a button that turns Tilt on and off for the whole
-// site, showing the slot that matches. Its `framer` import is the stand-in
-// in `./framer.ts`; each test runs with the canvas's static renderer on and
-// off.
+// site, showing the slot that matches, and firing an event for each change.
+// Its `framer` import is the stand-in in `./framer.ts`. What holds wherever
+// it renders runs with the canvas's static renderer on and off. In preview
+// and on the published site it shows Tilt's state; on the canvas, where a
+// desktop's Tilt is Unavailable, it shows the state its Preview picks.
 import { act } from "react";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import Tilt from "../src/Tilt.js";
 import { setStatic } from "./framer.js";
-import { fakePage, mount } from "./page.js";
+import { fakePage, mount, rerender } from "./page.js";
 
 let page: ReturnType<typeof fakePage>;
 
@@ -16,15 +18,18 @@ const button = (id?: string) =>
   document.querySelector<HTMLButtonElement>(id ? `#${id} button` : "button")!;
 const press = (id?: string) => act(() => button(id).click());
 
+/** A fresh page with a Tilt sensor, so Tilt starts Off. */
+function freshPage(isStatic: boolean) {
+  setStatic(isStatic);
+  page = fakePage();
+  page.addTiltSensor();
+}
+
 describe.each([
   ["on the canvas", true],
   ["in preview", false],
 ])("%s", (_, isStatic) => {
-  beforeEach(() => {
-    setStatic(isStatic);
-    page = fakePage();
-    page.addTiltSensor();
-  });
+  beforeEach(() => freshPage(isStatic));
 
   test("with its slots empty, it is a transparent button named by its Label", () => {
     mount(<Tilt />);
@@ -32,7 +37,6 @@ describe.each([
     expect(button().getAttribute("aria-label")).toBe("Tilt gravity");
     expect(button().getAttribute("aria-pressed")).toBe("false");
     expect(button().type).toBe("button");
-    expect(button().childElementCount).toBe(0);
     const { backgroundColor, borderStyle, padding } = button().style;
     expect({ backgroundColor, borderStyle, padding }).toEqual({
       backgroundColor: "transparent",
@@ -52,6 +56,109 @@ describe.each([
 
     expect(button().style.width).toBe("100%");
     expect(button().style.height).toBe("100%");
+  });
+
+  test("it lays a slotted layer out in its own box, centred, at the layer's own size and never clipped, as a Force does", () => {
+    mount(<Tilt off={<div id="off" />} />);
+
+    const holder = document.querySelector<HTMLElement>("#off")!.parentElement!;
+    expect(holder.parentElement).toBe(button());
+    expect(button().style).toMatchObject({
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      overflow: "visible",
+    });
+    expect(holder.style.flex).toBe("0 0 auto");
+    expect(holder.style.overflow).toBe("visible");
+  });
+
+  test.each([
+    ["On Turn Off", "onTurnOff", () => {}],
+    ["On Unavailable", "onUnavailable", () => page.setPointer("fine")],
+  ] as const)(
+    "on mount, it fires %s once, for Tilt's state",
+    (_, name, arrange) => {
+      arrange();
+      const handlers = eventHandlers();
+      mount(<Tilt {...handlers} />);
+
+      expect(firedOf(handlers)).toEqual([name]);
+    },
+  );
+
+  test("pressing one Tilt button fires the matching event on every Tilt button, the pressed one included", () => {
+    const a = eventHandlers();
+    const b = eventHandlers();
+    mount(
+      <>
+        <div id="a">
+          <Tilt {...a} />
+        </div>
+        <div id="b">
+          <Tilt {...b} />
+        </div>
+      </>,
+    );
+
+    press("a");
+    expect(firedOf(a)).toEqual(["onTurnOff", "onTurnOn"]);
+    expect(firedOf(b)).toEqual(["onTurnOff", "onTurnOn"]);
+
+    press("b");
+    expect(firedOf(a)).toEqual(["onTurnOff", "onTurnOn", "onTurnOff"]);
+    expect(firedOf(b)).toEqual(["onTurnOff", "onTurnOn", "onTurnOff"]);
+  });
+
+  test("a Tilt button mounted while Tilt is on fires On Turn On on mount", () => {
+    mount(
+      <div id="a">
+        <Tilt />
+      </div>,
+    );
+    press("a");
+
+    const later = eventHandlers();
+    rerender(
+      <>
+        <div id="a">
+          <Tilt />
+        </div>
+        <Tilt {...later} />
+      </>,
+    );
+
+    expect(firedOf(later)).toEqual(["onTurnOn"]);
+  });
+
+  test("a tab that had Tilt on fires On Turn On once its readings arrive after a reload", () => {
+    sessionStorage.setItem("decaf-physics:wants-tilt-on", "true");
+    const handlers = eventHandlers();
+    mount(<Tilt {...handlers} />);
+
+    page.tilt({ x: 0, y: 9.81, z: 0 });
+
+    expect(firedOf(handlers)).toEqual(["onTurnOff", "onTurnOn"]);
+  });
+
+  test("a re-render with new event handlers fires nothing again", () => {
+    const first = eventHandlers();
+    mount(<Tilt {...first} />);
+    const second = eventHandlers();
+    rerender(<Tilt {...second} />);
+
+    expect(firedOf(first)).toEqual(["onTurnOff"]);
+    expect(firedOf(second)).toEqual([]);
+  });
+});
+
+describe("in preview", () => {
+  beforeEach(() => freshPage(false));
+
+  test("with its slots empty, it draws nothing inside the button", () => {
+    mount(<Tilt />);
+
+    expect(button().childElementCount).toBe(0);
   });
 
   test("pressing it turns Tilt on for the site, and pressing again turns it off", () => {
@@ -135,19 +242,73 @@ describe.each([
     expect(button("b").getAttribute("aria-pressed")).toBe("true");
   });
 
-  test("it lays a slotted layer out in its own box, centred, at the layer's own size and never clipped, as a Force does", () => {
-    mount(<Tilt off={<div id="off" />} />);
+  test("Preview has no effect, and no guide is drawn", () => {
+    mount(
+      <Tilt
+        preview="unavailable"
+        off={<div id="off" />}
+        on={<div id="on" />}
+      />,
+    );
 
-    const holder = document.querySelector<HTMLElement>("#off")!.parentElement!;
-    expect(holder.parentElement).toBe(button());
-    expect(button().style).toMatchObject({
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      overflow: "visible",
-    });
-    expect(holder.style.flex).toBe("0 0 auto");
-    expect(holder.style.overflow).toBe("visible");
+    expect(slotsShown()).toEqual(["off"]);
+    expect(guides()).toEqual([]);
+  });
+});
+
+describe("on the canvas", () => {
+  beforeEach(() => freshPage(true));
+
+  const slots = {
+    off: <div id="off" />,
+    on: <div id="on" />,
+    unavailable: <div id="unavailable" />,
+  };
+
+  test.each(["off", "on", "unavailable"] as const)(
+    "Preview %s shows that slot while Tilt is Off",
+    (preview) => {
+      mount(<Tilt preview={preview} {...slots} />);
+
+      expect(slotsShown()).toEqual([preview]);
+    },
+  );
+
+  test("Preview picks the slot whatever Tilt's state, as on a desktop where Tilt is Unavailable", () => {
+    page.setPointer("fine");
+    mount(<Tilt preview="on" {...slots} />);
+
+    expect(slotsShown()).toEqual(["on"]);
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("Preview starts at Off", () => {
+    page.setPointer("fine");
+    mount(<Tilt {...slots} />);
+
+    expect(slotsShown()).toEqual(["off"]);
+  });
+
+  test.each([
+    ["off", "Off"],
+    ["on", "On"],
+    ["unavailable", "Unavailable"],
+  ] as const)(
+    "an empty previewed %s slot shows a faint dashed box with the state's name",
+    (preview, name) => {
+      mount(<Tilt preview={preview} />);
+
+      expect(guides()).toEqual([{ text: name, border: "dashed" }]);
+      const guide = document.querySelector<HTMLElement>("[data-decaf-guide]")!;
+      expect(guide.style.pointerEvents).toBe("none");
+      expect(guide.parentElement).toBe(button());
+    },
+  );
+
+  test("a filled previewed slot shows no guide", () => {
+    mount(<Tilt preview="on" {...slots} />);
+
+    expect(guides()).toEqual([]);
   });
 });
 
@@ -156,4 +317,26 @@ function slotsShown() {
   return [...document.querySelectorAll("#off, #on, #unavailable")].map(
     ({ id }) => id,
   );
+}
+
+/** The guides on the page: their text and border style. */
+function guides() {
+  return [...document.querySelectorAll<HTMLElement>("[data-decaf-guide]")].map(
+    (guide) => ({ text: guide.textContent, border: guide.style.borderStyle }),
+  );
+}
+
+/** A fresh On Turn On, On Turn Off and On Unavailable, as spies. */
+function eventHandlers() {
+  return { onTurnOn: vi.fn(), onTurnOff: vi.fn(), onUnavailable: vi.fn() };
+}
+
+/** The events `handlers` were fired with, in the order they fired. */
+function firedOf(handlers: ReturnType<typeof eventHandlers>) {
+  return Object.entries(handlers)
+    .flatMap(([name, spy]) =>
+      spy.mock.invocationCallOrder.map((order) => ({ name, order })),
+    )
+    .sort((a, b) => a.order - b.order)
+    .map(({ name }) => name);
 }

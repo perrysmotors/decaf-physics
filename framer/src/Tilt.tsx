@@ -7,10 +7,25 @@
 // button is gone where Tilt cannot work, as on a desktop. With every slot
 // empty it is a transparent button filling its box, to catch taps inside a
 // switch the designer builds.
+//
+// On the canvas, Tilt is Unavailable on a desktop, so its Preview picks the
+// state shown instead, and an empty slot there shows a faint dashed box with
+// the state's name, so the button can still be found and selected. Preview
+// and the box are the canvas's alone.
 
-import { addPropertyControls, ControlType } from "framer";
+import { addPropertyControls, ControlType, useIsStaticRenderer } from "framer";
 import { useTilt } from "decaf-physics/react";
-import { Children, type CSSProperties, type ReactNode } from "react";
+import {
+  Children,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { guideStyle } from "./shared.js";
+
+// Derived, not imported: the bundle Framer is given carries no types.
+type TiltState = ReturnType<typeof useTilt>["state"];
 
 type Props = {
   off?: ReactNode;
@@ -18,12 +33,18 @@ type Props = {
   unavailable?: ReactNode;
   /** The button's name, read out by screen readers. */
   label: string;
+  /** The state the canvas shows, whatever Tilt's own. */
+  preview: TiltState;
+  onTurnOn?: () => void;
+  onTurnOff?: () => void;
+  onUnavailable?: () => void;
   style?: CSSProperties;
 };
 
 const defaults = {
   label: "Tilt gravity",
-} satisfies Omit<Props, "off" | "on" | "unavailable" | "style">;
+  preview: "off",
+} satisfies Pick<Props, "label" | "preview">;
 
 /**
  * @framerSupportedLayoutWidth any-prefer-fixed
@@ -36,10 +57,28 @@ export default function Tilt({
   on,
   unavailable,
   label = defaults.label,
+  preview = defaults.preview,
+  onTurnOn,
+  onTurnOff,
+  onUnavailable,
   style,
 }: Partial<Props>) {
   const { state, toggle } = useTilt();
-  const slot = { off, on, unavailable }[state];
+  const isStatic = useIsStaticRenderer();
+  const shown = isStatic ? preview : state;
+
+  // The event for Tilt's state fires on mount and on every change, whichever
+  // Tilt button made it, so a switch built round this one starts in the
+  // right variant and never disagrees with another. Kept in a ref, so a
+  // re-render with new handlers fires nothing.
+  const events = { on: onTurnOn, off: onTurnOff, unavailable: onUnavailable };
+  const latest = useRef(events);
+  latest.current = events;
+  useEffect(() => {
+    latest.current[state]?.();
+  }, [state]);
+
+  const slot = { off, on, unavailable }[shown];
   // An unconnected Slot may arrive as an empty list rather than nothing.
   const hasLayer = Children.count(slot) > 0;
 
@@ -47,19 +86,20 @@ export default function Tilt({
     <button
       type="button"
       aria-label={label}
-      aria-pressed={state === "on"}
+      aria-pressed={shown === "on"}
       // Unavailable is for good: a tap could not change it, and an invisible
       // button that does nothing should not be reached from the keyboard.
-      disabled={state === "unavailable"}
+      disabled={shown === "unavailable"}
       onClick={toggle}
       style={{
         ...unstyled,
-        cursor: state === "unavailable" ? "default" : "pointer",
+        cursor: shown === "unavailable" ? "default" : "pointer",
         ...style,
         ...(hasLayer && centred),
       }}
     >
       {hasLayer && <div style={layerStyle}>{slot}</div>}
+      {isStatic && !hasLayer && <Guide state={shown} />}
     </button>
   );
 }
@@ -90,6 +130,37 @@ const centred: CSSProperties = {
 /** Holds the layer at its own size, never squeezed, stretched or clipped. */
 const layerStyle: CSSProperties = { flex: "none", overflow: "visible" };
 
+const names: Record<TiltState, string> = {
+  off: "Off",
+  on: "On",
+  unavailable: "Unavailable",
+};
+
+/**
+ * A faint dashed box filling the button, with the previewed state's name, in
+ * the look of the collision and reach circles.
+ */
+function Guide({ state }: { state: TiltState }) {
+  return (
+    <div
+      data-decaf-guide=""
+      style={{
+        ...guideStyle,
+        inset: 0,
+        borderRadius: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+        font: "10px/1.2 sans-serif",
+        color: "rgba(0, 153, 255, 0.9)",
+      }}
+    >
+      {names[state]}
+    </div>
+  );
+}
+
 addPropertyControls<Partial<Props>>(Tilt, {
   off: { type: ControlType.Slot, title: "Off", maxCount: 1 },
   on: { type: ControlType.Slot, title: "On", maxCount: 1 },
@@ -100,4 +171,15 @@ addPropertyControls<Partial<Props>>(Tilt, {
     defaultValue: defaults.label,
     description: "The button's name, for screen readers.",
   },
+  preview: {
+    type: ControlType.Enum,
+    title: "Preview",
+    defaultValue: defaults.preview,
+    options: ["off", "on", "unavailable"],
+    optionTitles: ["Off", "On", "Unavailable"],
+    description: "The state the canvas shows. Never seen by visitors.",
+  },
+  onTurnOn: { type: ControlType.EventHandler, title: "On Turn On" },
+  onTurnOff: { type: ControlType.EventHandler, title: "On Turn Off" },
+  onUnavailable: { type: ControlType.EventHandler, title: "On Unavailable" },
 });

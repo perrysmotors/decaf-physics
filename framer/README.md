@@ -106,9 +106,21 @@ Tilt is on or off for the whole site at once: every World set to Follow takes pa
 
 Set the Tilt button's width and height to Fit to make it the size of its layer. With all its slots empty it is an invisible button filling its box. Give it a **Label** that says what it does, for screen readers.
 
+On the canvas, the Tilt button's **Preview** picks which slot it shows, so you can design each one; on a desktop Tilt itself is always unavailable. An empty slot shows there as a faint dashed box with the state's name, so you can still find and select the button. Preview makes no difference in preview mode or on the published site.
+
+### Building an animated Tilt switch
+
+For a switch that animates between off and on, build it as a Framer component of your own:
+
+1. Make a component with two variants, **Off** and **On**, designed however you like.
+2. Put a Tilt button inside it, leave all its slots empty, and size it to cover the switch. It is an invisible button that catches the tap.
+3. In the Interactions panel, set the Tilt button's **On Turn On** event to change to the On variant, and **On Turn Off** to change to Off. Add **On Unavailable** too if you want a third look, or set it to hide the switch.
+
+The events fire as soon as the switch appears, for Tilt's state at that moment, and again whenever Tilt changes, from this switch or any other Tilt button on the page. So the switch starts in the right variant after the visitor moves to another page, and two switches never disagree.
+
 ### Events
 
-The World has an **On Settle** event and a Particle an **On Collide** event, for changing a variant when something happens. Framer only shows these events in the Interactions panel when the World or Particle is inside a Framer component of your own. On a page by itself, they are not offered.
+The World has an **On Settle** event, a Particle an **On Collide** event, and a Tilt button **On Turn On**, **On Turn Off** and **On Unavailable** events, for changing a variant when something happens. Framer only shows these events in the Interactions panel when the component is inside a Framer component of your own. On a page by itself, they are not offered.
 
 ### Good to know
 
@@ -203,6 +215,9 @@ Insert it at 300 × 300; it can be any fixed size, or Fill.
 | **On**          | Optional. The layer to show while Tilt is on. Only one.                                      |
 | **Unavailable** | Optional. The layer to show where Tilt cannot work. Left empty, the button disappears there. |
 | **Label**       | The button's name for screen readers. "Tilt gravity" by default.                             |
+| **Preview**     | On the canvas only: which slot to show, Off, On or Unavailable. Off by default.              |
+
+Events: **On Turn On**, **On Turn Off** and **On Unavailable** fire when the button appears, for Tilt's state then, and whenever Tilt changes, whichever Tilt button changed it.
 
 Insert it at 44 × 44; set it to Fit to take its layer's size, or give it a size of its own.
 
