@@ -1,11 +1,12 @@
 # decaf-physics for Framer
 
-Framer code components that make layers on a Framer site float, collide, get thrown about and spring back, with no code. There are four:
+Framer code components that make layers on a Framer site float, collide, get thrown about and spring back, with no code. There are five:
 
 - **World**: the place where physics happens. You connect one frame to it, the Stage, and the layers inside the Stage start to move.
 - **Particle**: gives one layer settings of its own, such as being heavier, springing back or being draggable.
 - **Emitter**: makes its own particles, plain circles in a range of sizes and a set of colours, all at once or one after another.
 - **Force**: pulls layers towards wherever it is, or pushes them away.
+- **Tilt**: a button that lets visitors steer a World by tilting their phone.
 
 ## Licence
 
@@ -17,12 +18,12 @@ The generated shared file (`DecafPhysics.tsx`) bundles the MIT-licensed decaf-ph
 
 ### Adding the components
 
-The components come as six code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
+The components come as seven code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
 
 - `DecafPhysics.tsx` and `DecafShared.tsx`: shared code the components need. They are not components themselves.
-- `World.tsx`, `Particle.tsx`, `Emitter.tsx` and `Force.tsx`: the four components.
+- `World.tsx`, `Particle.tsx`, `Emitter.tsx`, `Force.tsx` and `Tilt.tsx`: the five components.
 
-Once all six are in, World, Particle, Emitter and Force appear with your other code components, ready to drag onto the canvas.
+Once all seven are in, World, Particle, Emitter, Force and Tilt appear with your other code components, ready to drag onto the canvas.
 
 ### Making a World
 
@@ -93,6 +94,18 @@ It follows wherever it currently is on the page, so:
 
 Place it inside the Stage to act on that World. Placed anywhere else, such as inside a custom cursor, give the World a **Name** and type the same name into the Force's **World** control. A Particle placed outside its World joins it the same way.
 
+### Steering a World with Tilt
+
+Tilt lets visitors steer a World by tilting their phone: everything slides towards the low side, harder the further the phone leans, and lying the phone flat calms things down.
+
+1. Set the World's **Tilt** control to **Follow**. Its **Tilt Strength** is how hard things fall when the phone stands upright. While Tilt is off, the World uses its own Gravity and Direction, so set Gravity to 0 to have things float until the visitor turns Tilt on.
+2. Add a **Tilt** button anywhere on the page, and connect a layer to each of its **Off** and **On** slots, such as two icons. It shows the one that matches. Visitors tap it to turn Tilt on, and tap again to turn it off. On an iPhone, the first tap asks the visitor for permission.
+3. Leave its **Unavailable** slot empty, and the button disappears where Tilt cannot work: on a desktop, without a sensor, when the visitor refused permission, or when they have asked their device to reduce motion. Or connect a layer to say so.
+
+Tilt is on or off for the whole site at once: every World set to Follow takes part, every Tilt button shows the same state, and Tilt stays on as the visitor moves between pages.
+
+Set the Tilt button's width and height to Fit to make it the size of its layer. With all its slots empty it is an invisible button filling its box. Give it a **Label** that says what it does, for screen readers.
+
 ### Events
 
 The World has an **On Settle** event and a Particle an **On Collide** event, for changing a variant when something happens. Framer only shows these events in the Interactions panel when the World or Particle is inside a Framer component of your own. On a page by itself, they are not offered.
@@ -110,22 +123,24 @@ The World has an **On Settle** event and a Particle an **On Collide** event, for
 
 ### World
 
-| Control           | What it does                                                                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Stage**         | The frame whose layers move. Only one.                                                                                                                                                 |
-| **Drag**          | How quickly things slow down. 0 is none, so things keep moving; 1 (the default) is gentle; higher numbers feel like moving through syrup.                                              |
-| **Gravity**       | How hard layers fall. 0 (the default) is none, so they float. Around 1000 is a brisk fall.                                                                                             |
-| **Direction**     | Which way gravity pulls, in degrees: 180° is down, 90° right, 0° up, 270° left. Shown when Gravity is above 0.                                                                         |
-| **Edges**         | What happens at the World's edges. Bounce (the default) keeps layers inside. Wrap brings a layer that leaves one side back in on the other. None lets them leave.                      |
-| **Collisions**    | Whether layers bump into each other. On by default.                                                                                                                                    |
-| **Pointer**       | Makes the visitor's cursor pull layers towards it (Attract) or push them away (Repel). On a phone it works while a finger is down and never stops the page scrolling. None by default. |
-| **Strength**      | How hard the pointer pulls or pushes. Shown when Pointer is on.                                                                                                                        |
-| **Reach**         | How far from the pointer it acts, in pixels. Shown when Pointer is on.                                                                                                                 |
-| **Start in View** | Waits until the World is well on screen before anything moves, so visitors see the opening motion. Off by default: it starts as soon as any of it shows.                               |
-| **Adopt Layers**  | On (the default), every layer directly inside the Stage moves. Off, only layers in a Particle move.                                                                                    |
-| **Layers**        | The settings every layer moved by Adopt Layers gets: the same controls as a Particle, below. Shown when Adopt Layers is on.                                                            |
-| **Name**          | Optional. Lets a Particle or Force placed outside the World join it.                                                                                                                   |
-| **On Settle**     | An event that fires when the World has settled: everything has stopped moving.                                                                                                         |
+| Control           | What it does                                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stage**         | The frame whose layers move. Only one.                                                                                                                                                       |
+| **Drag**          | How quickly things slow down. 0 is none, so things keep moving; 1 (the default) is gentle; higher numbers feel like moving through syrup.                                                    |
+| **Gravity**       | How hard layers fall. 0 (the default) is none, so they float. Around 1000 is a brisk fall.                                                                                                   |
+| **Direction**     | Which way gravity pulls, in degrees: 180° is down, 90° right, 0° up, 270° left. Shown when Gravity is above 0.                                                                               |
+| **Tilt**          | Follow makes the visitor's phone steer the World while Tilt is on: see Steering a World with Tilt. Gravity and Direction apply while it is off. Ignore (the default) leaves the World alone. |
+| **Tilt Strength** | How hard things fall when the phone stands upright, in px/s². 1000 by default. Shown when Tilt is Follow.                                                                                    |
+| **Edges**         | What happens at the World's edges. Bounce (the default) keeps layers inside. Wrap brings a layer that leaves one side back in on the other. None lets them leave.                            |
+| **Collisions**    | Whether layers bump into each other. On by default.                                                                                                                                          |
+| **Pointer**       | Makes the visitor's cursor pull layers towards it (Attract) or push them away (Repel). On a phone it works while a finger is down and never stops the page scrolling. None by default.       |
+| **Strength**      | How hard the pointer pulls or pushes. Shown when Pointer is on.                                                                                                                              |
+| **Reach**         | How far from the pointer it acts, in pixels. Shown when Pointer is on.                                                                                                                       |
+| **Start in View** | Waits until the World is well on screen before anything moves, so visitors see the opening motion. Off by default: it starts as soon as any of it shows.                                     |
+| **Adopt Layers**  | On (the default), every layer directly inside the Stage moves. Off, only layers in a Particle move.                                                                                          |
+| **Layers**        | The settings every layer moved by Adopt Layers gets: the same controls as a Particle, below. Shown when Adopt Layers is on.                                                                  |
+| **Name**          | Optional. Lets a Particle or Force placed outside the World join it.                                                                                                                         |
+| **On Settle**     | An event that fires when the World has settled: everything has stopped moving.                                                                                                               |
 
 Layers overlapping in the Stage ease apart when the World starts, rather than popping.
 
@@ -179,6 +194,17 @@ Insert it at 300 × 300; it can be any fixed size, or Fill.
 | **Reach**    | Limited (the default) stops at Distance. Unlimited pulls every layer in its World, however far away, so layers pushed out of a World with Edges None come back.                                                   |
 | **Distance** | How far from its centre it acts, in pixels. 200 by default. Shown when Reach is Limited.                                                                                                                          |
 | **World**    | Only needed when the Force is outside a World: the World's Name.                                                                                                                                                  |
+
+### Tilt
+
+| Control         | What it does                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| **Off**         | Optional. The layer to show while Tilt is off. Only one.                                     |
+| **On**          | Optional. The layer to show while Tilt is on. Only one.                                      |
+| **Unavailable** | Optional. The layer to show where Tilt cannot work. Left empty, the button disappears there. |
+| **Label**       | The button's name for screen readers. "Tilt gravity" by default.                             |
+
+Insert it at 44 × 44; set it to Fit to take its layer's size, or give it a size of its own.
 
 ## For maintainers
 

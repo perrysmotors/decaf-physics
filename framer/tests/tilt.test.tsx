@@ -84,6 +84,31 @@ describe.each([
     expect(button().disabled).toBe(true);
   });
 
+  test.each([
+    ["with a mouse, as on a desktop", () => page.setPointer("fine")],
+    ["with no Tilt readings", () => fakePage()],
+    [
+      "for a visitor who prefers reduced motion",
+      () => page.preferReducedMotion(),
+    ],
+  ])("%s, it shows the Unavailable slot", (_, arrange) => {
+    arrange();
+    mount(
+      <Tilt off={<div id="off" />} unavailable={<div id="unavailable" />} />,
+    );
+
+    expect(slotsShown()).toEqual(["unavailable"]);
+  });
+
+  test("a tab that had Tilt on keeps it on through a reload, so the button shows On", () => {
+    sessionStorage.setItem("decaf-physics:wants-tilt-on", "true");
+    mount(<Tilt off={<div id="off" />} on={<div id="on" />} />);
+
+    page.tilt({ x: 0, y: 9.81, z: 0 });
+
+    expect(slotsShown()).toEqual(["on"]);
+  });
+
   test("an empty slot draws nothing", async () => {
     page.addTiltSensor({ permission: "denied" });
     mount(<Tilt off={<div id="off" />} unavailable={[]} />);

@@ -64,7 +64,14 @@ export function fakePage() {
     }
   }
 
-  // The main pointer, and the reduced-motion preference.
+  // The tab's session storage, fresh for each page: jsdom's own would carry
+  // a remembered Tilt from one test to the next.
+  vi.stubGlobal("sessionStorage", memoryStorage());
+  // No Tilt sensor until a test adds one, whatever jsdom provides.
+  vi.stubGlobal("DeviceMotionEvent", undefined);
+
+  // The main pointer, and the reduced-motion preference. Tilt checks them
+  // when first read, so a test sets them before mounting anything.
   let pointer: "fine" | "coarse" = "coarse";
   let reducedMotion = false;
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -182,6 +189,21 @@ export function mount(ui: ReactNode) {
 /** Renders `ui` again in place of what was mounted, as a changed control does. */
 export function rerender(ui: ReactNode) {
   act(() => root!.render(ui));
+}
+
+/** A browser's `Storage`, kept in memory. */
+function memoryStorage(): Storage {
+  const items = new Map<string, string>();
+  return {
+    get length() {
+      return items.size;
+    },
+    key: (index) => [...items.keys()][index] ?? null,
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => void items.set(key, String(value)),
+    removeItem: (key) => void items.delete(key),
+    clear: () => items.clear(),
+  };
 }
 
 afterEach(clearPage);
