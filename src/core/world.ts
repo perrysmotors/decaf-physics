@@ -1,4 +1,5 @@
 import type { Particle } from "./particle.js";
+import { seededRandom } from "./random.js";
 
 /**
  * Anything that pushes particles during a Step. It is called once per Step
@@ -47,16 +48,5 @@ export function createWorld(options: WorldOptions = {}): World {
     constraints: [],
     drag: options.drag ?? 0,
     random: seededRandom(options.seed ?? 1),
-  };
-}
-
-/** Mulberry32: a tiny, well-mixed generator with 32 bits of state. */
-function seededRandom(seed: number): () => number {
-  let state = seed | 0;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), state | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }

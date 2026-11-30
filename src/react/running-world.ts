@@ -76,9 +76,12 @@ export type RunningWorld = {
   update(settings: WorldSettings): void;
   /**
    * Calls `callback` at the start of every frame, before the World steps,
-   * until the returned function is called.
+   * with the seconds since the last frame, until the returned function is
+   * called. Frames run only while the World runs: none before it starts in
+   * view, while it is out of sight or settled, and the first after a pause
+   * reports no time passing.
    */
-  everyFrame(callback: () => void): () => void;
+  everyFrame(callback: (elapsed: number) => void): () => void;
   /**
    * Like `everyFrame`, but also called on every frame while the World is
    * settled, when nothing else runs, to notice anything that should wake it,
@@ -182,13 +185,13 @@ export function startWorld(
   measureBounds();
 
   const timestep = createTimestep();
-  const frameCallbacks = new Set<() => void>();
-  function everyFrame(callback: () => void) {
+  const frameCallbacks = new Set<(elapsed: number) => void>();
+  function everyFrame(callback: (elapsed: number) => void) {
     frameCallbacks.add(callback);
     return () => frameCallbacks.delete(callback);
   }
   function frame(elapsed: number) {
-    for (const callback of frameCallbacks) callback();
+    for (const callback of frameCallbacks) callback(elapsed);
     const fraction = advance(timestep, elapsed, (dt) => step(engine, dt));
     const keepTo = settings.edges === "bounce" ? bounds : undefined;
     for (const attached of attachments) attached.show(fraction, keepTo);

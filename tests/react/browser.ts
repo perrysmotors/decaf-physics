@@ -97,7 +97,8 @@ export function fakeBrowser() {
   vi.stubGlobal("MutationObserver", CountedMutationObserver);
 
   // Layout boxes, found by CSS selector so they can be given before React
-  // has rendered anything. As in a browser, an element's box on screen
+  // has rendered anything, or, for an element given none, from its inline
+  // absolute position inside its parent's box. As in a browser, an element's box on screen
   // includes any `transform` and `translate` written on it or on the
   // elements it sits inside, and the whole page can be scaled
   // by a CSS transform from the viewport's top-left corner, as a zoomed
@@ -106,11 +107,27 @@ export function fakeBrowser() {
   const boxes = new Map<string, Box>();
   let pageScale = 1;
   function laidOut(element: HTMLElement): Box {
-    let box = { x: 0, y: 0, width: 0, height: 0 };
+    let box: Box | undefined;
     for (const [selector, given] of boxes) {
       if (element.matches(selector)) box = given;
     }
-    return box;
+    return box ?? positioned(element) ?? { x: 0, y: 0, width: 0, height: 0 };
+  }
+  // An element given no box but positioned absolutely sits inside its
+  // parent's box, as a browser lays it out: at its px `left` and `top`, or
+  // the corner, and its px `width` and `height`, or the parent's.
+  function positioned(element: HTMLElement): Box | undefined {
+    const { style, parentElement } = element;
+    if (style.position !== "absolute" || !parentElement) return undefined;
+    const parent = laidOut(parentElement);
+    const px = (value: string, otherwise: number) =>
+      value.endsWith("px") ? parseFloat(value) : otherwise;
+    return {
+      x: parent.x + px(style.left, 0),
+      y: parent.y + px(style.top, 0),
+      width: px(style.width, parent.width),
+      height: px(style.height, parent.height),
+    };
   }
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
