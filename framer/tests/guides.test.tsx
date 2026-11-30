@@ -41,8 +41,8 @@ function circles() {
   );
 }
 
-test("a Particle outside any World draws its collision circle, centred on its box", () => {
-  mount(<Particle radiusMode="manual" radius={50} layer={<div id="a" />} />);
+test("a Particle outside any World draws its collision circle, Size across, centred on its box", () => {
+  mount(<Particle sizeMode="manual" size={100} layer={<div id="a" />} />);
 
   expect(circles()).toEqual([
     {
@@ -59,8 +59,8 @@ test("a Particle joined to a World by name draws its circle too", () => {
   mount(
     <Particle
       world="hero"
-      radiusMode="manual"
-      radius={20}
+      sizeMode="manual"
+      size={40}
       layer={<div id="a" />}
     />,
   );
@@ -68,7 +68,7 @@ test("a Particle joined to a World by name draws its circle too", () => {
   expect(circles()).toMatchObject([{ width: "40px", border: "dashed" }]);
 });
 
-test("with Radius Auto, the circle is half the box's longer side, and follows a resize", () => {
+test("with Circle Auto, the circle is half the box's longer side, and follows a resize", () => {
   layout(WRAPPER, { x: 0, y: 0, width: 120, height: 80 });
   mount(<Particle layer={<div id="a" />} />);
   expect(circles()[0]).toMatchObject({ width: "120px", height: "120px" });
@@ -105,7 +105,7 @@ test("nothing is drawn in preview or on a published site", () => {
   layout("#b", { x: 80, y: 90, width: 40, height: 20 });
   mount(
     <>
-      <Particle radiusMode="manual" radius={50} layer={<div id="a" />} />
+      <Particle sizeMode="manual" size={100} layer={<div id="a" />} />
       <World stage={<div id="stage">{<div id="b" />}</div>} />
     </>,
   );
@@ -122,7 +122,7 @@ test("a Particle inside a World's Stage shows exactly one circle, its own", () =
         <div id="stage">
           {/* As in Framer, where a component instance sits in a container. */}
           <div>
-            <Particle radiusMode="manual" radius={30} layer={<div id="a" />} />
+            <Particle sizeMode="manual" size={60} layer={<div id="a" />} />
           </div>
         </div>
       }
@@ -192,7 +192,7 @@ test("adopted layers get their circles from the World, centred on each", () => {
 });
 
 test("adopted layers get Size as their radius, and dotted circles with Layers Collides off", () => {
-  stageWithLayers({ radiusMode: "manual", radius: 15, collides: false });
+  stageWithLayers({ sizeMode: "manual", size: 30, collides: false });
 
   expect(circles().slice(1)).toEqual([
     {

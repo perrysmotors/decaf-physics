@@ -10,8 +10,9 @@ export type ParticleSettings = {
   massMode: "set" | "size";
   mass: number;
   density: number;
-  radiusMode: "auto" | "manual";
-  radius: number;
+  sizeMode: "auto" | "manual";
+  /** The circle's diameter, used when `sizeMode` is `"manual"`. */
+  size: number;
   collides: boolean;
   fixed: boolean;
   wander: number;
@@ -25,8 +26,8 @@ export const particleDefaults: ParticleSettings = {
   massMode: "set",
   mass: 1,
   density: 1,
-  radiusMode: "auto",
-  radius: 40,
+  sizeMode: "auto",
+  size: 80,
   collides: true,
   fixed: false,
   wander: 0,
@@ -41,8 +42,8 @@ export function attachOptions(settings: Partial<ParticleSettings>) {
     massMode,
     mass,
     density,
-    radiusMode,
-    radius,
+    sizeMode,
+    size,
     collides,
     fixed,
     wander,
@@ -53,7 +54,8 @@ export function attachOptions(settings: Partial<ParticleSettings>) {
   return {
     // Both are kept, but only the one the mode picks is sent.
     ...(massMode === "size" ? { density } : { mass }),
-    radius: radiusMode === "manual" ? radius : undefined,
+    // Size is a diameter; the React layer takes a radius.
+    radius: sizeMode === "manual" ? size / 2 : undefined,
     collides,
     fixed,
     wander,
@@ -102,25 +104,26 @@ export const particleControls: {
     description: "Mass grows with the layer's size.",
     hidden: (props) => props.fixed === true || props.massMode !== "size",
   },
-  radiusMode: {
+  sizeMode: {
     type: ControlType.Enum,
-    title: "Radius",
-    defaultValue: particleDefaults.radiusMode,
+    title: "Circle",
+    defaultValue: particleDefaults.sizeMode,
     options: ["auto", "manual"],
     optionTitles: ["Auto", "Manual"],
     displaySegmentedControl: true,
     description:
       "Layers collide as circles. Auto fits the layer's longer side.",
   },
-  radius: {
+  size: {
     type: ControlType.Number,
     title: "Size",
-    defaultValue: particleDefaults.radius,
-    min: 1,
-    max: 500,
+    defaultValue: particleDefaults.size,
+    min: 2,
+    max: 1000,
     step: 1,
     unit: "px",
-    hidden: (props) => props.radiusMode !== "manual",
+    description: "The circle's width, edge to edge.",
+    hidden: (props) => props.sizeMode !== "manual",
   },
   collides: {
     type: ControlType.Boolean,
