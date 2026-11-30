@@ -116,6 +116,8 @@ const unstyled: CSSProperties = {
   background: "transparent",
   color: "inherit",
   font: "inherit",
+  // A phone's browser flashes a grey box over a tapped button.
+  WebkitTapHighlightColor: "transparent",
 };
 
 /**
