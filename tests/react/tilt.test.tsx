@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useTilt } from "decaf-physics/react";
 import { act } from "react";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { element, fakeBrowser, mount } from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
@@ -106,6 +106,127 @@ test("two useTilt users see the same state after either one presses", () => {
 
   press("second");
   expect(element("#first").textContent).toBe("off");
+});
+
+test("Tilt starts Unavailable where the main pointer is a mouse or trackpad", () => {
+  browser.addTiltSensor();
+  browser.useMouse();
+  mount(<TiltButton />);
+
+  expect(element("#tilt").textContent).toBe("unavailable");
+});
+
+test("Tilt starts Unavailable where the visitor prefers reduced motion", () => {
+  browser.addTiltSensor();
+  browser.preferReducedMotion();
+  mount(<TiltButton />);
+
+  expect(element("#tilt").textContent).toBe("unavailable");
+});
+
+test("Tilt starts Unavailable where the browser has no DeviceMotionEvent, and a press does nothing", () => {
+  browser.removeTiltSensor();
+  mount(<TiltButton />);
+
+  press();
+
+  expect(element("#tilt").textContent).toBe("unavailable");
+  expect(browser.listening("devicemotion")).toBe(0);
+});
+
+test("a press that turns Tilt On with no readings within a second makes it Unavailable", () => {
+  vi.useFakeTimers();
+  browser.addTiltSensor();
+  mount(<TiltButton />);
+
+  press();
+  act(() => vi.advanceTimersByTime(900));
+  expect(element("#tilt").textContent).toBe("on");
+
+  act(() => vi.advanceTimersByTime(200));
+  expect(element("#tilt").textContent).toBe("unavailable");
+  expect(browser.listening("devicemotion")).toBe(0);
+});
+
+test("a press that turns Tilt On with readings within a second keeps it On", () => {
+  vi.useFakeTimers();
+  browser.addTiltSensor();
+  mount(<TiltButton />);
+
+  press();
+  act(() => vi.advanceTimersByTime(500));
+  browser.tilt({ x: 0, y: 0, z: 9.81 });
+  act(() => vi.advanceTimersByTime(5000));
+
+  expect(element("#tilt").textContent).toBe("on");
+  expect(browser.listening("devicemotion")).toBe(1);
+});
+
+test("turning Tilt On is remembered for the tab's session, and turning it Off forgets", () => {
+  browser.addTiltSensor();
+  mount(<TiltButton />);
+
+  press();
+  expect(browser.sessionStorage.length).toBe(1);
+  expect(browser.localStorage.length).toBe(0);
+
+  press();
+  expect(browser.sessionStorage.length).toBe(0);
+  expect(browser.localStorage.length).toBe(0);
+});
+
+/** Turns Tilt On, then reloads the tab, which keeps its session storage. */
+function turnOnAndReload() {
+  browser.addTiltSensor();
+  mount(<TiltButton />);
+  press();
+  browser = fakeBrowser({ reloading: browser });
+  browser.addTiltSensor();
+}
+
+test("after a reload with Tilt On, readings within a second turn it On again", () => {
+  turnOnAndReload();
+  vi.useFakeTimers();
+  mount(<TiltButton />);
+  expect(browser.listening("devicemotion")).toBe(1);
+
+  act(() => vi.advanceTimersByTime(500));
+  browser.tilt({ x: 0, y: 0, z: 9.81 });
+  act(() => vi.advanceTimersByTime(5000));
+
+  expect(element("#tilt").textContent).toBe("on");
+  expect(browser.sessionStorage.length).toBe(1);
+});
+
+test("after a reload with Tilt On, no readings within a second leave it Off, and a press can ask again", async () => {
+  turnOnAndReload();
+  const { requestPermission } = browser.addTiltSensor({
+    permission: "granted",
+  });
+  vi.useFakeTimers();
+  mount(<TiltButton />);
+
+  act(() => vi.advanceTimersByTime(1100));
+  expect(element("#tilt").textContent).toBe("off");
+  expect(browser.listening("devicemotion")).toBe(0);
+
+  await pressAndAnswer();
+  expect(requestPermission).toHaveBeenCalledTimes(1);
+  expect(element("#tilt").textContent).toBe("on");
+});
+
+test("a session storage that throws leaves Tilt Off after a reload, and a press still turns it On", () => {
+  turnOnAndReload();
+  browser.breakSessionStorage();
+  mount(<TiltButton />);
+
+  expect(element("#tilt").textContent).toBe("off");
+  expect(browser.listening("devicemotion")).toBe(0);
+
+  press();
+  expect(element("#tilt").textContent).toBe("on");
+  press();
+  expect(element("#tilt").textContent).toBe("off");
 });
 
 test("each page starts with a fresh store, Off and not listening", () => {
