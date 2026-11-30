@@ -1,9 +1,10 @@
 # decaf-physics for Framer
 
-Framer code components that make layers on a Framer site float, collide, get thrown about and spring back, with no code. There are three:
+Framer code components that make layers on a Framer site float, collide, get thrown about and spring back, with no code. There are four:
 
 - **World**: the place where physics happens. You connect one frame to it, the Stage, and the layers inside the Stage start to move.
 - **Particle**: gives one layer settings of its own, such as being heavier, springing back or being draggable.
+- **Emitter**: makes its own particles, plain circles in a range of sizes and a set of colours, all at once or one after another.
 - **Force**: pulls layers towards wherever it is, or pushes them away.
 
 ## Licence
@@ -16,12 +17,12 @@ The generated shared file (`DecafPhysics.tsx`) bundles the MIT-licensed decaf-ph
 
 ### Adding the components
 
-The components come as five code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
+The components come as six code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
 
 - `DecafPhysics.tsx` and `DecafShared.tsx`: shared code the components need. They are not components themselves.
-- `World.tsx`, `Particle.tsx` and `Force.tsx`: the three components.
+- `World.tsx`, `Particle.tsx`, `Emitter.tsx` and `Force.tsx`: the four components.
 
-Once all five are in, World, Particle and Force appear with your other code components, ready to drag onto the canvas.
+Once all six are in, World, Particle, Emitter and Force appear with your other code components, ready to drag onto the canvas.
 
 ### Making a World
 
@@ -66,6 +67,20 @@ A layer inside a Particle keeps the Particle's settings and is never moved a sec
 
 To move only the layers you choose, and keep headings and backgrounds in the Stage as still scenery, turn **Adopt Layers** off on the World. Then only layers in a Particle move.
 
+### Making particles with an Emitter
+
+An **Emitter** makes its own particles, so you need not draw each one: confetti, bubbles, a field of dots. Each is a plain circle, in a random **Size** between Min Size and Max Size (its width, edge to edge) and one of your **Colors**. Remove every colour and they are grey.
+
+- Put an Emitter inside a World's Stage, beside other layers. Its box sets only where the particles start: they then spread out to the World's edges.
+- Or connect an Emitter to a World as its Stage. It fills the World, so Centred and Random mean the whole World.
+- Or place it anywhere and type a World's Name into its **World** control.
+
+The particles take their settings from the Emitter's own controls, never from the World's Layers controls, so an Emitter behaves the same wherever you put it. They bump into adopted layers, Particles and other Emitters' particles in the same World, and Forces and the pointer act on them.
+
+Like any layer, an Emitter's box catches clicks, even where it has no particles, so a button or link under it cannot be clicked. To let clicks through to the layers below, set the Emitter's **Pointer Events** to None. Draggable particles can still be picked up.
+
+The arrangement comes from the **Seed**: the canvas, preview and the published site all start from the same one. Change the Seed to reroll it. On the canvas every particle shows where it starts, even with Mount set to Over time, and nothing moves. With Start Centred they sit in one stack, smallest on top, and spread out as soon as the World runs.
+
 ### Adding a Force
 
 A Force pulls the World's layers towards its centre, or pushes them away. On the published site it is invisible, unless you connect a layer to its **Layer** control, such as an icon or a glow. The layer is drawn at its own size, centred on the Force, and is never clipped, even when it is bigger than the Force. Set the Force's width and height to Fit to make it the layer's size. The pull stays at the centre of the Force's own box, however big the layer is. The layer you connect is a source layer, as a Stage is: keep it on the canvas outside your page's breakpoints, so it is not also shown on the page as an ordinary layer.
@@ -84,7 +99,8 @@ The World has an **On Settle** event and a Particle an **On Collide** event, for
 
 ### Good to know
 
-- Visitors who have asked their device to reduce motion see every layer in its place, and nothing moves.
+- Visitors who have asked their device to reduce motion see every layer in its place, and nothing moves. An Emitter shows all its particles where they start.
+- A World works best with up to 100 to 200 moving layers. An Emitter of 200 in a World with other layers goes past that, and may be slow on older phones.
 - When the World is scrolled out of view or the browser tab is hidden, it stops working, so it costs nothing. When everything has stopped moving it settles and stops too, and wakes again when the pointer moves, a layer is dragged or a Force's layer moves.
 - When the World changes size at a breakpoint, layers shift with their new positions rather than jumping back, and text that rewraps gets a new circle.
 - Your layers' own links, hover effects and animations keep working while they move.
@@ -131,6 +147,27 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 | **Draggable**            | Visitors can pick it up and throw it, and it pushes others out of the way. A link inside still works when tapped, but not after a drag. On a phone, a swipe that starts on it drags it rather than scrolling. Off by default. |
 | **World**                | Only needed when the Particle is outside a World: the World's Name.                                                                                                                                                           |
 | **On Collide**           | An event that fires when it bumps into another layer: once per bump, not continuously while they touch.                                                                                                                       |
+
+### Emitter
+
+| Control                                                           | What it does                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Count**                                                         | How many particles it makes, from 1 to 200. 30 by default.                                                                                                                                                                                      |
+| **Min Size**                                                      | The smallest particle's width, edge to edge, in pixels, from 1 to 200. 10 by default.                                                                                                                                                           |
+| **Max Size**                                                      | The largest particle's width. Sizes are picked evenly between the two. 40 by default.                                                                                                                                                           |
+| **Colors**                                                        | Each particle is one of these, at random. Three by default, chosen to show on light and dark backgrounds. With none, particles are grey.                                                                                                        |
+| **Seed**                                                          | The arrangement of sizes, colours and places. It stays the same while you change other controls; change it for a new one. 1 by default.                                                                                                         |
+| **Start**                                                         | Centred (the default) starts every particle at the Emitter's centre, and they burst outwards as they ease apart. Random scatters them, each wholly inside the Emitter. They start still.                                                        |
+| **Mount**                                                         | All at once (the default), or Over time: added one after another, evenly, across Duration.                                                                                                                                                      |
+| **Duration**                                                      | How long adding them takes, from 0.1 to 30 seconds: 3 by default. Only time the World is running counts: with Start in View it waits, and it pauses off screen. The World keeps running until the last is added. Shown when Mount is Over time. |
+| **Mass** (Set / By size)                                          | By size (the default) makes bigger particles heavier, from a Density, so they push smaller ones aside. Set gives every particle the same mass. Hidden when Fixed is on.                                                                         |
+| **Mass** (number)                                                 | Every particle's mass: 1 by default. Shown when Mass is Set.                                                                                                                                                                                    |
+| **Density**                                                       | How heavy each particle is for its size: 1 by default, as for a Particle. Shown when Mass is By size.                                                                                                                                           |
+| **Collides**, **Fixed**, **Wander**, **Stiffness**, **Draggable** | As for a Particle, for every particle it makes.                                                                                                                                                                                                 |
+| **Tether**                                                        | Springs each particle back to where it started. Started Centred, they gather into a clump that wobbles when pushed. Off by default.                                                                                                             |
+| **World**                                                         | Only needed when the Emitter is outside a World: the World's Name.                                                                                                                                                                              |
+
+Insert it at 300 × 300; it can be any fixed size, or Fill.
 
 ### Force
 

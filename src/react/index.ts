@@ -2,6 +2,13 @@ export { World } from "./World.js";
 export type { WorldProps } from "./World.js";
 export { Particle } from "./Particle.js";
 export type { ParticleProps } from "./Particle.js";
+export { Emitter } from "./Emitter.js";
+export type {
+  EmitterMount,
+  EmitterOptions,
+  EmitterProps,
+  EmitterStart,
+} from "./Emitter.js";
 export { Attractor } from "./Attractor.js";
 export type { AttractorProps } from "./Attractor.js";
 export { attachAttractor } from "./attach-attractor.js";

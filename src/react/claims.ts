@@ -43,11 +43,13 @@ export type AdoptingClaim = {
 
 // The attributes are only an index, so a claim inside an element can be found
 // with a selector. An element has the particle attribute while it holds a
-// particle claim or a live adopting claim, and the Attractor attribute while
-// it holds an Attractor's claim.
+// particle claim or a live adopting claim, the Attractor attribute while it
+// holds an Attractor's claim, and the Emitter attribute while it holds an
+// Emitter's claim.
 const PARTICLE_ATTRIBUTE = "data-decaf-particle";
 const ATTRACTOR_ATTRIBUTE = "data-decaf-attractor";
-const ANY_CLAIM = `[${PARTICLE_ATTRIBUTE}], [${ATTRACTOR_ATTRIBUTE}]`;
+const EMITTER_ATTRIBUTE = "data-decaf-emitter";
+const ANY_CLAIM = `[${PARTICLE_ATTRIBUTE}], [${ATTRACTOR_ATTRIBUTE}], [${EMITTER_ATTRIBUTE}]`;
 const PARTICLE_CLAIM = `[${PARTICLE_ATTRIBUTE}]`;
 
 type Adopting = {
@@ -64,6 +66,7 @@ type Adopting = {
 type ClaimsOn = {
   particle: number;
   attractor: number;
+  emitter: number;
   /** In the order they were made: only the first can be live. */
   adopting: Adopting[];
 };
@@ -74,7 +77,7 @@ const claimsOnElements = new WeakMap<Element, ClaimsOn>();
 function claimsOn(element: Element): ClaimsOn {
   let claims = claimsOnElements.get(element);
   if (!claims) {
-    claims = { particle: 0, attractor: 0, adopting: [] };
+    claims = { particle: 0, attractor: 0, emitter: 0, adopting: [] };
     claimsOnElements.set(element, claims);
   }
   return claims;
@@ -110,6 +113,15 @@ export function claimToMove(element: HTMLElement): ParticleClaim {
  */
 export function claimToPull(element: Element): { release(): void } {
   return { release: strongClaim(element, "attractor") };
+}
+
+/**
+ * Makes an Emitter's strong claim on `element`, which only says particles are
+ * made there: nothing on or around it is adopted, even before any are made.
+ * An adopting claim it lets go is let go within this call.
+ */
+export function claimToEmit(element: Element): { release(): void } {
+  return { release: strongClaim(element, "emitter") };
 }
 
 /**
@@ -164,7 +176,7 @@ export function claimToAdopt(
 // Makes a strong claim of `kind`, returning what gives it up.
 function strongClaim(
   element: Element,
-  kind: "particle" | "attractor",
+  kind: "particle" | "attractor" | "emitter",
 ): () => void {
   const claims = claimsOn(element);
   claims[kind] += 1;
@@ -191,6 +203,7 @@ function setAttributes(element: Element, claims: ClaimsOn) {
   const moved = claims.particle > 0 || claims.adopting.some((a) => a.live);
   element.toggleAttribute(PARTICLE_ATTRIBUTE, moved);
   element.toggleAttribute(ATTRACTOR_ATTRIBUTE, claims.attractor > 0);
+  element.toggleAttribute(EMITTER_ATTRIBUTE, claims.emitter > 0);
 }
 
 // Elements whose claims changed, to look at in turn, with all their ancestors.
@@ -227,6 +240,7 @@ function decide(element: Element) {
   const free =
     claims.particle === 0 &&
     claims.attractor === 0 &&
+    claims.emitter === 0 &&
     element.querySelector(ANY_CLAIM) === null;
   if (first.live && !free) letGo(element, claims, first);
   else if (!first.live && free) goLive(element, claims, first);

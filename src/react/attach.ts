@@ -20,7 +20,7 @@ const MASS_POWER = 2;
  * A particle's mass is given directly, or comes from a Density and the size
  * of its collision circle (ADR 0008); not both. Neither is mass 1.
  */
-type MassOptions =
+export type MassOptions =
   | {
       /** Defaults to 1. */
       mass?: number;

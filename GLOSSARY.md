@@ -91,7 +91,7 @@ The link that makes one DOM element a particle: the element is measured, a parti
 _Avoid_: Binding, registration
 
 **Claim**:
-What an attachment, an attractor or Adoption holds on its element while it lasts. A particle's claim is what lets it move the element; an attractor's claim only says the element pulls. Both are strong claims: they never give way. An element may hold several claims, and a child with a strong claim or a live adopting claim on or inside it is not free for adoption.
+What an attachment, an attractor, an Emitter or Adoption holds on its element while it lasts. A particle's claim is what lets it move the element; an attractor's claim only says the element pulls; an Emitter's claim only says particles are made there. All three are strong claims: they never give way. An element may hold several claims, and a child with a strong claim or a live adopting claim on or inside it is not free for adoption.
 _Avoid_: Mark, lock, hold (reserved for dragging)
 
 **Adopting claim**:
