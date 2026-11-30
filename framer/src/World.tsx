@@ -36,6 +36,10 @@ type Props = {
   gravity: number;
   /** Which way gravity pulls, in degrees clockwise from up. */
   direction: number;
+  /** Whether gravity comes from the phone's lean while Tilt is on. */
+  tilt: "ignore" | "follow";
+  /** Gravity when the phone stands upright, in px/s², while following Tilt. */
+  tiltStrength: number;
   edges: "none" | "bounce" | "wrap";
   collisions: boolean;
   pointer: "none" | "attract" | "repel";
@@ -54,6 +58,8 @@ const defaults = {
   drag: 1,
   gravity: 0,
   direction: 180,
+  tilt: "ignore",
+  tiltStrength: 1000,
   edges: "bounce",
   collisions: true,
   pointer: "none",
@@ -81,6 +87,8 @@ export default function World({
   drag = defaults.drag,
   gravity = defaults.gravity,
   direction = defaults.direction,
+  tilt = defaults.tilt,
+  tiltStrength = defaults.tiltStrength,
   edges = defaults.edges,
   collisions = defaults.collisions,
   pointer = defaults.pointer,
@@ -143,6 +151,7 @@ export default function World({
         x: round(Math.sin(angle) * gravity),
         y: round(-Math.cos(angle) * gravity),
       }}
+      tilt={tilt === "follow" ? tiltStrength : undefined}
       edges={edges}
       collisions={collisions}
       pointer={pointer}
@@ -274,6 +283,26 @@ addPropertyControls<Partial<Props>>(World, {
     unit: "°",
     description: "180° is down.",
     hidden: (props) => !props.gravity,
+  },
+  tilt: {
+    type: ControlType.Enum,
+    title: "Tilt",
+    defaultValue: defaults.tilt,
+    options: ["ignore", "follow"],
+    optionTitles: ["Ignore", "Follow"],
+    displaySegmentedControl: true,
+    description:
+      "Follow: while Tilt is on, the phone's lean sets gravity. Gravity applies while Tilt is off.",
+  },
+  tiltStrength: {
+    type: ControlType.Number,
+    title: "Tilt Strength",
+    defaultValue: defaults.tiltStrength,
+    min: 0,
+    max: 5000,
+    step: 50,
+    description: "Gravity when the phone stands upright.",
+    hidden: (props) => props.tilt !== "follow",
   },
   edges: {
     type: ControlType.Enum,

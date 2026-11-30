@@ -13,7 +13,8 @@
     "noEmit": true,
     "paths": {
       "decaf-physics": ["./src/core/index.ts"],
-      "decaf-physics/react": ["./src/react/index.ts"]
+      "decaf-physics/react": ["./src/react/index.ts"],
+      "decaf-physics/internal/tilt": ["./src/react/tilt.ts"]
     }
   },
   "include": ["src", "tests", "demo", "framer", "vitest.config.ts"],
