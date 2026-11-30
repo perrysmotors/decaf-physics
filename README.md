@@ -5,7 +5,7 @@ A small 2D particle physics engine, and React bindings that let ordinary DOM ele
 It has two parts, each a separate entry point:
 
 - `decaf-physics`: the engine. Plain functions and plain objects of numbers, no dependencies, nothing that reads a clock or the DOM. You advance a World one Step at a time, so the same inputs always give the same results.
-- `decaf-physics/react`: a `World` element, `Particle` and `Attractor` components, and plain functions for attaching elements yourself. React renders each element once; one animation loop per World then moves the elements directly, with no re-renders.
+- `decaf-physics/react`: a `World` element, `Particle`, `Emitter` and `Attractor` components, and plain functions for attaching elements yourself. React renders each element once; one animation loop per World then moves the elements directly, with no re-renders.
 
 It is meant for tens to a couple of hundred elements per World. It is not a rigid-body engine: every particle is a circle, and there is no rotation or friction.
 
@@ -119,6 +119,26 @@ Makes its content a particle in the World it sits inside. It renders a wrapper `
 
 Changing an option updates the existing particle in place.
 
+### `<Emitter>`
+
+Makes its own particles: `count` plain circles, each a random Size (its width, edge to edge) between `minSize` and `maxSize` and one of `colors`. It joins the World it sits inside, or the one named by `world`, as a `<Particle>` does. Its box sets only where the particles start; from then on they move as any particle does, out to the World's edges. A World adopting its children never adopts an Emitter, a child holding one, or the circles it makes. Each circle is `aria-hidden`, and lets clicks through unless `draggable` is on. It renders a `div`, positioned so the circles can be placed inside it, and accepts every `div` prop but `children`, plus:
+
+| Prop       | Type                   | Default    | What it does                                                                                                                                                                                                                   |
+| ---------- | ---------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `count`    | `number`               | `30`       | How many particles to make. They are only ever added: none is removed, and nothing repeats.                                                                                                                                    |
+| `minSize`  | `number`               | `10`       | The smallest Size, in px. Sizes are picked evenly between the two.                                                                                                                                                             |
+| `maxSize`  | `number`               | `40`       | The largest Size, in px.                                                                                                                                                                                                       |
+| `colors`   | `string[]`             | `[]`       | Each particle is one of these, picked evenly. None gives a neutral grey.                                                                                                                                                       |
+| `seed`     | `number`               | `1`        | Starts the Emitter's random choices. The same seed gives the same Sizes, colours and places, on the server and in every browser; another gives a new arrangement. They never draw on the World's own random numbers.           |
+| `start`    | `"center" \| "random"` | `"center"` | Where particles start: all at the box's centre, spreading out from there as they ease apart, or anywhere that keeps the whole circle inside the box, centred on any side it is too big for. They start still, and may overlap. |
+| `mount`    | `"all" \| "overTime"`  | `"all"`    | Whether particles all appear at once, or are added one after another, evenly across `duration`: the first at once, the last at the end. In a still World they all appear at once.                                              |
+| `duration` | `number`               | `3`        | How long adding them over time takes, in seconds. Only the time the World runs counts: it waits for `startInView`, and pauses off screen and in a hidden tab. The World does not settle until the last has been added.         |
+| `world`    | `string`               | none       | The name of a World to join, used only when the Emitter is not inside a World element.                                                                                                                                         |
+
+It also takes the particle options of a `<Particle>`, given to every particle it makes: `mass` or `density`, `collides`, `fixed`, `wander`, `tether` and `draggable`. It takes no `radius`: each particle's radius is half its Size. A tethered particle springs back to where it started, so tethered particles started at the centre gather into a clump.
+
+Its box is read when it mounts. Changing the seed, count or Sizes makes the particles that changed afresh; changing a particle option updates them in place. While the World is still it reads its box again whenever it resizes.
+
 ### `<Attractor>`
 
 A `div` whose current position on screen pulls the particles of its World towards it, or pushes them away. Its element is measured every frame, so a CSS animation, layout or anything else that moves it moves the pull, and its moving wakes a settled World. It does not move itself and is not a particle; adoption skips it, and any child that holds it. It accepts every `div` prop, plus:
@@ -226,7 +246,7 @@ The engine World running for a World element, any element inside one, or a World
 
 ### Types
 
-`WorldProps`, `ParticleProps`, `AttractorProps`, `AttractorOptions`, `AttachOptions`, `Attachment`, `Adoption`, `Edges` (`"none" | "bounce" | "wrap"`) and `PointerMode` (`"none" | "attract" | "repel"`).
+`WorldProps`, `ParticleProps`, `EmitterProps`, `EmitterOptions`, `EmitterStart` (`"center" | "random"`), `EmitterMount` (`"all" | "overTime"`), `AttractorProps`, `AttractorOptions`, `AttachOptions`, `Attachment`, `Adoption`, `Edges` (`"none" | "bounce" | "wrap"`) and `PointerMode` (`"none" | "attract" | "repel"`).
 
 ## API: `decaf-physics`
 
@@ -278,6 +298,7 @@ requestAnimationFrame(frame);
 ### World and particles
 
 - **`createWorld(options?)`** returns a `World`: `{ particles, forces, constraints, drag, random }`. Options: `drag` (per second, default `0`) and `seed` (default `1`). `random()` is the World's seeded generator; anything random, such as wander, draws from it, so the same seed always plays out the same way.
+- **`seededRandom(seed)`** returns a function giving the next random number from 0 up to, but not including, 1, the same sequence for the same seed. It is what a World's `random` is made with.
 - **`createParticle(options?)`** returns a `Particle` that is not moving. Options: `x`, `y` (default `0`), `mass` (default `1`), `radius` (default `0`), `fixed` (default `false`), `collides` (default `true`). It does not add the particle to a World: push it onto `world.particles`. Remove it by splicing it out; collisions pick up the change on the next Step.
 - **`Particle`** is a plain object of numbers you can read and change: `x`, `y` (position), `px`, `py` (position at the previous Step), `fx`, `fy` (force accumulated this Step), `mass`, `radius`, `fixed`, `collides`. There is no velocity: integration is Verlet, so how far a particle moved last Step is its velocity. To move a particle without giving it speed, change both its position and its previous position.
 - **`step(world, dt)`** advances the World by `dt` seconds: Forces, then movement (with drag), then Constraints. A fixed particle is never moved by a Step.
@@ -313,7 +334,7 @@ A Force or Constraint is `(world: World, dt: number) => void`, called once per S
 ## Limits
 
 - Every particle is a circle. There is no rotation, no rectangle or polygon collision, and no friction or restitution model.
-- It draws by moving DOM elements, for tens to a couple of hundred particles per World. There is no canvas or WebGL rendering, and it is not built for thousands of particles. Collision checks every pair.
+- It draws by moving DOM elements, for tens to a couple of hundred particles per World. An Emitter of 200 beside other particles goes past that. There is no canvas or WebGL rendering, and it is not built for thousands of particles. Collision checks every pair.
 - Springs between two elements are not exposed as components; use `getWorld`, `spring` and `addForce`.
 - Collisions are not checked across the wrap seam.
 - Reduced motion cannot be overridden.
