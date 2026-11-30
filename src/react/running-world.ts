@@ -21,6 +21,7 @@ import { sizeOf } from "./measure.js";
 import { startPointer, type PointerSettings } from "./pointer.js";
 import { checkUnlisted, listWorld } from "./registry.js";
 import { removeFrom } from "./remove-from.js";
+import { tiltGravity, tiltState, watchTilt } from "./tilt.js";
 import { watchSettling, type WorldEvents } from "./settling.js";
 
 /** What happens at the World's bounds: nothing, bounce or wrap. */
@@ -36,7 +37,17 @@ export type WorldSettings = {
   name?: string;
   /** The built-in pointer force. Defaults to none. */
   pointer?: PointerSettings;
+  /**
+   * Follows Tilt while it is On, with this gravity in px/s² when the phone
+   * stands upright, in place of `gravity`. Defaults to not following.
+   */
+  tilt?: number;
 };
+
+/** How long Tilt gravity takes to follow a reading most of the way, in seconds. */
+const TILT_SMOOTHING = 0.1;
+/** The share of Tilt strength that Tilt gravity must change by to wake a settled World. */
+const TILT_WAKE = 0.02;
 
 const NO_POINTER: PointerSettings = { mode: "none", strength: 0, reach: 0 };
 
@@ -133,8 +144,10 @@ export function startWorld(
   const attachments = new Set<MovedElement>();
 
   // Forces and Constraints read `settings` and `bounds` on every Step, so a
-  // change takes effect without replacing any of them.
-  engine.forces.push(gravity(settings.gravity));
+  // change takes effect without replacing any of them. Gravity is the
+  // World's own, or Tilt gravity while following Tilt.
+  const pull = { ...settings.gravity };
+  engine.forces.push(gravity(pull));
   const reportCollision = (a: Particle, b: Particle) => {
     for (const attached of attachments) {
       if (attached.particle === a || attached.particle === b) {
@@ -190,7 +203,31 @@ export function startWorld(
     frameCallbacks.add(callback);
     return () => frameCallbacks.delete(callback);
   }
+  /** Tilt gravity in px/s², or undefined while the World uses its own. */
+  function tiltTarget(): { x: number; y: number } | undefined {
+    const share = settings.tilt === undefined ? undefined : tiltGravity();
+    if (!share) return undefined;
+    return { x: share.x * settings.tilt!, y: share.y * settings.tilt! };
+  }
+  // Whether `pull` is Tilt gravity, so it is smoothed rather than set.
+  let tilting = false;
+  function applyGravity(elapsed: number) {
+    const target = tiltTarget();
+    if (!target) {
+      tilting = false;
+      pull.x = settings.gravity.x;
+      pull.y = settings.gravity.y;
+      return;
+    }
+    // Switching to Tilt gravity takes it at once; after that it is smoothed.
+    const follow = tilting ? 1 - Math.exp(-elapsed / TILT_SMOOTHING) : 1;
+    tilting = true;
+    pull.x += (target.x - pull.x) * follow;
+    pull.y += (target.y - pull.y) * follow;
+  }
+
   function frame(elapsed: number) {
+    applyGravity(elapsed);
     for (const callback of frameCallbacks) callback(elapsed);
     const fraction = advance(timestep, elapsed, (dt) => step(engine, dt));
     const keepTo = settings.edges === "bounce" ? bounds : undefined;
@@ -208,6 +245,23 @@ export function startWorld(
   const pointer = still
     ? undefined
     : startPointer(element, engine, everyFrame, settling.wake);
+  // Tilt turning On or Off swaps the World's gravity, which wakes it however
+  // close the two are. While Tilt stays On, only a reading that moves Tilt
+  // gravity well away from what the World is using wakes it, so a phone on a
+  // table lets it settle.
+  let tiltOn = tiltState() === "on";
+  const stopTilt = still
+    ? undefined
+    : watchTilt(() => {
+        const wasOn = tiltOn;
+        tiltOn = tiltState() === "on";
+        if (settings.tilt === undefined) return;
+        if (tiltOn !== wasOn) return running.wake();
+        const target = tiltTarget();
+        if (!target) return;
+        const moved = Math.hypot(target.x - pull.x, target.y - pull.y);
+        if (!tilting || moved > TILT_WAKE * settings.tilt) running.wake();
+      });
 
   const running: RunningWorld = {
     engine,
@@ -234,6 +288,8 @@ export function startWorld(
       settings.gravity.y = next.gravity.y;
       settings.edges = next.edges;
       settings.collisions = next.collisions;
+      settings.tilt = next.tilt;
+      applyGravity(0);
       pointer?.update(next.pointer ?? NO_POINTER);
       listing.rename(next.name);
       settling.wake();
@@ -263,6 +319,7 @@ export function startWorld(
       listing.close();
       loop?.stop();
       pointer?.stop();
+      stopTilt?.();
       resizes.disconnect();
     },
   };

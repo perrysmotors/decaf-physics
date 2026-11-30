@@ -16,6 +16,13 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   drag?: number;
   /** In px/s², y pointing down. Defaults to none. */
   gravity?: { x: number; y: number };
+  /**
+   * Follows Tilt: while Tilt is On, gravity comes from the phone's lean, with
+   * this strength in px/s² when it stands upright and none when it lies
+   * flat. `gravity` applies while Tilt is Off, and before its first reading.
+   * Turn Tilt on with `useTilt`. Defaults to not following.
+   */
+  tilt?: number;
   /** What happens at the World element's bounds. Defaults to bounce. */
   edges?: Edges;
   /** Whether particles collide with each other. Defaults to true. */
@@ -60,6 +67,7 @@ const NO_GRAVITY = { x: 0, y: 0 };
 export function World({
   drag = 1,
   gravity = NO_GRAVITY,
+  tilt,
   edges = "bounce",
   collisions = true,
   name,
@@ -79,6 +87,7 @@ export function World({
   const settings: WorldSettings = {
     drag,
     gravity,
+    tilt,
     edges,
     collisions,
     name,
@@ -119,6 +128,7 @@ export function World({
     drag,
     gravity.x,
     gravity.y,
+    tilt,
     edges,
     collisions,
     name,

@@ -7,6 +7,7 @@ import { Attraction } from "./Attraction.js";
 import { PointerRepel } from "./PointerRepel.js";
 import { Orbit } from "./Orbit.js";
 import { Emitting } from "./Emitting.js";
+import { Tilting } from "./Tilting.js";
 
 export type Scene = {
   /** Used in the address, as `#id`. */
@@ -75,5 +76,12 @@ export const scenes: Scene[] = [
     about:
       "An Emitter fills the World with 60 circles of random sizes and colours from a seed. Reroll for a new arrangement, start them in a burst from the centre, add them over three seconds, or tether them where they started. The pointer pushes them about.",
     Scene: Emitting,
+  },
+  {
+    id: "tilting",
+    title: "Tilting",
+    about:
+      "On a phone, turn Tilt on and lean the phone: the particles slide towards the low side, harder the further it leans, and lie still when it lies flat. They float until Tilt is on.",
+    Scene: Tilting,
   },
 ];

@@ -82,23 +82,24 @@ Units throughout are CSS pixels and seconds. Positions are measured from the Wor
 
 A `div` whose box is the World's bounds. Particles and Attractors anywhere inside it take part. It accepts every `div` prop except `ref`, plus:
 
-| Prop              | Type                             | Default    | What it does                                                                                                                                                                                                                                              |
-| ----------------- | -------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `drag`            | `number`                         | `1`        | How quickly particles slow down, per second. Zero is none; at 1 a coasting particle loses about two thirds of its speed each second.                                                                                                                      |
-| `gravity`         | `{ x: number; y: number }`       | none       | Acceleration in px/s². `{ x: 0, y: 1000 }` falls down.                                                                                                                                                                                                    |
-| `edges`           | `"none" \| "bounce" \| "wrap"`   | `"bounce"` | What happens at the World element's bounds. Bounce keeps particles inside; wrap brings a particle that has fully left back in on the opposite side.                                                                                                       |
-| `collisions`      | `boolean`                        | `true`     | Whether particles collide with each other.                                                                                                                                                                                                                |
-| `pointer`         | `"none" \| "attract" \| "repel"` | `"none"`   | A force that follows the mouse anywhere in the viewport, including over elements above the World, or a finger while it is down. It never blocks scrolling.                                                                                                |
-| `pointerStrength` | `number`                         | `2000`     | The pointer's pull or push at its centre, in px/s².                                                                                                                                                                                                       |
-| `pointerReach`    | `number`                         | `150`      | How far the pointer reaches, in px.                                                                                                                                                                                                                       |
-| `name`            | `string`                         | none       | Registers the World under a name, so a `Particle` or `Attractor` rendered outside the World element can join it.                                                                                                                                          |
-| `startInView`     | `boolean`                        | `false`    | Holds every particle at its Home until the World is first well in view (half of it, or half the screen if it is taller), so its opening motion is seen. Read when the World starts.                                                                       |
-| `still`           | `boolean`                        | `false`    | Runs no simulation: elements stay in their layout positions and cannot be dragged, but are still measured, so `getWorld` reports each particle at its Home with its radius (useful for drawing guides in an editor). Changing it starts the World afresh. |
-| `adopt`           | `boolean \| AttachOptions`       | `false`    | Makes each direct child a particle, with these options (or the defaults when `true`). See `adoptChildren`.                                                                                                                                                |
-| `onSettle`        | `() => void`                     | none       | Called when the World settles and its loop goes to sleep.                                                                                                                                                                                                 |
-| `onWake`          | `() => void`                     | none       | Called when input wakes a settled World.                                                                                                                                                                                                                  |
+| Prop              | Type                             | Default    | What it does                                                                                                                                                                                                                                                            |
+| ----------------- | -------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drag`            | `number`                         | `1`        | How quickly particles slow down, per second. Zero is none; at 1 a coasting particle loses about two thirds of its speed each second.                                                                                                                                    |
+| `gravity`         | `{ x: number; y: number }`       | none       | Acceleration in px/s². `{ x: 0, y: 1000 }` falls down.                                                                                                                                                                                                                  |
+| `tilt`            | `number`                         | none       | Follows Tilt: while Tilt is on, gravity comes from the phone's lean instead, with this strength in px/s² when it stands upright and none when it lies flat, pulling towards the floor. `gravity` applies while Tilt is off and before its first reading. See `useTilt`. |
+| `edges`           | `"none" \| "bounce" \| "wrap"`   | `"bounce"` | What happens at the World element's bounds. Bounce keeps particles inside; wrap brings a particle that has fully left back in on the opposite side.                                                                                                                     |
+| `collisions`      | `boolean`                        | `true`     | Whether particles collide with each other.                                                                                                                                                                                                                              |
+| `pointer`         | `"none" \| "attract" \| "repel"` | `"none"`   | A force that follows the mouse anywhere in the viewport, including over elements above the World, or a finger while it is down. It never blocks scrolling.                                                                                                              |
+| `pointerStrength` | `number`                         | `2000`     | The pointer's pull or push at its centre, in px/s².                                                                                                                                                                                                                     |
+| `pointerReach`    | `number`                         | `150`      | How far the pointer reaches, in px.                                                                                                                                                                                                                                     |
+| `name`            | `string`                         | none       | Registers the World under a name, so a `Particle` or `Attractor` rendered outside the World element can join it.                                                                                                                                                        |
+| `startInView`     | `boolean`                        | `false`    | Holds every particle at its Home until the World is first well in view (half of it, or half the screen if it is taller), so its opening motion is seen. Read when the World starts.                                                                                     |
+| `still`           | `boolean`                        | `false`    | Runs no simulation: elements stay in their layout positions and cannot be dragged, but are still measured, so `getWorld` reports each particle at its Home with its radius (useful for drawing guides in an editor). Changing it starts the World afresh.               |
+| `adopt`           | `boolean \| AttachOptions`       | `false`    | Makes each direct child a particle, with these options (or the defaults when `true`). See `adoptChildren`.                                                                                                                                                              |
+| `onSettle`        | `() => void`                     | none       | Called when the World settles and its loop goes to sleep.                                                                                                                                                                                                               |
+| `onWake`          | `() => void`                     | none       | Called when input wakes a settled World.                                                                                                                                                                                                                                |
 
-Changing `drag`, `gravity`, `edges`, `collisions`, `name` or any pointer prop updates the running World in place; nothing is rebuilt. Changing `adopt`'s options updates every adopted particle in place, where it is; only turning `adopt` off and on adopts the children afresh.
+Changing `drag`, `gravity`, `tilt`, `edges`, `collisions`, `name` or any pointer prop updates the running World in place; nothing is rebuilt. Changing `adopt`'s options updates every adopted particle in place, where it is; only turning `adopt` off and on adopts the children afresh.
 
 ### `<Particle>`
 
@@ -244,9 +245,17 @@ function getWorld(elementOrName: Element | string): World | undefined;
 
 The engine World running for a World element, any element inside one, or a World name, or `undefined` if none is running. Use it to read the World's `particles`, as for building a spring between them, and for rare direct use of the engine. To add a Force, use `addForce`: a Force pushed onto `forces` directly does nothing on a settled World until something wakes it, and is lost when the World starts again with a new engine World. Call it from an effect or event handler, never during render.
 
+### `useTilt()`
+
+```ts
+function useTilt(): { state: "off" | "on" | "unavailable"; toggle: () => void };
+```
+
+Tilt is on or off for the whole page, by the visitor's choice, and shared by every `useTilt` user and every World with `tilt`. `toggle` turns it on from Off, asking the visitor for permission where the browser needs it (as iOS does), and off from On. Call it from a click handler, since permission can only be asked for there. Permission denied makes Tilt unavailable, and `toggle` then does nothing. Readings never re-render a component: Worlds read them in their loops. There is no button component: build one from `useTilt`.
+
 ### Types
 
-`WorldProps`, `ParticleProps`, `EmitterProps`, `EmitterOptions`, `EmitterStart` (`"center" | "random"`), `EmitterMount` (`"all" | "overTime"`), `AttractorProps`, `AttractorOptions`, `AttachOptions`, `Attachment`, `Adoption`, `Edges` (`"none" | "bounce" | "wrap"`) and `PointerMode` (`"none" | "attract" | "repel"`).
+`TiltState` (`"off" | "on" | "unavailable"`), `WorldProps`, `ParticleProps`, `EmitterProps`, `EmitterOptions`, `EmitterStart` (`"center" | "random"`), `EmitterMount` (`"all" | "overTime"`), `AttractorProps`, `AttractorOptions`, `AttachOptions`, `Attachment`, `Adoption`, `Edges` (`"none" | "bounce" | "wrap"`) and `PointerMode` (`"none" | "attract" | "repel"`).
 
 ## API: `decaf-physics`
 
@@ -338,7 +347,6 @@ A Force or Constraint is `(world: World, dt: number) => void`, called once per S
 - Springs between two elements are not exposed as components; use `getWorld`, `spring` and `addForce`.
 - Collisions are not checked across the wrap seam.
 - Reduced motion cannot be overridden.
-- No device-tilt gravity.
 
 ## Development
 

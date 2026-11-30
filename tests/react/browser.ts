@@ -1,14 +1,17 @@
 // Stand-ins for the parts of a browser jsdom does not provide or cannot
-// measure: animation frames, resize and intersection observers, layout boxes
-// and the reduced-motion preference. Each test calls `fakeBrowser()` and gets
-// handles to drive them and to see what was left running. Each call starts a
-// fresh page, with its clock at zero, so a test can compare runs on two
+// measure: animation frames, resize and intersection observers, layout boxes,
+// the reduced-motion preference, and a phone's Tilt readings and screen
+// rotation. Each test calls `fakeBrowser()` and gets handles to drive them
+// and to see what was left running. Each call starts a fresh page, with its
+// clock at zero and a fresh Tilt store, so a test can compare runs on two
 // pages by calling it once for each. Below it are the
 // helpers every test uses to render and to run frames.
 
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, vi } from "vitest";
+// Internal, never exported from the package: the store lasts the whole page.
+import { resetTilt } from "../../src/react/tilt.js";
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -283,6 +286,52 @@ export function fakeBrowser() {
     );
   }
 
+  /**
+   * Gives the page a `DeviceMotionEvent`, the browser's source of Tilt
+   * readings. With `permission`, it has a `requestPermission` that answers
+   * so, as iOS does once the visitor has chosen; without, it needs none, as
+   * on Android. Returns that `requestPermission`, to check how it was called.
+   */
+  function addTiltSensor({
+    permission,
+  }: { permission?: "granted" | "denied" } = {}) {
+    const requestPermission = permission
+      ? vi.fn(() => Promise.resolve(permission))
+      : undefined;
+    class FakeDeviceMotionEvent extends Event {}
+    vi.stubGlobal(
+      "DeviceMotionEvent",
+      Object.assign(FakeDeviceMotionEvent, { requestPermission }),
+    );
+    return { requestPermission };
+  }
+
+  /**
+   * Sends one Tilt reading: the phone's `accelerationIncludingGravity`, in
+   * m/s² along its own axes (x to its right, y to its top, z out of its
+   * screen). Lying flat, screen up, it reads `{ x: 0, y: 0, z: 9.81 }`;
+   * standing upright, `{ x: 0, y: 9.81, z: 0 }`.
+   */
+  function tilt(reading: { x: number; y: number; z: number }) {
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event("devicemotion"), {
+          accelerationIncludingGravity: reading,
+        }),
+      );
+    });
+  }
+
+  /** Turns the screen to `angle` degrees, as `screen.orientation.angle`. */
+  function rotateScreen(angle: 0 | 90 | 180 | 270) {
+    vi.stubGlobal("screen", { orientation: { angle } });
+  }
+
+  /** How many listeners of `type` are on the document and window. */
+  function listening(type: string) {
+    return listeners.get(type) ?? 0;
+  }
+
   /** What is still running: queued frames, live observers and listeners. */
   function leftRunning() {
     return {
@@ -314,6 +363,10 @@ export function fakeBrowser() {
     preferReducedMotion,
     leftRunning,
     setTabHidden,
+    addTiltSensor,
+    tilt,
+    rotateScreen,
+    listening,
     frameQueued: () => frames.size > 0,
     /** How many mutation observers are observing. */
     mutationObservers: () => mutationObservers.size,
@@ -366,11 +419,12 @@ afterEach(clearPage);
 
 /**
  * Unmounts what was rendered and undoes every fake. Worlds can be registered
- * by name for the whole page, so nothing one page mounted is left for the
- * next.
+ * by name for the whole page, and the Tilt store is the page's own, so
+ * nothing one page mounted or turned on is left for the next.
  */
 function clearPage() {
   unmount();
+  resetTilt();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.innerHTML = "";
