@@ -18,12 +18,12 @@ The generated shared file (`DecafPhysics.tsx`) bundles the MIT-licensed decaf-ph
 
 ### Adding the components
 
-The components come as seven code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
+The components come as eight code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
 
-- `DecafPhysics.tsx` and `DecafShared.tsx`: shared code the components need. They are not components themselves.
+- `DecafPhysics.tsx`, `DecafShared.tsx` and `DecafSound.tsx`: shared code the components need. They are not components themselves.
 - `World.tsx`, `Particle.tsx`, `Emitter.tsx`, `Force.tsx` and `Tilt.tsx`: the five components.
 
-Once all seven are in, World, Particle, Emitter, Force and Tilt appear with your other code components, ready to drag onto the canvas.
+Once all eight are in, World, Particle, Emitter, Force and Tilt appear with your other code components, ready to drag onto the canvas.
 
 ### Making a World
 
@@ -128,6 +128,15 @@ On Wake fires when something happens to a settled World: a visitor picks up a la
 
 Visitors who have asked their device to reduce motion see nothing move, so On Settle and On Wake never fire for them. Don't rely on On Settle to show something they need: it stays in its first variant.
 
+### Sound
+
+Give a Particle a **Sound** and it plays when the layer bounces off the World's edge, louder the harder it hits. Gentle knocks, like a layer settling on the floor, are silent. **Edge Sound** plays on those bounces instead, if you want a different sound for the walls, and **Volume** sets how loud the hardest hits are.
+
+- It's silent until the visitor first taps, clicks or presses a key anywhere on the page. Browsers don't let a page play sound before that. Bounces before then make no sound, then or later.
+- On an iPhone, the silent switch mutes it.
+- It never plays on the canvas, and never for visitors who have asked their device to reduce motion, since nothing moves for them.
+- MP3 is the safe format: every browser plays it. WAV, OGG and M4A are accepted too, but not every browser plays every one.
+
 ### Good to know
 
 - Visitors who have asked their device to reduce motion see every layer in its place, and nothing moves. An Emitter shows all its particles where they start.
@@ -179,6 +188,9 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 | **Tether**               | Springs it back to where you placed it after it is pushed. Off by default. Hidden when Fixed is on.                                                                                                                                                                  |
 | **Stiffness**            | How many times a second it bounces as it springs back, from 0.1 to 6. Higher is snappier; the World's Drag settles it. 2 by default. Shown when Tether is on.                                                                                                        |
 | **Draggable**            | Visitors can pick it up and throw it, and it pushes others out of the way. A link inside still works when tapped, but not after a drag. On a phone, a swipe that starts on it drags it rather than scrolling. Off by default.                                        |
+| **Sound**                | A sound file it plays when it bounces off the World's edge, louder the harder it hits. Empty (the default) is silent. See Sound.                                                                                                                                     |
+| **Volume**               | How loud the hardest hits are, from 0 to 1: 1 by default. Gentler hits are quieter. Shown when it has a Sound or Edge Sound.                                                                                                                                         |
+| **Edge Sound**           | A sound file it plays when it bounces off the World's edge, instead of Sound. Empty (the default) plays Sound.                                                                                                                                                       |
 | **World**                | Only needed when the Particle is outside a World: the World's Name.                                                                                                                                                                                                  |
 | **On Collide**           | An event that fires when it bumps into another layer: once per bump, not continuously while they touch.                                                                                                                                                              |
 | **On Bounce**            | An event that fires when it hits the World's edge and bounces off, once per hit, while Edges is Bounce. Gentle hits, slower than 100 pixels a second, are ignored, so a layer settling on the floor doesn't fire it over and over, and one resting there never does. |

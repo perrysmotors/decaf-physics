@@ -41,7 +41,8 @@ export const soundControls: {
     type: ControlType.File,
     title: "Sound",
     allowedFileTypes: soundFileTypes,
-    description: "Plays when it hits something, louder the harder.",
+    description:
+      "Plays when it bounces off the World's edge, louder the harder.",
   },
   volume: {
     type: ControlType.Number,
