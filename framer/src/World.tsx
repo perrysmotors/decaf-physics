@@ -28,10 +28,10 @@ import {
   type ParticleSettings,
 } from "./shared.js";
 import {
-  loadSounds,
   soundControls,
   soundOnBounce,
   soundOnCollide,
+  useSoundSettings,
   type Bounce,
   type Collision,
   type SoundSettings,
@@ -128,30 +128,23 @@ export default function World({
 
   // The adopted layers' sounds. They are kept out of the options above, so
   // changing one changes no layer: the callbacks read the latest when a
-  // layer is hit.
-  const { sound, volume, edgeSound } = particles;
-  const sounds = useRef<Partial<SoundSettings>>({
-    sound,
-    volume,
-    edgeSound,
-  });
-  useEffect(() => {
-    sounds.current = { sound, volume, edgeSound };
-    if (!isStatic && adopt) loadSounds({ sound, edgeSound });
-  }, [isStatic, adopt, sound, volume, edgeSound]);
+  // layer collides or bounces.
+  const sounds = useSoundSettings(particles, !isStatic && adopt);
 
   /**
    * The adopting options, with callbacks that play each layer's sound. They
    * are added after `JSON.parse`, which would strip them. The layer is the
-   * element adopted, the same one every time it's hit.
+   * element adopted, the same one every time it collides or bounces.
    */
   function withSounds(parsed: object) {
     return {
       ...parsed,
-      onCollide: (collision: Collision, layer: HTMLElement) =>
-        soundOnCollide(layer, sounds.current, collision),
-      onBounce: (bounce: Bounce, layer: HTMLElement) =>
-        soundOnBounce(layer, sounds.current, bounce),
+      onCollide(collision: Collision, layer: HTMLElement) {
+        if (sounds.current) soundOnCollide(layer, sounds.current, collision);
+      },
+      onBounce(bounce: Bounce, layer: HTMLElement) {
+        if (sounds.current) soundOnBounce(layer, sounds.current, bounce);
+      },
     };
   }
 

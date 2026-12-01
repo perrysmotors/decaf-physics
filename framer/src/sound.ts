@@ -1,5 +1,5 @@
-// The page's sound player: plays a file for a layer, at the speed it was
-// hit, as a Collision or a Bounce. There is one for the whole page, made the
+// The page's sound player: plays a file for a layer's Collision or Bounce,
+// louder the faster it was. There is one for the whole page, made the
 // first time a layer with a sound needs it, and it never closes.
 //
 // Files are fetched as soon as a layer needs them, but the browser's audio
@@ -20,7 +20,7 @@ import {
   useIsStaticRenderer,
   type ObjectPropertyControlDescription,
 } from "framer";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 // The React layer's types, as much as a sound needs: they can't be imported,
 // since the bundled file Framer gets carries none.
@@ -33,7 +33,7 @@ export type Bounce = { speed: number };
 export type SoundSettings = {
   /** The file played on Collisions, and on Bounces with no Edge Sound. */
   sound?: string;
-  /** Its gain at the hardest hit, from 0 to 1. */
+  /** Its gain at the hardest Collisions and Bounces, from 0 to 1. */
   volume: number;
   /** The file played on Bounces instead of Sound. */
   edgeSound?: string;
@@ -61,7 +61,7 @@ export const soundControls: {
     min: 0,
     max: 1,
     step: 0.05,
-    description: "How loud the hardest hits are.",
+    description: "How loud the hardest knocks are.",
     hidden: (props) => !props.sound && !props.edgeSound,
   },
   edgeSound: {
@@ -86,29 +86,42 @@ export type LayerSound = {
  * any already playing finish.
  */
 export function useSound(settings: Partial<SoundSettings>): LayerSound {
-  const { sound, edgeSound } = settings;
   const isStatic = useIsStaticRenderer();
   // Who the sound plays for, the same on every render.
   const [layer] = useState(() => ({}));
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    if (isStatic) return;
-    mounted.current = true;
-    loadSounds({ sound, edgeSound });
-    return () => {
-      mounted.current = false;
-    };
-  }, [isStatic, sound, edgeSound]);
+  const playing = useSoundSettings(settings, !isStatic);
 
   return {
     onCollide(collision) {
-      if (mounted.current) soundOnCollide(layer, settings, collision);
+      if (playing.current) soundOnCollide(layer, playing.current, collision);
     },
     onBounce(bounce) {
-      if (mounted.current) soundOnBounce(layer, settings, bounce);
+      if (playing.current) soundOnBounce(layer, playing.current, bounce);
     },
   };
+}
+
+/**
+ * The latest sound settings, for callbacks that play them, with their files
+ * fetched. It holds nothing while `active` is false, or once the component
+ * unmounts, so nothing plays then.
+ */
+export function useSoundSettings(
+  { sound, volume, edgeSound }: Partial<SoundSettings>,
+  active: boolean,
+): RefObject<Partial<SoundSettings> | null> {
+  const playing = useRef<Partial<SoundSettings>>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    playing.current = { sound, volume, edgeSound };
+    loadSounds({ sound, edgeSound });
+    return () => {
+      playing.current = null;
+    };
+  }, [active, sound, volume, edgeSound]);
+
+  return playing;
 }
 
 /** Starts fetching a layer's sound files, so they are ready to play. */
@@ -123,7 +136,7 @@ export function loadSounds({ sound, edgeSound }: Partial<SoundSettings>) {
  * landing, or a layer rattling between two others, meets many times in a
  * few Steps; one sound per layer in that time sounds like a scatter, where
  * one for every meeting would roar. 60 ms is shorter than the gap we hear
- * between separate knocks, so distinct hits still sound distinct.
+ * between separate knocks, so distinct knocks still sound distinct.
  */
 export const SOUND_COOLDOWN = 60;
 
@@ -218,7 +231,7 @@ export function soundOnBounce(
  * On Bounce's minimum in `Particle.tsx`: below it, a layer settling on the
  * floor or into a pile touches many times, ever more gently, and would
  * patter. Triage measured a settling pile of 30 topping out at 115 px/s,
- * with only one contact reaching 100. See `NOTES.md`.
+ * with only one Collision or Bounce reaching 100. See `NOTES.md`.
  */
 export const MIN_SOUND_SPEED = 100;
 
@@ -239,7 +252,7 @@ export const FULL_VOLUME_SPEED = 1000;
  * Gain scales the wave's amplitude, but we don't hear loudness in
  * proportion to amplitude: perceived loudness grows roughly as amplitude to
  * the power 0.6 (Stevens' power law). A straight line would sound loud
- * almost at once and then barely change, so gentle and hard hits would
+ * almost at once and then barely change, so gentle and hard knocks would
  * sound alike. Squaring the way along makes loudness rise about evenly with
  * speed (an exponent of 1 / 0.6 would be exact; 2 is the usual fader curve),
  * and, unlike a curve in decibels, it reaches 0 at the minimum.
@@ -258,7 +271,7 @@ const PITCH_SPREAD = 0.05;
  * The most sounds that play at once across the page. Triage measured up to
  * 9 Collisions in a single Step as a pile of 30 landed, and each could play
  * a sound; many more at once sounds like a roar, not a scatter, and costs
- * the browser for little gain. When the page is full, the loudest hits are
+ * the browser for little gain. When the page is full, the loudest sounds are
  * the ones heard. See `NOTES.md`.
  */
 export const MAX_SOUNDS = 8;
