@@ -18,12 +18,12 @@ The generated shared file (`DecafPhysics.tsx`) bundles the MIT-licensed decaf-ph
 
 ### Adding the components
 
-The components come as seven code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
+The components come as eight code files. In your Framer project, create a code file for each one, with exactly the same name, and paste its contents in:
 
-- `DecafPhysics.tsx` and `DecafShared.tsx`: shared code the components need. They are not components themselves.
+- `DecafPhysics.tsx`, `DecafShared.tsx` and `DecafSound.tsx`: shared code the components need. They are not components themselves.
 - `World.tsx`, `Particle.tsx`, `Emitter.tsx`, `Force.tsx` and `Tilt.tsx`: the five components.
 
-Once all seven are in, World, Particle, Emitter, Force and Tilt appear with your other code components, ready to drag onto the canvas.
+Once all eight are in, World, Particle, Emitter, Force and Tilt appear with your other code components, ready to drag onto the canvas.
 
 ### Making a World
 
@@ -128,6 +128,17 @@ On Wake fires when something happens to a settled World: a visitor picks up a la
 
 Visitors who have asked their device to reduce motion see nothing move, so On Settle and On Wake never fire for them. Don't rely on On Settle to show something they need: it stays in its first variant.
 
+### Sound
+
+Give a Particle a **Sound**, or the World's **Layers** one for every layer it moves by itself, and it plays when the layer collides with another or bounces off the World's edge, louder the harder it collides or bounces. Gentle knocks, like a layer settling on the floor or into a pile, are silent. **Edge Sound** plays on the bounces off the edge instead, if you want a different sound for the edge; a layer with only an Edge Sound is silent when it collides. **Volume** sets how loud the hardest knocks are.
+
+- When two layers with the same Sound collide, it plays once. With different Sounds, both play.
+- A layer that has just made a sound stays silent for a moment (60 ms), so a pile falling sounds like a scatter, not a roar. A collision quiets both layers.
+- It's silent until the visitor first taps, clicks or presses a key anywhere on the page. Browsers don't let a page play sound before that. Collisions and Bounces before then make no sound, then or later. On a phone, dragging a layer doesn't count: only a tap does.
+- On an iPhone, the silent switch mutes it.
+- It never plays on the canvas, and never for visitors who have asked their device to reduce motion, since nothing moves for them.
+- MP3 is the safe format: every browser plays it. WAV, OGG and M4A are accepted too, but not every browser plays every one.
+
 ### Good to know
 
 - Visitors who have asked their device to reduce motion see every layer in its place, and nothing moves. An Emitter shows all its particles where they start.
@@ -141,25 +152,28 @@ Visitors who have asked their device to reduce motion see nothing move, so On Se
 
 ### World
 
-| Control           | What it does                                                                                                                                                                                 |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Stage**         | The frame whose layers move. Only one.                                                                                                                                                       |
-| **Drag**          | How quickly things slow down. 0 is none, so things keep moving; 1 (the default) is gentle; higher numbers feel like moving through syrup.                                                    |
-| **Gravity**       | How hard layers fall. 0 (the default) is none, so they float. Around 1000 is a brisk fall.                                                                                                   |
-| **Direction**     | Which way gravity pulls, in degrees: 180° is down, 90° right, 0° up, 270° left. Shown when Gravity is above 0.                                                                               |
-| **Tilt**          | Follow makes the visitor's phone steer the World while Tilt is on: see Steering a World with Tilt. Gravity and Direction apply while it is off. Ignore (the default) leaves the World alone. |
-| **Tilt Strength** | How hard things fall when the phone stands upright, in px/s². Negative makes them rise instead, like bubbles. 1000 by default. Shown when Tilt is Follow.                                    |
-| **Edges**         | What happens at the World's edges. Bounce (the default) keeps layers inside. Wrap brings a layer that leaves one side back in on the other. None lets them leave.                            |
-| **Collisions**    | Whether layers bump into each other. On by default.                                                                                                                                          |
-| **Pointer**       | Makes the visitor's cursor pull layers towards it (Attract) or push them away (Repel). On a phone it works while a finger is down and never stops the page scrolling. None by default.       |
-| **Strength**      | How hard the pointer pulls or pushes. Shown when Pointer is on.                                                                                                                              |
-| **Reach**         | How far from the pointer it acts, in pixels. Shown when Pointer is on.                                                                                                                       |
-| **Start in View** | Waits until the World is well on screen before anything moves, so visitors see the opening motion. Off by default: it starts as soon as any of it shows.                                     |
-| **Adopt Layers**  | On (the default), every layer directly inside the Stage moves. Off, only layers in a Particle move.                                                                                          |
-| **Layers**        | The settings every layer moved by Adopt Layers gets: the same controls as a Particle, below. Shown when Adopt Layers is on.                                                                  |
-| **Name**          | Optional. Lets a Particle or Force placed outside the World join it.                                                                                                                         |
-| **On Settle**     | An event that fires when the World has settled: everything has stopped moving.                                                                                                               |
-| **On Wake**       | An event that fires when something wakes a settled World, such as a visitor picking up a layer. Not for changes to its settings. Never fires before it first settles.                        |
+| Control                | What it does                                                                                                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stage**              | The frame whose layers move. Only one.                                                                                                                                                          |
+| **Drag**               | How quickly things slow down. 0 is none, so things keep moving; 1 (the default) is gentle; higher numbers feel like moving through syrup.                                                       |
+| **Gravity**            | How hard layers fall. 0 (the default) is none, so they float. Around 1000 is a brisk fall.                                                                                                      |
+| **Direction**          | Which way gravity pulls, in degrees: 180° is down, 90° right, 0° up, 270° left. Shown when Gravity is above 0.                                                                                  |
+| **Tilt**               | Follow makes the visitor's phone steer the World while Tilt is on: see Steering a World with Tilt. Gravity and Direction apply while it is off. Ignore (the default) leaves the World alone.    |
+| **Tilt Strength**      | How hard things fall when the phone stands upright, in px/s². Negative makes them rise instead, like bubbles. 1000 by default. Shown when Tilt is Follow.                                       |
+| **Edges**              | What happens at the World's edges. Bounce (the default) keeps layers inside. Wrap brings a layer that leaves one side back in on the other. None lets them leave.                               |
+| **Collisions**         | Whether layers bump into each other. On by default.                                                                                                                                             |
+| **Pointer**            | Makes the visitor's cursor pull layers towards it (Attract) or push them away (Repel). On a phone it works while a finger is down and never stops the page scrolling. None by default.          |
+| **Strength**           | How hard the pointer pulls or pushes. Shown when Pointer is on.                                                                                                                                 |
+| **Reach**              | How far from the pointer it acts, in pixels. Shown when Pointer is on.                                                                                                                          |
+| **Start in View**      | Waits until the World is well on screen before anything moves, so visitors see the opening motion. Off by default: it starts as soon as any of it shows.                                        |
+| **Adopt Layers**       | On (the default), every layer directly inside the Stage moves. Off, only layers in a Particle move.                                                                                             |
+| **Layers**             | The settings every layer moved by Adopt Layers gets: the same controls as a Particle, below, and the three sound controls that follow. Shown when Adopt Layers is on.                           |
+| **Layers: Sound**      | A sound file every adopted layer plays when it collides with another layer or bounces off the World's edge, louder the harder it collides or bounces. Empty (the default) is silent. See Sound. |
+| **Layers: Volume**     | How loud the adopted layers' hardest knocks are, from 0 to 1: 1 by default. Shown when the Layers have a Sound or Edge Sound.                                                                   |
+| **Layers: Edge Sound** | A sound file every adopted layer plays when it bounces off the World's edge, instead of Sound. Empty (the default) plays Sound.                                                                 |
+| **Name**               | Optional. Lets a Particle or Force placed outside the World join it.                                                                                                                            |
+| **On Settle**          | An event that fires when the World has settled: everything has stopped moving.                                                                                                                  |
+| **On Wake**            | An event that fires when something wakes a settled World, such as a visitor picking up a layer. Not for changes to its settings. Never fires before it first settles.                           |
 
 Layers overlapping in the Stage ease apart when the World starts, rather than popping.
 
@@ -179,6 +193,9 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 | **Tether**               | Springs it back to where you placed it after it is pushed. Off by default. Hidden when Fixed is on.                                                                                                                                                                  |
 | **Stiffness**            | How many times a second it bounces as it springs back, from 0.1 to 6. Higher is snappier; the World's Drag settles it. 2 by default. Shown when Tether is on.                                                                                                        |
 | **Draggable**            | Visitors can pick it up and throw it, and it pushes others out of the way. A link inside still works when tapped, but not after a drag. On a phone, a swipe that starts on it drags it rather than scrolling. Off by default.                                        |
+| **Sound**                | A sound file it plays when it collides with another layer or bounces off the World's edge, louder the harder it collides or bounces. Empty (the default) is silent. See Sound.                                                                                       |
+| **Volume**               | How loud the hardest knocks are, from 0 to 1: 1 by default. Gentler knocks are quieter. Shown when it has a Sound or Edge Sound.                                                                                                                                     |
+| **Edge Sound**           | A sound file it plays when it bounces off the World's edge, instead of Sound. Empty (the default) plays Sound.                                                                                                                                                       |
 | **World**                | Only needed when the Particle is outside a World: the World's Name.                                                                                                                                                                                                  |
 | **On Collide**           | An event that fires when it bumps into another layer: once per bump, not continuously while they touch.                                                                                                                                                              |
 | **On Bounce**            | An event that fires when it hits the World's edge and bounces off, once per hit, while Edges is Bounce. Gentle hits, slower than 100 pixels a second, are ignored, so a layer settling on the floor doesn't fire it over and over, and one resting there never does. |

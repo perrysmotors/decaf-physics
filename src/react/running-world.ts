@@ -11,6 +11,7 @@ import {
   step,
   type Bounce,
   type Bounds,
+  type Collision,
   type Constraint,
   type EdgeMode,
   type Force,
@@ -75,7 +76,7 @@ export type MovedElement = {
   /** Whether the particle moves by itself (wanders), so the World never settles. */
   readonly restless: boolean;
   /** Called once when the particle starts touching another. */
-  collided(): void;
+  collided(collision: Collision): void;
   /** Called once each time the particle bounces off the World's edge. */
   bounced(bounce: Bounce): void;
 };
@@ -155,10 +156,10 @@ export function startWorld(
   // World's own, or Tilt gravity while following Tilt.
   const appliedGravity = { ...settings.gravity };
   engine.forces.push(gravity(appliedGravity));
-  const reportCollision = (a: Particle, b: Particle) => {
+  const reportCollision = (a: Particle, b: Particle, collision: Collision) => {
     for (const attached of attachments) {
       if (attached.particle === a || attached.particle === b) {
-        attached.collided();
+        attached.collided(collision);
       }
     }
   };

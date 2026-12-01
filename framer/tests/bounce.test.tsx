@@ -56,3 +56,25 @@ test("On Bounce is an event in the property panel, after On Collide", () => {
   const names = Object.keys(controls);
   expect(names.indexOf("onBounce")).toBe(names.indexOf("onCollide") + 1);
 });
+
+test("On Collide fires with no data, as Framer's events carry none", () => {
+  const onCollide = vi.fn();
+  // Two Particles placed overlapping touch on the first Step.
+  layout(":has(> #a)", { x: 290, y: 190, width: 20, height: 20 });
+  layout(":has(> #b)", { x: 300, y: 190, width: 20, height: 20 });
+  mount(
+    <World
+      gravity={0}
+      stage={
+        <div id="stage">
+          <Particle layer={<div id="a" />} onCollide={onCollide} />
+          <Particle layer={<div id="b" />} />
+        </div>
+      }
+    />,
+  );
+  page.frame(10);
+
+  expect(onCollide).toHaveBeenCalledTimes(1);
+  expect(onCollide).toHaveBeenCalledWith();
+});
