@@ -7,6 +7,7 @@ import {
   World,
   type ParticleProps,
   type WorldProps,
+  type Bounce,
 } from "decaf-physics/react";
 import { act, useEffect, useRef, type ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -403,6 +404,67 @@ test("a moving Attractor keeps the World awake; once it stops, the World settles
   // Standing still, it is no reason to stay awake.
   frames(SETTLE);
   expect(onSettle).toHaveBeenCalledTimes(1);
+});
+
+describe("bounces", () => {
+  const FALLING = { x: 0, y: 1000 };
+
+  test("onBounce fires with the Bounce when a particle hits the World's edge", () => {
+    const onBounce = vi.fn<(bounce: Bounce) => void>();
+    mount(
+      <World data-world gravity={FALLING}>
+        <Particle id="a" onBounce={onBounce}>
+          a
+        </Particle>
+      </World>,
+    );
+    frames(SETTLE);
+
+    expect(onBounce).toHaveBeenCalled();
+    const [first] = onBounce.mock.calls[0]!;
+    expect(first.edge).toBe("bottom");
+    // A fall of about 140 px under 1000 px/s² lands at under 530 px/s.
+    expect(first.speed).toBeGreaterThan(300);
+    expect(first.speed).toBeLessThan(530);
+  });
+
+  test("onBounce in adopt's options fires for adopted layers", () => {
+    const onBounce = vi.fn<(bounce: Bounce) => void>();
+    mount(
+      <World data-world gravity={FALLING} adopt={{ onBounce }}>
+        <div id="a">a</div>
+      </World>,
+    );
+    frames(SETTLE);
+
+    expect(onBounce).toHaveBeenCalled();
+    expect(onBounce.mock.calls[0]![0].edge).toBe("bottom");
+  });
+
+  test("the latest onBounce is called, and changing it does not wake the World", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const onWake = vi.fn();
+    const scene = (onBounce: () => void, gravity = { x: 0, y: 0 }) => (
+      <World data-world onWake={onWake} gravity={gravity}>
+        <Particle id="a" onBounce={onBounce}>
+          a
+        </Particle>
+      </World>
+    );
+    mount(scene(first));
+    frames(SETTLE);
+    expect(browser.frameQueued()).toBe(false);
+
+    rerender(scene(second));
+    expect(browser.frameQueued()).toBe(false);
+    expect(onWake).not.toHaveBeenCalled();
+
+    rerender(scene(second, FALLING));
+    frames(SETTLE);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalled();
+  });
 });
 
 describe("collisions", () => {

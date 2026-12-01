@@ -22,12 +22,21 @@ import {
   type ParticleSettings,
 } from "./shared.js";
 
+/**
+ * The slowest hit, in px/s, that fires On Bounce. Framer's events carry no
+ * speed for a designer to filter on, and a layer settling on the floor bounces
+ * many times, ever more gently, a frame or two apart at the end: without a
+ * minimum, a variant changed by On Bounce would flicker. See `NOTES.md`.
+ */
+const MIN_BOUNCE_SPEED = 100;
+
 type Props = ParticleSettings & {
   /** The connected layer. */
   layer?: ReactNode;
   /** A World to join by name, for a Particle placed outside any World. */
   world: string;
   onCollide?: () => void;
+  onBounce?: () => void;
   style?: CSSProperties;
 };
 
@@ -39,6 +48,7 @@ export default function Particle({
   layer,
   world = "",
   onCollide,
+  onBounce,
   style,
   ...settings
 }: Partial<Props>) {
@@ -50,6 +60,9 @@ export default function Particle({
       {...options}
       world={world.trim() || undefined}
       onCollide={onCollide}
+      onBounce={(bounce) => {
+        if (bounce.speed >= MIN_BOUNCE_SPEED) onBounce?.();
+      }}
       // Positioned on the canvas only, for the circle to centre on; preview
       // and the published site lay the wrapper out as before.
       style={isStatic ? { position: "relative", ...style } : style}
@@ -118,5 +131,9 @@ addPropertyControls<Partial<Props>>(Particle, {
   onCollide: {
     type: ControlType.EventHandler,
     title: "On Collide",
+  },
+  onBounce: {
+    type: ControlType.EventHandler,
+    title: "On Bounce",
   },
 });
