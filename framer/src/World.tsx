@@ -51,6 +51,7 @@ type Props = {
   particles: Partial<ParticleSettings>;
   name: string;
   onSettle?: () => void;
+  onWake?: () => void;
   style?: CSSProperties;
 };
 
@@ -69,7 +70,7 @@ const defaults = {
   adopt: true,
   particles: particleDefaults,
   name: "",
-} satisfies Omit<Props, "stage" | "onSettle" | "style">;
+} satisfies Omit<Props, "stage" | "onSettle" | "onWake" | "style">;
 
 // The type is not imported: the bundled file Framer gets carries none.
 type Adoption = ReturnType<typeof adoptChildren>;
@@ -99,6 +100,7 @@ export default function World({
   particles = defaults.particles,
   name = defaults.name,
   onSettle,
+  onWake,
   style,
 }: Partial<Props>) {
   const isStatic = useIsStaticRenderer();
@@ -160,6 +162,7 @@ export default function World({
       startInView={startInView}
       name={name.trim() || undefined}
       onSettle={onSettle}
+      onWake={onWake}
       style={{ position: "relative", ...style }}
     >
       <div ref={host} style={FILL}>
@@ -375,5 +378,9 @@ addPropertyControls<Partial<Props>>(World, {
   onSettle: {
     type: ControlType.EventHandler,
     title: "On Settle",
+  },
+  onWake: {
+    type: ControlType.EventHandler,
+    title: "On Wake",
   },
 });

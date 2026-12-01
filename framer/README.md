@@ -122,7 +122,11 @@ A switch always appears in the component's default variant first, and the first 
 
 ### Events
 
-The World has an **On Settle** event, a Particle an **On Collide** event, and a Tilt button **On Turn On**, **On Turn Off** and **On Unavailable** events, for changing a variant when something happens. Framer only shows these events in the Interactions panel when the component is inside a Framer component of your own. On a page by itself, they are not offered.
+The World has **On Settle** and **On Wake** events, a Particle an **On Collide** event, and a Tilt button **On Turn On**, **On Turn Off** and **On Unavailable** events, for changing a variant when something happens. Framer only shows these events in the Interactions panel when the component is inside a Framer component of your own. On a page by itself, they are not offered.
+
+On Wake fires when something happens to a settled World: a visitor picks up a layer or moves the pointer, Tilt turns on or off, a Force moves, or a layer joins or leaves. A change to the World's own setup wakes it without On Wake: its settings, its layers' settings or its size, as when a variant gives it different ones. So On Settle can change to a variant with, say, the opposite Direction, and the layers fall the new way and settle again, like an hourglass, even with On Wake wired too.
+
+Visitors who have asked their device to reduce motion see nothing move, so On Settle and On Wake never fire for them. Don't rely on On Settle to show something they need: it stays in its first variant.
 
 ### Good to know
 
@@ -155,6 +159,7 @@ The World has an **On Settle** event, a Particle an **On Collide** event, and a 
 | **Layers**        | The settings every layer moved by Adopt Layers gets: the same controls as a Particle, below. Shown when Adopt Layers is on.                                                                  |
 | **Name**          | Optional. Lets a Particle or Force placed outside the World join it.                                                                                                                         |
 | **On Settle**     | An event that fires when the World has settled: everything has stopped moving.                                                                                                               |
+| **On Wake**       | An event that fires when something wakes a settled World, such as a visitor picking up a layer. Not for changes to its settings. Never fires before it first settles.                        |
 
 Layers overlapping in the Stage ease apart when the World starts, rather than popping.
 
