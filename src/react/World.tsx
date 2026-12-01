@@ -151,7 +151,7 @@ export function World({
   });
   const adoptOptions: AttachOptions = {
     ...adopting,
-    onCollide: () => adoptedCollided.current?.(),
+    onCollide: (collision) => adoptedCollided.current?.(collision),
     onBounce: (bounce) => adoptedBounced.current?.(bounce),
   };
   const adoption = useRef<Adoption>(null);

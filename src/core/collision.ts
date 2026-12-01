@@ -14,12 +14,22 @@ const STIFFNESS = 0.25;
  */
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+/** Two particles starting to touch. */
+export type Collision = {
+  /**
+   * The closing speed, in px/s: how fast the pair were approaching each other
+   * along the line between their centres as they started touching. Never
+   * negative: a pair that wasn't approaching, or that is coincident, reports 0.
+   */
+  speed: number;
+};
+
 export type CollideOptions = {
   /**
    * Called with both particles when a pair starts touching: once per contact,
    * not on every Step they stay in contact.
    */
-  onCollide?: (a: Particle, b: Particle) => void;
+  onCollide?: (a: Particle, b: Particle, collision: Collision) => void;
 };
 
 /**
@@ -54,21 +64,23 @@ export function collide(options: CollideOptions = {}): Constraint {
     stamps.set(b, steps);
   }
 
-  function touch(a: Particle, b: Particle): void {
+  function touch(a: Particle, b: Particle, dt: number): void {
     const startedTouching = touched.get(a)?.get(b) !== steps - 1;
     // Stamped both ways round, since pairs may be visited in either order.
     stamp(a, b);
     stamp(b, a);
-    if (startedTouching) options.onCollide?.(a, b);
+    if (startedTouching) {
+      options.onCollide?.(a, b, { speed: closingSpeed(a, b, dt) });
+    }
   }
 
-  function separate(a: Particle, b: Particle): void {
+  function separate(a: Particle, b: Particle, dt: number): void {
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     const reach = a.radius + b.radius;
     let distance = Math.hypot(dx, dy);
     if (distance >= reach) return;
-    touch(a, b);
+    touch(a, b, dt);
     if (isFixed(a) && isFixed(b)) return;
     const push = (reach - distance) * STIFFNESS;
 
@@ -93,7 +105,7 @@ export function collide(options: CollideOptions = {}): Constraint {
   // not reallocated.
   const colliding: Particle[] = [];
 
-  return (world) => {
+  return (world, dt) => {
     steps++;
     // Read fresh every Step, so particles can be added, removed or opted out
     // at any time.
@@ -101,8 +113,26 @@ export function collide(options: CollideOptions = {}): Constraint {
     for (const particle of world.particles) {
       if (particle.collides) colliding.push(particle);
     }
-    forEachPair(colliding, separate);
+    forEachPair(colliding, (a, b) => separate(a, b, dt));
   };
+}
+
+/**
+ * How fast `a` and `b` are approaching each other along the line between
+ * their centres, in px/s, from how far each moved this Step. 0 when they are
+ * not approaching, or are coincident and so have no line between them.
+ */
+function closingSpeed(a: Particle, b: Particle, dt: number): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance === 0) return 0;
+  // How far b moved relative to a this Step, along the line from a to b.
+  // Approaching makes it negative.
+  const along =
+    ((b.x - b.px - (a.x - a.px)) * dx + (b.y - b.py - (a.y - a.py)) * dy) /
+    distance;
+  return Math.max(0, -along / dt);
 }
 
 /**

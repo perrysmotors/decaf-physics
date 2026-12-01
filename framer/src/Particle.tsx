@@ -59,7 +59,8 @@ export default function Particle({
     <PhysicsParticle
       {...options}
       world={world.trim() || undefined}
-      onCollide={onCollide}
+      // Framer's events carry no data, so the Collision is not passed on.
+      onCollide={() => onCollide?.()}
       onBounce={(bounce) => {
         if (bounce.speed >= MIN_BOUNCE_SPEED) onBounce?.();
       }}

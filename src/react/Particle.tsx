@@ -51,7 +51,7 @@ export function Particle({
     fixed,
     wander,
     tether,
-    onCollide: () => collided.current?.(),
+    onCollide: (collision) => collided.current?.(collision),
     onBounce: (bounce) => bounced.current?.(bounce),
     draggable,
     world,

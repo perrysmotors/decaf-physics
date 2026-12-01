@@ -8,6 +8,7 @@ import {
   type ParticleProps,
   type WorldProps,
   type Bounce,
+  type Collision,
 } from "decaf-physics/react";
 import { act, useEffect, useRef, type ReactNode } from "react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -559,6 +560,56 @@ describe("collisions", () => {
     frames(SETTLE);
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a particle falling onto another", () => {
+    // b just below a, 5 px clear of it. Falling 5 px under 1000 px/s² lands
+    // at about 100 px/s.
+    beforeEach(() => {
+      browser.layout("#b", { x: 190, y: 165, width: 20, height: 20 });
+    });
+    const FALLING = { x: 0, y: 1000 };
+
+    test("onCollide receives the Collision with its closing speed, on both particles", () => {
+      const onCollideA = vi.fn<(collision: Collision) => void>();
+      const onCollideB = vi.fn<(collision: Collision) => void>();
+      mount(
+        <World data-world gravity={FALLING}>
+          <Particle id="a" onCollide={onCollideA}>
+            a
+          </Particle>
+          <Particle id="b" fixed onCollide={onCollideB}>
+            b
+          </Particle>
+        </World>,
+      );
+      frames(SETTLE);
+
+      expect(onCollideA).toHaveBeenCalledTimes(1);
+      const [collision] = onCollideA.mock.calls[0]!;
+      expect(collision.speed).toBeGreaterThan(70);
+      expect(collision.speed).toBeLessThan(130);
+      expect(onCollideB).toHaveBeenCalledWith(collision);
+    });
+
+    test("onCollide in adopt's options receives the Collision for adopted layers", () => {
+      // Adopted layers can't be fixed, so b rests on the floor instead.
+      browser.layout("#a", { x: 190, y: 255, width: 20, height: 20 });
+      browser.layout("#b", { x: 190, y: 280, width: 20, height: 20 });
+      const onCollide = vi.fn<(collision: Collision) => void>();
+      mount(
+        <World data-world gravity={FALLING} adopt={{ onCollide }}>
+          <div id="a">a</div>
+          <div id="b">b</div>
+        </World>,
+      );
+      frames(SETTLE);
+
+      expect(onCollide).toHaveBeenCalled();
+      const [collision] = onCollide.mock.calls[0]!;
+      expect(collision.speed).toBeGreaterThan(70);
+      expect(collision.speed).toBeLessThan(130);
+    });
   });
 
   test("no frame, collision, settle or wake re-renders anything", () => {

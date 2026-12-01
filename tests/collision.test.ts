@@ -268,3 +268,100 @@ test("the on-collide callback is read live on every Step", () => {
 
   expect(collisions).toBe(1);
 });
+
+/**
+ * A World with drag 0 and collide, recording the speed of each Collision. Each
+ * particle is thrown at its `velocity` in px/s.
+ */
+function thrownTogether(
+  throws: { x: number; y: number; velocity: { x: number; y: number } }[],
+  dt = 1 / 60,
+) {
+  const world = createWorld({ drag: 0 });
+  for (const { x, y, velocity } of throws) {
+    const particle = createParticle({ x, y, radius: 10 });
+    particle.px = x - velocity.x * dt;
+    particle.py = y - velocity.y * dt;
+    world.particles.push(particle);
+  }
+  const speeds: number[] = [];
+  world.constraints.push(
+    collide({ onCollide: (_a, _b, collision) => speeds.push(collision.speed) }),
+  );
+  return { world, speeds };
+}
+
+/** Two particles thrown head-on, at 300 and 200 px/s. */
+function headOn(dt = 1 / 60) {
+  const { world, speeds } = thrownTogether(
+    [
+      { x: 0, y: 0, velocity: { x: 300, y: 0 } },
+      { x: 113, y: 0, velocity: { x: -200, y: 0 } },
+    ],
+    dt,
+  );
+  // They meet after about 0.19 s.
+  for (let t = 0; t < 0.5; t += dt) step(world, dt);
+  return speeds;
+}
+
+test("a head-on Collision reports the pair's closing speed", () => {
+  const speeds = headOn();
+
+  expect(speeds).toHaveLength(1);
+  expect(speeds[0]).toBeGreaterThan(500 * 0.97);
+  expect(speeds[0]).toBeLessThan(500 * 1.03);
+});
+
+test("a glancing touch reports a much smaller closing speed", () => {
+  // Passing side by side at 500 px/s, with only a sliver of overlap.
+  const { world, speeds } = thrownTogether([
+    { x: 0, y: 0, velocity: { x: 500, y: 0 } },
+    { x: 200, y: 19.5, velocity: { x: 0, y: 0 } },
+  ]);
+  for (let i = 0; i < 60; i++) step(world, 1 / 60);
+
+  expect(speeds.length).toBeGreaterThan(0);
+  expect(speeds[0]).toBeLessThan(100);
+});
+
+test("the same throw reports the same closing speed at different Step lengths", () => {
+  const [at60] = headOn(1 / 60);
+  const [at120] = headOn(1 / 120);
+
+  expect(at60).toBeDefined();
+  expect(at120).toBeDefined();
+  expect(Math.abs(at60! - at120!)).toBeLessThan(500 * 0.03);
+});
+
+test("a pair that starts out overlapping and not approaching reports a closing speed of 0", () => {
+  const { world, speeds } = thrownTogether([
+    { x: 0, y: 0, velocity: { x: 0, y: 0 } },
+    { x: 12, y: 0, velocity: { x: 0, y: 0 } },
+  ]);
+  step(world, 1 / 60);
+
+  expect(speeds).toEqual([0]);
+});
+
+test("a pair moving apart as it starts touching reports a closing speed of 0", () => {
+  const { world, speeds } = thrownTogether([
+    { x: 0, y: 0, velocity: { x: -100, y: 0 } },
+    { x: 12, y: 0, velocity: { x: 100, y: 0 } },
+  ]);
+  step(world, 1 / 60);
+
+  expect(speeds).toEqual([0]);
+});
+
+test("a coincident pair reports a closing speed of 0", () => {
+  const { world, speeds } = thrownTogether([
+    { x: 50, y: 50, velocity: { x: 100, y: 0 } },
+    { x: 50, y: 50, velocity: { x: 0, y: 0 } },
+  ]);
+  // Both land on the same spot this Step.
+  world.particles[1]!.x = world.particles[1]!.px = 50 + 100 / 60;
+  step(world, 1 / 60);
+
+  expect(speeds).toEqual([0]);
+});
