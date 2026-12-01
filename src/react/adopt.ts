@@ -3,9 +3,34 @@
 // while the child is free; Claims decides when it is (see ADR 0005), and the
 // moving itself is `startMoving`'s.
 
-import type { Particle } from "decaf-physics";
+import type { Bounce, Collision, Particle } from "decaf-physics";
 import { startMoving, type AttachOptions, type Moving } from "./attach.js";
 import { claimToAdopt, type AdoptingClaim } from "./claims.js";
+
+/**
+ * The options every adopted child is attached with: an `AttachOptions`, but
+ * `onCollide` and `onBounce` are also given the child that collided or
+ * bounced, since one adoption's callbacks are shared by all its children.
+ */
+export type AdoptOptions = WithoutCallbacks<AttachOptions> & {
+  onCollide?: (collision: Collision, child: HTMLElement) => void;
+  onBounce?: (bounce: Bounce, child: HTMLElement) => void;
+};
+
+// Kept apart for each kind of mass, so `mass` and `density` stay exclusive.
+type WithoutCallbacks<T> = T extends unknown
+  ? Omit<T, "onCollide" | "onBounce">
+  : never;
+
+/** `options` for one child, whose callbacks are told it is the one. */
+function optionsFor(child: HTMLElement, options: AdoptOptions): AttachOptions {
+  const { onCollide, onBounce } = options;
+  return {
+    ...options,
+    onCollide: onCollide && ((collision) => onCollide(collision, child)),
+    onBounce: onBounce && ((bounce) => onBounce(bounce, child)),
+  };
+}
 
 /** What `adoptChildren` returns: call it to stop adopting. */
 export type Adoption = {
@@ -19,7 +44,7 @@ export type Adoption = {
    * Changes the options of every adopted child in place, keeping each
    * particle where it is, and adopts children added later with them.
    */
-  update(options: AttachOptions): void;
+  update(options: AdoptOptions): void;
   /** The particles of the children adopted now, in the order they were adopted. */
   readonly particles: readonly Particle[];
 };
@@ -43,7 +68,7 @@ type Adopted = { claim?: AdoptingClaim; moving?: Moving };
  */
 export function adoptChildren(
   container: HTMLElement,
-  options: AttachOptions = {},
+  options: AdoptOptions = {},
 ): Adoption {
   // Each child adopted now, in the order it last went live.
   const adopted = new Map<HTMLElement, Adopted>();
@@ -63,7 +88,7 @@ export function adoptChildren(
     entry.claim = claimToAdopt(child, (mover) => {
       // Removed and freed before the observer has heard of it.
       if (child.parentNode !== container) return () => {};
-      const moving = startMoving(child, options, mover);
+      const moving = startMoving(child, optionsFor(child, options), mover);
       entry.moving = moving;
       listLast(child, entry);
       return () => {
@@ -101,9 +126,11 @@ export function adoptChildren(
   }
 
   const adoption = Object.assign(stop, {
-    update(next: AttachOptions) {
+    update(next: AdoptOptions) {
       options = next;
-      for (const { moving } of adopted.values()) moving?.update(next);
+      for (const [child, { moving }] of adopted) {
+        moving?.update(optionsFor(child, next));
+      }
     },
   });
   // A getter, which Object.assign would read once rather than copy.

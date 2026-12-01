@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   addForce,
+  adoptChildren,
   Attractor,
   getWorld,
   Particle,
@@ -609,6 +610,34 @@ describe("collisions", () => {
       const [collision] = onCollide.mock.calls[0]!;
       expect(collision.speed).toBeGreaterThan(70);
       expect(collision.speed).toBeLessThan(130);
+    });
+
+    test("adoptChildren tells onCollide and onBounce which child it was, both children given the one Collision", () => {
+      // b is dropped onto the floor; a lands on it.
+      browser.layout("#a", { x: 190, y: 255, width: 20, height: 20 });
+      browser.layout("#b", { x: 190, y: 278, width: 20, height: 20 });
+      const onCollide =
+        vi.fn<(collision: Collision, child: HTMLElement) => void>();
+      const onBounce = vi.fn<(bounce: Bounce, child: HTMLElement) => void>();
+      mount(
+        <World data-world gravity={FALLING}>
+          <div id="a">a</div>
+          <div id="b">b</div>
+        </World>,
+      );
+      act(() => {
+        adoptChildren(element("[data-world]") as HTMLElement, {
+          onCollide,
+          onBounce,
+        });
+      });
+      frames(SETTLE);
+
+      const [first, second] = onCollide.mock.calls;
+      expect([first![1].id, second![1].id].sort()).toEqual(["a", "b"]);
+      expect(first![0]).toBe(second![0]);
+      expect(onBounce).toHaveBeenCalled();
+      expect(onBounce.mock.calls[0]![1].id).toBe("b");
     });
   });
 

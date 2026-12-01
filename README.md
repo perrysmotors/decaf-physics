@@ -195,15 +195,22 @@ The function `Attractor` is built on, for code that is not a component, such as 
 ```ts
 function adoptChildren(
   container: HTMLElement,
-  options?: AttachOptions,
+  options?: AdoptOptions,
 ): Adoption;
+
+type AdoptOptions = Omit<AttachOptions, "onCollide" | "onBounce"> & {
+  onCollide?: (collision: Collision, child: HTMLElement) => void;
+  onBounce?: (bounce: Bounce, child: HTMLElement) => void;
+};
 
 type Adoption = {
   (): void;
-  update(options: AttachOptions): void;
+  update(options: AdoptOptions): void;
   readonly particles: readonly Particle[];
 };
 ```
+
+`AdoptOptions` are the `AttachOptions`, except that `onCollide` and `onBounce` are also given the child that collided or bounced, since every adopted child shares them. When two adopted children collide, each call gets the same `Collision` object.
 
 Attaches each element child of `container` with `options`, and keeps doing so as children are added or removed. It goes one level deep, so a child's own contents always move together. A child that is, or contains, an element already attached (such as a `Particle`), or an `Attractor`, is skipped and keeps its own settings. When such an element appears on or inside a child already adopted, adoption lets the child go where it is, keeping its `translate`. Returns a cleanup that detaches every adopted child, puts the children it let go back in their layout positions (unless one is, or holds, an element attached now) and stops watching, so it can be returned from an effect as it is. The cleanup also carries `update`, which replaces the options of every adopted child in place, as `Attachment.update` does, and is used for children adopted later, and `particles`, the engine particles of the children adopted at the moment it is read. `<World adopt>` calls this on its own element.
 

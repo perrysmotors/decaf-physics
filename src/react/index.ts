@@ -21,7 +21,7 @@ export { getWorld } from "./get-world.js";
 export { attachParticle } from "./attach.js";
 export type { AttachOptions, Attachment, DetachOptions } from "./attach.js";
 export { adoptChildren } from "./adopt.js";
-export type { Adoption } from "./adopt.js";
+export type { AdoptOptions, Adoption } from "./adopt.js";
 export type { Edges } from "./running-world.js";
 export type { Bounce, Collision } from "decaf-physics";
 export type { PointerMode } from "./pointer.js";
