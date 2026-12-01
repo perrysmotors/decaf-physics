@@ -138,6 +138,60 @@ function gainFor(speed: number, volume: number): number {
 /** Each sound's playback rate is up to this much either side of 1. */
 const PITCH_SPREAD = 0.05;
 
+/**
+ * The most sounds that play at once across the page. Triage measured up to
+ * 9 Collisions in a single Step as a pile of 30 landed, and each could play
+ * a sound; many more at once sounds like a roar, not a scatter, and costs
+ * the browser for little gain. When the page is full, the loudest hits are
+ * the ones heard. See `NOTES.md`.
+ */
+export const MAX_SOUNDS = 8;
+
+/**
+ * How long, in seconds, a sound takes to fade out when a louder one takes
+ * its place. Stopping a sound dead cuts its wave mid-swing, which clicks; a
+ * few milliseconds of fade is too short to hear as a fade but long enough
+ * not to click.
+ */
+export const FADE_OUT = 0.005;
+
+/** A sound playing, as the cap counts it. */
+type Voice = { level: number; source: AudioBufferSourceNode; gain: GainNode };
+
+/**
+ * The page's sounds playing, at most `MAX_SOUNDS` of them. A sound counts
+ * from when it starts until it ends, or until a louder one takes its place.
+ */
+function makeVoices() {
+  const playing = new Set<Voice>();
+  return {
+    /**
+     * Makes room for a sound at gain `level`, if it's loud enough to be
+     * heard: when the page is full, it fades out the quietest playing, or
+     * says no if this one is quieter than all of them.
+     */
+    admit(level: number, context: AudioContext): boolean {
+      if (playing.size < MAX_SOUNDS) return true;
+      let quietest: Voice | undefined;
+      for (const voice of playing) {
+        if (!quietest || voice.level < quietest.level) quietest = voice;
+      }
+      if (level < quietest!.level) return false;
+      playing.delete(quietest!);
+      const now = context.currentTime;
+      quietest!.gain.gain.setValueAtTime(quietest!.level, now);
+      quietest!.gain.gain.linearRampToValueAtTime(0, now + FADE_OUT);
+      quietest!.source.stop(now + FADE_OUT);
+      return true;
+    },
+    /** Counts a sound just started, until it ends. */
+    add(voice: Voice) {
+      playing.add(voice);
+      voice.source.onended = () => playing.delete(voice);
+    },
+  };
+}
+
 /** What made the sound: two particles meeting, or one off the World's edge. */
 export type SoundKind = "collision" | "bounce";
 
@@ -192,6 +246,7 @@ type SoundFile = {
 function makePlayer() {
   const files = new Map<string, SoundFile>();
   let context: AudioContext | undefined;
+  const voices = makeVoices();
 
   /** A file that failed is silent, with one warning, whatever went wrong. */
   function warn(url: string, error: unknown) {
@@ -242,6 +297,7 @@ function makePlayer() {
       const level = gainFor(speed, volume);
       // Dropped, never kept for later, until the audio is running.
       if (context?.state !== "running" || !buffer || level <= 0) return;
+      if (!voices.admit(level, context)) return;
       const source = context.createBufferSource();
       source.buffer = buffer;
       // A slightly different pitch each time, so repeats don't sound
@@ -251,6 +307,7 @@ function makePlayer() {
       gain.gain.value = level;
       source.connect(gain).connect(context.destination);
       source.start();
+      voices.add({ level, source, gain });
     },
     forget() {
       for (const type of GESTURES) {
