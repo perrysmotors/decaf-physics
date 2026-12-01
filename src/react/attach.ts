@@ -9,6 +9,7 @@ import {
   tether,
   wander,
   type Bounce,
+  type Collision,
   type Particle,
 } from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
@@ -57,11 +58,12 @@ export type AttachOptions = MassOptions & {
    */
   tether?: number;
   /**
-   * Called when the particle starts touching another: once per contact, not
-   * on every frame they stay touching. It is called from the World's loop,
-   * outside React, and causes no render by itself.
+   * Called when the particle starts touching another, with the Collision and
+   * its closing speed: once per contact, not on every frame they stay
+   * touching. It is called from the World's loop, outside React, and causes
+   * no render by itself.
    */
-  onCollide?: () => void;
+  onCollide?: (collision: Collision) => void;
   /**
    * Called when the particle hits the World's edge and is sent back, with
    * how fast it hit and which edge: once per hit, never while it rests
@@ -283,8 +285,8 @@ export function startMoving(
     get restless() {
       return wanderOptions.strength !== 0;
     },
-    collided() {
-      current.onCollide?.();
+    collided(collision) {
+      current.onCollide?.(collision);
     },
     bounced(bounce) {
       current.onBounce?.(bounce);

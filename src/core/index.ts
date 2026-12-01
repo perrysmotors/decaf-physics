@@ -6,7 +6,7 @@ export { seededRandom } from "./random.js";
 export { step } from "./step.js";
 export { gravity } from "./forces.js";
 export { collide } from "./collision.js";
-export type { CollideOptions } from "./collision.js";
+export type { CollideOptions, Collision } from "./collision.js";
 export { attract } from "./attract.js";
 export type { AttractOptions } from "./attract.js";
 export { wander } from "./wander.js";

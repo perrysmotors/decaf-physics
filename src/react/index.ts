@@ -23,7 +23,7 @@ export type { AttachOptions, Attachment, DetachOptions } from "./attach.js";
 export { adoptChildren } from "./adopt.js";
 export type { Adoption } from "./adopt.js";
 export type { Edges } from "./running-world.js";
-export type { Bounce } from "decaf-physics";
+export type { Bounce, Collision } from "decaf-physics";
 export type { PointerMode } from "./pointer.js";
 export { useTilt } from "./tilt.js";
 export type { TiltState } from "./tilt.js";
