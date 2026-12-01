@@ -41,8 +41,7 @@ export function isShown(
   name: string,
   props: Record<string, unknown>,
 ): boolean {
-  const { hidden } = controlsOf(component)[name] ?? {};
-  return typeof hidden === "function" ? !hidden(props) : !hidden;
+  return isShownAmong(controlsOf(component), name, props);
 }
 
 // Each control type stands for itself; the controls are never shown here.
@@ -50,3 +49,24 @@ export const ControlType = new Proxy({}, { get: (_, name) => name }) as Record<
   string,
   string
 >;
+
+/** The controls inside object control `name` of `component`, by prop name. */
+export function controlsIn(
+  component: unknown,
+  name: string,
+): Record<string, Control> {
+  return (controlsOf(component)[name]?.controls ?? {}) as Record<
+    string,
+    Control
+  >;
+}
+
+/** Whether an object control shows its control `name`, given its values. */
+export function isShownAmong(
+  controls: Record<string, Control>,
+  name: string,
+  values: Record<string, unknown>,
+): boolean {
+  const { hidden } = controls[name] ?? {};
+  return typeof hidden === "function" ? !hidden(values) : !hidden;
+}

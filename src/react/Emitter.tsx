@@ -10,8 +10,9 @@ import {
   useState,
   type ComponentPropsWithoutRef,
   type CSSProperties,
+  type RefObject,
 } from "react";
-import { seededRandom } from "decaf-physics";
+import { seededRandom, type Bounce, type Collision } from "decaf-physics";
 import {
   attachParticle,
   type AttachOptions,
@@ -46,6 +47,19 @@ export type EmitterOptions = MassOptions & {
   duration?: number;
   /** The name of the World to join, used when the Emitter is not inside a World element. */
   world?: string;
+  /**
+   * Called when an emitted particle starts touching another, with the
+   * Collision and its Closing speed, and that particle's element: once per
+   * Collision. As `AttachOptions.onCollide`, it is called from the World's
+   * loop, outside React.
+   */
+  onCollide?: (collision: Collision, particle: HTMLElement) => void;
+  /**
+   * Called when an emitted particle bounces off the World's edge, with the
+   * Bounce and that particle's element. As `AttachOptions.onBounce`, it is
+   * called from the World's loop, outside React.
+   */
+  onBounce?: (bounce: Bounce, particle: HTMLElement) => void;
 } & Pick<
     AttachOptions,
     "collides" | "fixed" | "wander" | "tether" | "draggable"
@@ -53,6 +67,9 @@ export type EmitterOptions = MassOptions & {
 
 export type EmitterProps = Omit<ComponentPropsWithoutRef<"div">, "children"> &
   EmitterOptions;
+
+/** An Emitter's callbacks, shared by every particle it makes. */
+type EmittedEvents = Pick<EmitterOptions, "onCollide" | "onBounce">;
 
 /** The colour of every particle when no colours are given. */
 const GREY = "#999999";
@@ -100,6 +117,8 @@ export function Emitter({
   wander,
   tether,
   draggable,
+  onCollide,
+  onBounce,
   style,
   ...rest
 }: EmitterProps) {
@@ -185,6 +204,13 @@ export function Emitter({
     };
   }, [world, mount]);
 
+  // The latest callbacks, read when a particle collides or bounces, so a
+  // changed one neither remakes nor moves the particles.
+  const events = useRef<EmittedEvents>({});
+  useEffect(() => {
+    events.current = { onCollide, onBounce };
+  });
+
   const shown = mount === "overTime" ? Math.min(arrived, count) : count;
   const options: AttachOptions = {
     // The types allow one or the other; given both anyway, the mass wins.
@@ -215,6 +241,7 @@ export function Emitter({
                 size={particle.size}
                 color={particle.color}
                 options={options}
+                events={events}
               />
             );
           })}
@@ -230,16 +257,25 @@ function Emitted({
   size,
   color,
   options,
+  events,
 }: {
   x: number;
   y: number;
   size: number;
   color: string;
   options: AttachOptions;
+  events: RefObject<EmittedEvents>;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const attachment = useRef<Attachment>(null);
-  const attached = { ...options, radius: size / 2 };
+  const attached: AttachOptions = {
+    ...options,
+    radius: size / 2,
+    // Each tells the Emitter's callbacks which particle it is.
+    onCollide: (collision) =>
+      events.current.onCollide?.(collision, ref.current!),
+    onBounce: (bounce) => events.current.onBounce?.(bounce, ref.current!),
+  };
 
   useEffect(() => {
     const made = attachParticle(ref.current!, attached);
@@ -250,7 +286,8 @@ function Emitted({
     };
   }, []);
 
-  // A changed option mutates the existing particle; a changed `world` moves it.
+  // A changed option mutates the existing particle; a changed `world` moves
+  // it. Functions are left out of the key; the callbacks are followed above.
   useEffect(() => {
     attachment.current?.update(attached);
   }, [JSON.stringify(attached)]);
