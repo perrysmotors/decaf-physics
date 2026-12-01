@@ -19,8 +19,9 @@ export type WorldProps = ComponentPropsWithoutRef<"div"> & {
   /**
    * Follows Tilt: while Tilt is On, gravity comes from the phone's lean, with
    * this strength in px/s² when it stands upright and none when it lies
-   * flat. `gravity` applies while Tilt is Off, and before its first reading.
-   * Turn Tilt on with `useTilt`. Defaults to not following.
+   * flat. A negative strength pulls away from the floor instead, so things
+   * rise like bubbles. `gravity` applies while Tilt is Off, and before its
+   * first reading. Turn Tilt on with `useTilt`. Defaults to not following.
    */
   tilt?: number;
   /** What happens at the World element's bounds. Defaults to bounce. */

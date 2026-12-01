@@ -96,9 +96,9 @@ Place it inside the Stage to act on that World. Placed anywhere else, such as in
 
 ### Steering a World with Tilt
 
-Tilt lets visitors steer a World by tilting their phone: everything slides towards the low side, harder the further the phone leans, and lying the phone flat calms things down.
+Tilt lets visitors steer a World by tilting their phone: everything slides towards the low side (or rises towards the high side, like bubbles), harder the further the phone leans, and lying the phone flat calms things down.
 
-1. Set the World's **Tilt** control to **Follow**. Its **Tilt Strength** is how hard things fall when the phone stands upright. While Tilt is off, the World uses its own Gravity and Direction, so set Gravity to 0 to have things float until the visitor turns Tilt on.
+1. Set the World's **Tilt** control to **Follow**. Its **Tilt Strength** is how hard things fall when the phone stands upright; make it negative and they rise instead, like bubbles in a liquid. While Tilt is off, the World uses its own Gravity and Direction, so set Gravity to 0 to have things float until the visitor turns Tilt on.
 2. Add a **Tilt** button anywhere on the page, and connect a layer to each of its **Off** and **On** slots, such as two icons. It shows the one that matches. Visitors tap it to turn Tilt on, and tap again to turn it off. On an iPhone, the first tap asks the visitor for permission.
 3. Leave its **Unavailable** slot empty, and the button disappears where Tilt cannot work: on a desktop, without a sensor, when the visitor refused permission, or when they have asked their device to reduce motion. Or connect a layer to say so.
 
@@ -144,7 +144,7 @@ The World has an **On Settle** event, a Particle an **On Collide** event, and a 
 | **Gravity**       | How hard layers fall. 0 (the default) is none, so they float. Around 1000 is a brisk fall.                                                                                                   |
 | **Direction**     | Which way gravity pulls, in degrees: 180° is down, 90° right, 0° up, 270° left. Shown when Gravity is above 0.                                                                               |
 | **Tilt**          | Follow makes the visitor's phone steer the World while Tilt is on: see Steering a World with Tilt. Gravity and Direction apply while it is off. Ignore (the default) leaves the World alone. |
-| **Tilt Strength** | How hard things fall when the phone stands upright, in px/s². 1000 by default. Shown when Tilt is Follow.                                                                                    |
+| **Tilt Strength** | How hard things fall when the phone stands upright, in px/s². Negative makes them rise instead, like bubbles. 1000 by default. Shown when Tilt is Follow.                                    |
 | **Edges**         | What happens at the World's edges. Bounce (the default) keeps layers inside. Wrap brings a layer that leaves one side back in on the other. None lets them leave.                            |
 | **Collisions**    | Whether layers bump into each other. On by default.                                                                                                                                          |
 | **Pointer**       | Makes the visitor's cursor pull layers towards it (Attract) or push them away (Repel). On a phone it works while a finger is down and never stops the page scrolling. None by default.       |

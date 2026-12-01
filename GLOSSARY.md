@@ -139,4 +139,4 @@ How far and which way the visitor's phone leans away from flat. A world can take
 _Avoid_: Motion, orientation, accelerometer, gyro
 
 **Tilt gravity**:
-The gravity a world following Tilt takes from it while Tilt is on: the part of real gravity lying along the screen, so zero when the phone lies flat and the world's Tilt Strength when it stands upright, pointing towards the floor. Before Tilt's first reading, and while it is off, the world uses its own gravity.
+The gravity a world following Tilt takes from it while Tilt is on: the part of real gravity lying along the screen, so zero when the phone lies flat and the world's Tilt Strength when it stands upright, pointing towards the floor, or away from it when the Tilt Strength is negative, so things rise like bubbles. Before Tilt's first reading, and while it is off, the world uses its own gravity.
