@@ -54,6 +54,9 @@ export function fakePage() {
     return nextFrame++;
   });
   vi.stubGlobal("cancelAnimationFrame", (id: number) => frames.delete(id));
+  // The page's clock keeps the frames' time, as a browser's does, so time
+  // passes only as frames run.
+  vi.spyOn(performance, "now").mockImplementation(() => now);
   /** Runs `count` animation frames, a 60th of a second apart. */
   function frame(count = 1) {
     for (let i = 0; i < count; i++) {

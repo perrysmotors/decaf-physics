@@ -65,10 +65,13 @@ export default function Particle({
     <PhysicsParticle
       {...options}
       world={world.trim() || undefined}
-      // Framer's events carry no data, so the Collision is not passed on.
-      onCollide={() => onCollide?.()}
+      onCollide={(collision) => {
+        playSound.onCollide(collision);
+        // Framer's events carry no data, so the Collision is not passed on.
+        onCollide?.();
+      }}
       onBounce={(bounce) => {
-        playSound("bounce", bounce.speed);
+        playSound.onBounce(bounce);
         if (bounce.speed >= MIN_BOUNCE_SPEED) onBounce?.();
       }}
       // Positioned on the canvas only, for the circle to centre on; preview

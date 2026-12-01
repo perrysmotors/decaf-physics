@@ -10,7 +10,10 @@
 // for later, so nothing bursts out on the first tap.
 //
 // Also here: a layer's sound settings, their property controls, and
-// `useSound`, which a component calls to play its layer's sound.
+// `useSound`, which a component calls to play its layer's sound. Before a
+// sound reaches the player, `soundOnCollide` and `soundOnBounce` decide
+// whether the layer plays at all: one sound per file per Collision, and a
+// short cooldown after each sound a layer plays.
 
 import {
   ControlType,
@@ -18,6 +21,13 @@ import {
   type ObjectPropertyControlDescription,
 } from "framer";
 import { useEffect, useRef, useState } from "react";
+
+// The React layer's types, as much as a sound needs: they can't be imported,
+// since the bundled file Framer gets carries none.
+/** A Collision as the World reports it, with its closing speed in px/s. */
+type Collision = { speed: number };
+/** A Bounce as the World reports it, with its speed in px/s. */
+type Bounce = { speed: number };
 
 /** A layer's sound settings as the property panel holds them. */
 export type SoundSettings = {
@@ -42,7 +52,7 @@ export const soundControls: {
     title: "Sound",
     allowedFileTypes: soundFileTypes,
     description:
-      "Plays when it bounces off the World's edge, louder the harder.",
+      "Plays when it collides or bounces off the World's edge, louder the harder.",
   },
   volume: {
     type: ControlType.Number,
@@ -63,17 +73,20 @@ export const soundControls: {
   },
 };
 
+/** What plays a layer's sound: call it on the layer's Collisions and Bounces. */
+export type LayerSound = {
+  onCollide(collision: Collision): void;
+  onBounce(bounce: Bounce): void;
+};
+
 /**
- * A layer's sound: a function to call with what happened and how fast,
- * which plays Sound or Edge Sound through the page's sound player. On the
- * canvas it does nothing, and no player is made. Once the layer unmounts it
- * starts no new sounds; any already playing finish.
+ * A layer's sound: plays Sound or Edge Sound through the page's sound
+ * player when the layer collides or bounces. On the canvas it does nothing,
+ * and no player is made. Once the layer unmounts it starts no new sounds;
+ * any already playing finish.
  */
-export function useSound({
-  sound,
-  volume,
-  edgeSound,
-}: Partial<SoundSettings>): (kind: SoundKind, speed: number) => void {
+export function useSound(settings: Partial<SoundSettings>): LayerSound {
+  const { sound, edgeSound } = settings;
   const isStatic = useIsStaticRenderer();
   // Who the sound plays for, the same on every render.
   const [layer] = useState(() => ({}));
@@ -82,19 +95,122 @@ export function useSound({
   useEffect(() => {
     if (isStatic) return;
     mounted.current = true;
-    for (const url of [sound, edgeSound]) {
-      if (url) soundPlayer().load(url);
-    }
+    loadSounds({ sound, edgeSound });
     return () => {
       mounted.current = false;
     };
   }, [isStatic, sound, edgeSound]);
 
-  return (kind, speed) => {
-    const url = (kind === "bounce" && edgeSound) || sound;
-    if (!mounted.current || !url) return;
-    soundPlayer().play({ url, layer, speed, volume: volume ?? 1, kind });
+  return {
+    onCollide(collision) {
+      if (mounted.current) soundOnCollide(layer, settings, collision);
+    },
+    onBounce(bounce) {
+      if (mounted.current) soundOnBounce(layer, settings, bounce);
+    },
   };
+}
+
+/** Starts fetching a layer's sound files, so they are ready to play. */
+export function loadSounds({ sound, edgeSound }: Partial<SoundSettings>) {
+  for (const url of [sound, edgeSound]) {
+    if (url) soundPlayer().load(url);
+  }
+}
+
+/**
+ * How long, in ms, a layer stays silent after it plays a sound. A pile
+ * landing, or a layer rattling between two others, meets many times in a
+ * few Steps; one sound per layer in that time sounds like a scatter, where
+ * one for every meeting would roar. 60 ms is shorter than the gap we hear
+ * between separate knocks, so distinct hits still sound distinct.
+ */
+export const SOUND_COOLDOWN = 60;
+
+/** When each layer last played, or last met a Collision that played. */
+const cooling = new WeakMap<object, { since: number; collision?: Collision }>();
+
+/** The layers told of each recent Collision, and the files it has played. */
+const collisions = new WeakMap<
+  Collision,
+  { layers: Set<object>; played: Set<string> }
+>();
+
+/**
+ * Whether `layer` is still cooling down at `now`. A cooldown that
+ * `collision` itself started doesn't count: the other layer in it may still
+ * play a file of its own.
+ */
+function isCooling(layer: object, now: number, collision?: Collision) {
+  const last = cooling.get(layer);
+  return (
+    last !== undefined &&
+    now - last.since < SOUND_COOLDOWN &&
+    (collision === undefined || last.collision !== collision)
+  );
+}
+
+/**
+ * Plays `layer`'s Sound for a Collision. Call it for both layers in the
+ * Collision, with the same `collision` object the World reported: that is
+ * how the two are known to be one Collision. Each file plays once per
+ * Collision, and once one plays, both layers start their cooldown. Call it
+ * for a layer with no Sound too, so its cooldown starts.
+ */
+export function soundOnCollide(
+  layer: object,
+  { sound, volume = 1 }: Partial<SoundSettings>,
+  collision: Collision,
+) {
+  const now = performance.now();
+  let met = collisions.get(collision);
+  if (!met) {
+    met = { layers: new Set(), played: new Set() };
+    collisions.set(collision, met);
+  }
+  met.layers.add(layer);
+  const plays =
+    sound !== undefined &&
+    sound !== "" &&
+    gainFor(collision.speed, volume) > 0 &&
+    !met.played.has(sound) &&
+    !isCooling(layer, now, collision);
+  if (plays) {
+    met.played.add(sound);
+    soundPlayer().play({
+      url: sound,
+      layer,
+      speed: collision.speed,
+      volume,
+      kind: "collision",
+    });
+  }
+  if (met.played.size > 0) {
+    for (const each of met.layers) {
+      cooling.set(each, { since: now, collision });
+    }
+  }
+}
+
+/** Plays `layer`'s Edge Sound, or else its Sound, for a Bounce. */
+export function soundOnBounce(
+  layer: object,
+  { sound, edgeSound, volume = 1 }: Partial<SoundSettings>,
+  bounce: Bounce,
+) {
+  const url = edgeSound || sound;
+  const now = performance.now();
+  if (!url || gainFor(bounce.speed, volume) <= 0 || isCooling(layer, now)) {
+    return;
+  }
+  cooling.set(layer, { since: now });
+  soundPlayer().play({
+    url,
+    layer,
+    speed: bounce.speed,
+    volume,
+    kind: "bounce",
+  });
 }
 
 /**
