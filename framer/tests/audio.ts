@@ -6,7 +6,22 @@
 import { vi } from "vitest";
 
 /** A sound the player started. */
-export type Played = { url: string; gain: number; rate: number };
+export type Played = {
+  url: string;
+  gain: number;
+  rate: number;
+  /** When the player told it to stop, in the context's time, if it did. */
+  stoppedAt?: number;
+  /** The changes to its gain the player scheduled, in order. */
+  ramps: Ramp[];
+  /** Whether the browser has said it ended: played out, or stopped. */
+  ended: boolean;
+};
+
+/** A change to a gain the player scheduled: to `value`, by time `at`. */
+export type Ramp = { value: number; at: number };
+
+type FakeGain = { value: number; ramps?: Ramp[] };
 
 /**
  * Fakes `fetch` and `AudioContext` on the page. URLs in `unfetchable` fail
@@ -19,6 +34,8 @@ export function fakeAudio({
   const played: Played[] = [];
   const contexts: FakeAudioContext[] = [];
   const decoded: string[] = [];
+  /** How to end each sound started, as the browser does when it finishes. */
+  const ending = new Map<Played, () => void>();
 
   const fetch = vi.fn(async (url: string) => {
     if (unfetchable.includes(url)) {
@@ -48,28 +65,55 @@ export function fakeAudio({
       decoded.push(url);
       return { url };
     }
+    /** The context's clock, in seconds. It stays still in the tests. */
+    currentTime = 0;
     async resume() {
       this.state = "running";
     }
     createGain() {
-      return { gain: { value: 1 }, connect: (next: unknown) => next };
+      const ramps: Ramp[] = [];
+      const gain = {
+        value: 1,
+        ramps,
+        setValueAtTime(value: number, at: number) {
+          ramps.push({ value, at });
+        },
+        linearRampToValueAtTime(value: number, at: number) {
+          ramps.push({ value, at });
+        },
+      };
+      return { gain, connect: (next: unknown) => next };
     }
     createBufferSource() {
       // The gain node it plays through, read when it starts.
-      let through = { gain: { value: 1 } };
+      let through: { gain: FakeGain } = { gain: { value: 1 } };
+      let sound: Played | undefined;
       const source = {
         buffer: null as { url: string } | null,
         playbackRate: { value: 1 },
-        connect(node: { gain: { value: number } }) {
+        onended: null as (() => void) | null,
+        connect(node: { gain: FakeGain }) {
           through = node;
           return node;
         },
         start() {
-          played.push({
+          const started: Played = {
             url: source.buffer!.url,
             gain: through.gain.value,
             rate: source.playbackRate.value,
+            ramps: through.gain.ramps ?? [],
+            ended: false,
+          };
+          sound = started;
+          played.push(started);
+          ending.set(started, () => {
+            if (started.ended) return;
+            started.ended = true;
+            source.onended?.();
           });
+        },
+        stop(when = 0) {
+          if (sound) sound.stoppedAt = when;
         },
       };
       return source;
@@ -86,6 +130,16 @@ export function fakeAudio({
     decoded,
     /** The AudioContexts made, in order. */
     contexts,
+    /** The sounds started that haven't ended or been told to stop. */
+    playing() {
+      return played.filter(
+        (sound) => !sound.ended && sound.stoppedAt === undefined,
+      );
+    },
+    /** A sound reaches its end, and the browser says so. */
+    end(sound: Played) {
+      ending.get(sound)!();
+    },
     /** The browser suspends the page's audio, as iOS does in the background. */
     suspend() {
       for (const context of contexts) context.state = "suspended";
