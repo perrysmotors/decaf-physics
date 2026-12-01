@@ -385,13 +385,15 @@ function makePlayer() {
 
   /**
    * On a gesture: makes the page's audio, the first time, and decodes the
-   * files waiting for it; or resumes it once the browser has suspended it.
+   * files waiting for it; or resumes it once the browser has stopped it:
+   * suspended, or, on iOS Safari after a call or in the background,
+   * "interrupted".
    */
   function start() {
     if (!context) {
       context = new AudioContext();
       for (const file of files.values()) decode(file);
-    } else if (context.state === "suspended") {
+    } else if (context.state !== "running" && context.state !== "closed") {
       void context.resume();
     }
   }

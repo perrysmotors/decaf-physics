@@ -144,6 +144,15 @@ export function fakeAudio({
     suspend() {
       for (const context of contexts) context.state = "suspended";
     },
+    /**
+     * The browser interrupts the page's audio, as iOS Safari does for a call
+     * or once the page goes to the background.
+     */
+    interrupt() {
+      for (const context of contexts) {
+        context.state = "interrupted" as AudioContextState;
+      }
+    },
   };
 }
 

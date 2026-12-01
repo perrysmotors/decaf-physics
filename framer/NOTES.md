@@ -144,7 +144,7 @@ Seen on 26 November 2026 in the "decaf-physics scratch" project. The five genera
   - Nothing plays before the first tap or click, and the first tap brings no burst of sounds from the Bounces before it. Afterwards, Bounces play. Result: not yet checked.
   - Give it an Edge Sound (a different file): that plays on the walls instead of Sound. Result: not yet checked.
   - On an iPhone, the silent switch mutes it. Result: not yet checked.
-  - After switching to another app and back on a phone, Bounces stay silent until the next tap, then play again. Result: not yet checked.
+  - After switching to another app and back on a phone, Bounces stay silent until the next tap, then play again. On an iPhone, also take a phone call and come back: iOS Safari reports its audio "interrupted" then, not "suspended", and the next tap resumes it the same way. Result: not yet checked.
   - On the canvas, nothing plays, and the browser's network panel shows no request for the file. Result: not yet checked.
   - Volume is hidden until Sound or Edge Sound is set. Result: not yet checked.
   - With many layers with a Sound bouncing at once (say 30 dropped together), it sounds like a scatter of the hardest hits, not a roar, and there are no clicks as quieter sounds make way for louder ones. Result: not yet checked.

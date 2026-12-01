@@ -225,3 +225,15 @@ test("while the audio is suspended again, sounds are dropped until a gesture", a
   gainAt(2000);
   expect(audio.played).toHaveLength(1);
 });
+
+test("while the audio is interrupted, sounds are dropped until a gesture", async () => {
+  await ready();
+  audio.interrupt();
+  gainAt(2000);
+  expect(audio.played).toEqual([]);
+  gesture();
+  await settle();
+  expect(audio.played).toEqual([]);
+  gainAt(2000);
+  expect(audio.played).toHaveLength(1);
+});
