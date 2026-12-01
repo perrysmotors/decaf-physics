@@ -365,3 +365,16 @@ test("a coincident pair reports a closing speed of 0", () => {
 
   expect(speeds).toEqual([0]);
 });
+
+test("a push from one pair doesn't count towards another pair's closing speed in the same Step", () => {
+  // In a row, none moving. The first two overlap a lot, and pushing them
+  // apart moves the middle one towards the last, which it just touches.
+  const { world, speeds } = thrownTogether([
+    { x: 0, y: 0, velocity: { x: 0, y: 0 } },
+    { x: 10, y: 0, velocity: { x: 0, y: 0 } },
+    { x: 29, y: 0, velocity: { x: 0, y: 0 } },
+  ]);
+  step(world, 1 / 60);
+
+  expect(speeds).toEqual([0, 0]);
+});

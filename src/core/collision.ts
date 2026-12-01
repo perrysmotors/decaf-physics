@@ -64,23 +64,57 @@ export function collide(options: CollideOptions = {}): Constraint {
     stamps.set(b, steps);
   }
 
-  function touch(a: Particle, b: Particle, dt: number): void {
+  // The particles taking part this Step, and how far each had moved this
+  // Step before any were pushed apart. Closing speeds are measured from that,
+  // so one pair's push can't count towards another's. Kept between Steps so
+  // they are refilled, not reallocated.
+  const colliding: Particle[] = [];
+  const movedX: number[] = [];
+  const movedY: number[] = [];
+  // The length of the Step being taken.
+  let dt = 0;
+
+  /**
+   * How fast the particles at `i` and `j` were approaching each other along
+   * the line between their centres, in px/s. 0 when they were not
+   * approaching, or are coincident and so have no line between them.
+   */
+  function closingSpeed(i: number, j: number): number {
+    const a = colliding[i]!;
+    const b = colliding[j]!;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance === 0) return 0;
+    // How far b moved relative to a this Step, along the line from a to b.
+    // Approaching makes it negative.
+    const along =
+      ((movedX[j]! - movedX[i]!) * dx + (movedY[j]! - movedY[i]!) * dy) /
+      distance;
+    return Math.max(0, -along / dt);
+  }
+
+  function touch(i: number, j: number): void {
+    const a = colliding[i]!;
+    const b = colliding[j]!;
     const startedTouching = touched.get(a)?.get(b) !== steps - 1;
     // Stamped both ways round, since pairs may be visited in either order.
     stamp(a, b);
     stamp(b, a);
     if (startedTouching) {
-      options.onCollide?.(a, b, { speed: closingSpeed(a, b, dt) });
+      options.onCollide?.(a, b, { speed: closingSpeed(i, j) });
     }
   }
 
-  function separate(a: Particle, b: Particle, dt: number): void {
+  function separate(i: number, j: number): void {
+    const a = colliding[i]!;
+    const b = colliding[j]!;
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     const reach = a.radius + b.radius;
     let distance = Math.hypot(dx, dy);
     if (distance >= reach) return;
-    touch(a, b, dt);
+    touch(i, j);
     if (isFixed(a) && isFixed(b)) return;
     const push = (reach - distance) * STIFFNESS;
 
@@ -101,52 +135,35 @@ export function collide(options: CollideOptions = {}): Constraint {
     b.y += ny * push * shareB;
   }
 
-  // The particles taking part this Step. Kept between Steps so it is refilled,
-  // not reallocated.
-  const colliding: Particle[] = [];
-
-  return (world, dt) => {
+  return (world, stepLength) => {
     steps++;
+    dt = stepLength;
     // Read fresh every Step, so particles can be added, removed or opted out
     // at any time.
     colliding.length = 0;
+    movedX.length = 0;
+    movedY.length = 0;
     for (const particle of world.particles) {
-      if (particle.collides) colliding.push(particle);
+      if (!particle.collides) continue;
+      colliding.push(particle);
+      movedX.push(particle.x - particle.px);
+      movedY.push(particle.y - particle.py);
     }
-    forEachPair(colliding, (a, b) => separate(a, b, dt));
+    forEachPair(colliding.length, separate);
   };
 }
 
 /**
- * How fast `a` and `b` are approaching each other along the line between
- * their centres, in px/s, from how far each moved this Step. 0 when they are
- * not approaching, or are coincident and so have no line between them.
- */
-function closingSpeed(a: Particle, b: Particle, dt: number): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance === 0) return 0;
-  // How far b moved relative to a this Step, along the line from a to b.
-  // Approaching makes it negative.
-  const along =
-    ((b.x - b.px - (a.x - a.px)) * dx + (b.y - b.py - (a.y - a.py)) * dy) /
-    distance;
-  return Math.max(0, -along / dt);
-}
-
-/**
- * Calls `visit` once for every pair that might be touching. This tries every
- * pair, which is fine for a few hundred particles. A spatial grid could
- * replace it, visiting only neighbours, without anything else changing.
+ * Calls `visit` once for every pair, by index, out of `count` particles that
+ * might be touching. This tries every pair, which is fine for a few hundred
+ * particles. A spatial grid could replace it, visiting only neighbours,
+ * without anything else changing.
  */
 function forEachPair(
-  particles: readonly Particle[],
-  visit: (a: Particle, b: Particle) => void,
+  count: number,
+  visit: (i: number, j: number) => void,
 ): void {
-  for (let i = 0; i < particles.length; i++) {
-    for (let j = i + 1; j < particles.length; j++) {
-      visit(particles[i]!, particles[j]!);
-    }
+  for (let i = 0; i < count; i++) {
+    for (let j = i + 1; j < count; j++) visit(i, j);
   }
 }
