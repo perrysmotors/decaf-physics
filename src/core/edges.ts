@@ -46,11 +46,11 @@ export function edges(
         wrap(particle, bounds);
         continue;
       }
-      const hit = bounce(particle, bounds);
-      if (hit) {
+      const sentBack = bounce(particle, bounds);
+      if (sentBack) {
         options.onBounce?.(particle, {
-          speed: hit.distance / dt,
-          edge: hit.edge,
+          speed: sentBack.distance / dt,
+          edge: sentBack.edge,
         });
       }
     }
@@ -58,7 +58,7 @@ export function edges(
 }
 
 /** How far a particle moved towards the edge it bounced off, that Step. */
-type Hit = { distance: number; edge: Bounce["edge"] };
+type SentBack = { distance: number; edge: Bounce["edge"] };
 
 /**
  * Moves a particle that overlaps an edge back inside, radius and all. One
@@ -67,9 +67,10 @@ type Hit = { distance: number; edge: Bounce["edge"] };
  * against it by gravity or a push, and it stops instead of jittering. One
  * already heading back in keeps going.
  *
- * Returns the hit when it was sent back, the faster one on a corner.
+ * Returns how it was sent back, if it was: on a corner, along the axis it was
+ * moving faster on.
  */
-function bounce(particle: Particle, bounds: Bounds): Hit | undefined {
+function bounce(particle: Particle, bounds: Bounds): SentBack | undefined {
   const { radius } = particle;
   const across = bounceAlong(
     particle,
@@ -83,14 +84,20 @@ function bounce(particle: Particle, bounds: Bounds): Hit | undefined {
     bounds.y + radius,
     bounds.y + bounds.height - radius,
   );
-  const sideways = across && hitOf(across, "left", "right");
-  const upright = down && hitOf(down, "top", "bottom");
-  if (!sideways || !upright) return sideways || upright || undefined;
-  return upright.distance > sideways.distance ? upright : sideways;
+  const sentBackX =
+    across === undefined ? undefined : sentBackOf(across, "left", "right");
+  const sentBackY =
+    down === undefined ? undefined : sentBackOf(down, "top", "bottom");
+  if (!sentBackX || !sentBackY) return sentBackX ?? sentBackY;
+  return sentBackY.distance > sentBackX.distance ? sentBackY : sentBackX;
 }
 
-/** The hit for a signed distance moved along one axis, towards `low` or `high`. */
-function hitOf(moved: number, low: Bounce["edge"], high: Bounce["edge"]): Hit {
+/** A signed distance moved along one axis, towards edge `low` or `high`. */
+function sentBackOf(
+  moved: number,
+  low: Bounce["edge"],
+  high: Bounce["edge"],
+): SentBack {
   return { distance: Math.abs(moved), edge: moved < 0 ? low : high };
 }
 
@@ -98,15 +105,14 @@ function hitOf(moved: number, low: Bounce["edge"], high: Bounce["edge"]): Hit {
  * Bounces along one axis, keeping the particle's centre from `min` to `max`.
  * Verlet keeps no velocity, so speed is set through the previous position.
  *
- * Returns how far it moved that Step, signed, when it was sent back, and zero
- * otherwise.
+ * Returns how far it moved that Step, signed, when it was sent back.
  */
 function bounceAlong(
   particle: Particle,
   axis: "x" | "y",
   min: number,
   max: number,
-): number {
+): number | undefined {
   const previous = axis === "x" ? "px" : "py";
   const position = particle[axis];
   const was = particle[previous];
@@ -114,9 +120,9 @@ function bounceAlong(
   // Bounds too small for the particle: it is held at their centre.
   if (min > max) {
     particle[axis] = particle[previous] = (min + max) / 2;
-    return 0;
+    return undefined;
   }
-  if (position >= min && position <= max) return 0;
+  if (position >= min && position <= max) return undefined;
 
   const wall = position < min ? min : max;
   const moved = position - was;
@@ -129,7 +135,7 @@ function bounceAlong(
     particle[previous] = wall + moved;
     return moved;
   }
-  return 0;
+  return undefined;
 }
 
 /**
