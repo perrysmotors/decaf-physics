@@ -82,7 +82,7 @@ export function attachAttractor(
     update(next) {
       apply(next);
       member.rename(next.world);
-      member.wake();
+      member.wake({ quietly: true });
     },
     detach() {
       member.leave();

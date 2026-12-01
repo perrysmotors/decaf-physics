@@ -12,6 +12,7 @@
 // World again if it stops and starts again, as it does under StrictMode.
 
 import type { RunningWorld } from "./running-world.js";
+import type { Waking } from "./settling.js";
 
 /** What a World is listed under. */
 type WorldKey = Element | string;
@@ -30,7 +31,7 @@ export type Member = {
   /** The World running now, if any. */
   world(): RunningWorld | undefined;
   /** Wakes the World; does nothing if none is running. */
-  wake(): void;
+  wake(waking?: Waking): void;
   /**
    * Changes the World name, leaving the old World and joining the new one.
    * Does nothing if the key stays the same, as it does for an element inside
@@ -209,7 +210,7 @@ function joinMember(
 
   const member: Member = {
     world: () => (key ? worlds.get(key) : undefined),
-    wake: () => member.world()?.wake(),
+    wake: (waking) => member.world()?.wake(waking),
     rename(next) {
       const nextKey = worldElement ?? next;
       if (left || nextKey === key) return;

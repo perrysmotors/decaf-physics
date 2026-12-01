@@ -143,13 +143,23 @@ describe("a settled World wakes", () => {
     children: <div id="a">a</div>,
   });
 
-  test.each<{ name: string; setup?: Setup; input: () => void }>([
+  // A change to the World's setup wakes it quietly, with no onWake: code
+  // that changes a World's settings in onSettle would otherwise hear onWake
+  // at once. These rows say `quietly`.
+  test.each<{
+    name: string;
+    setup?: Setup;
+    input: () => void;
+    quietly?: boolean;
+  }>([
     {
       name: "when a World prop changes",
+      quietly: true,
       input: () => rerender(scene({ world: { gravity: { x: 0, y: 1000 } } })),
     },
     {
       name: "when a Particle option changes",
+      quietly: true,
       input: () => rerender(scene({ a: { mass: 2 } })),
     },
     {
@@ -158,6 +168,7 @@ describe("a settled World wakes", () => {
     },
     {
       name: "when the World resizes",
+      quietly: true,
       input: () =>
         browser.resize("[data-world]", {
           x: 0,
@@ -199,6 +210,17 @@ describe("a settled World wakes", () => {
       },
     },
     {
+      name: "when an Attractor's options change",
+      quietly: true,
+      setup: { more: attractor },
+      input: () =>
+        rerender(
+          scene({
+            more: <Attractor id="target" strength={3000} reach={50} />,
+          }),
+        ),
+    },
+    {
       name: "when a Force is added",
       input: () => {
         act(() => {
@@ -219,10 +241,11 @@ describe("a settled World wakes", () => {
     },
     {
       name: "when the adopt options change",
+      quietly: true,
       setup: adopted(1),
       input: () => rerender(scene(adopted(2))),
     },
-  ])("$name", ({ setup, input }) => {
+  ])("$name", ({ setup, input, quietly }) => {
     browser.layout("#target", { x: 295, y: 145, width: 10, height: 10 });
     mount(scene(setup));
     frames(SETTLE);
@@ -230,7 +253,7 @@ describe("a settled World wakes", () => {
 
     input();
 
-    expect(onWake).toHaveBeenCalledTimes(1);
+    expect(onWake).toHaveBeenCalledTimes(quietly ? 0 : 1);
     expect(browser.frameQueued()).toBe(true);
     // Awake, then settled again once nothing more happens.
     frames(SETTLE * 10);
@@ -500,10 +523,17 @@ describe("collisions", () => {
     frames(SETTLE);
     reflow();
     frames(SETTLE * 10);
+    // A resize wakes it quietly; adding a Force wakes it with a call.
+    let removeForce = () => {};
+    act(() => {
+      removeForce = addForce(element("[data-world]"), () => {});
+    });
+    frames(SETTLE * 10);
 
     expect(onCollide).toHaveBeenCalledTimes(1);
-    expect(onSettle).toHaveBeenCalledTimes(2);
+    expect(onSettle).toHaveBeenCalledTimes(3);
     expect(onWake).toHaveBeenCalledTimes(1);
     expect(renders).toBe(afterMount);
+    removeForce();
   });
 });

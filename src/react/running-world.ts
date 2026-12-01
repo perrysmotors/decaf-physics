@@ -22,7 +22,7 @@ import { startPointer, type PointerSettings } from "./pointer.js";
 import { checkUnlisted, listWorld } from "./registry.js";
 import { removeFrom } from "./remove-from.js";
 import { tiltGravity, tiltState, watchTilt } from "./tilt.js";
-import { watchSettling, type WorldEvents } from "./settling.js";
+import { watchSettling, type Waking, type WorldEvents } from "./settling.js";
 
 /** What happens at the World's bounds: nothing, bounce or wrap. */
 export type Edges = "none" | EdgeMode;
@@ -102,8 +102,11 @@ export type RunningWorld = {
    */
   watch(callback: () => void): () => void;
   stop(): void;
-  /** Input arrived: a settled World wakes. Call it for anything that moves particles. */
-  wake(): void;
+  /**
+   * Input arrived: a settled World wakes. Call it for anything that moves
+   * particles; quietly for a change to the World's setup.
+   */
+  wake(waking?: Waking): void;
   /**
    * Adds `force` to the engine World and wakes it. The returned remover
    * takes it out and wakes the World again, unless the World is stopping;
@@ -193,7 +196,7 @@ export function startWorld(
         attached.relayout(element);
       }
     }
-    settling.wake();
+    settling.wake({ quietly: true });
   });
   resizes.observe(element);
   measureBounds();
@@ -297,14 +300,14 @@ export function startWorld(
       applyGravity(0);
       pointer?.update(next.pointer ?? NO_POINTER);
       listing.rename(next.name);
-      settling.wake();
+      settling.wake({ quietly: true });
     },
     everyFrame,
     // A still World has no loop, and nothing to watch for.
     watch: (callback) => loop?.watch(callback) ?? (() => {}),
     // A World being stopped is not woken by what leaves it.
-    wake: () => {
-      if (!stopped) settling.wake();
+    wake: (waking) => {
+      if (!stopped) settling.wake(waking);
     },
     addForce(force) {
       engine.forces.push(force);

@@ -10,15 +10,30 @@ import type { Loop } from "./loop.js";
 export type WorldEvents = {
   /** The World has settled and its loop has gone to sleep. */
   onSettle?: () => void;
-  /** A settled World has been woken by input. */
+  /**
+   * A settled World has been woken by input. A change to its setup wakes it
+   * quietly, with no call: see `Waking`.
+   */
   onWake?: () => void;
+};
+
+/** How a settled World is woken. */
+export type Waking = {
+  /**
+   * Wakes it without calling `onWake`, for a change to its setup: its
+   * settings, a particle's or an Attractor's options, or a resize. Whoever
+   * made the change knows of it already, and code that changes a World's
+   * settings in `onSettle` would otherwise hear `onWake` at once, undoing
+   * the change before anything moved.
+   */
+  quietly?: boolean;
 };
 
 export type Settling = {
   /** Called after every frame: puts the loop to sleep once settled. */
   check(elapsed: number): void;
   /** Input arrived: runs the loop again, reporting a wake if it slept. */
-  wake(): void;
+  wake(waking?: Waking): void;
   /**
    * Keeps the World from settling until the returned release is called. Each
    * holder is counted, so several can hold at once.
@@ -48,12 +63,12 @@ export function watchSettling(
   let stillFor = 0;
   let holders = 0;
 
-  function wake() {
+  function wake({ quietly = false }: Waking = {}) {
     stillFor = 0;
     if (!asleep) return;
     asleep = false;
     loop?.wake();
-    events.onWake?.();
+    if (!quietly) events.onWake?.();
   }
 
   return {

@@ -313,7 +313,7 @@ export function startMoving(
       current = options;
       apply();
       member.rename(options.world);
-      member.wake();
+      member.wake({ quietly: true });
     },
     leave() {
       left = true;
