@@ -9,6 +9,7 @@ import {
   edges,
   gravity,
   step,
+  type Bounce,
   type Bounds,
   type Constraint,
   type EdgeMode,
@@ -75,6 +76,8 @@ export type MovedElement = {
   readonly restless: boolean;
   /** Called once when the particle starts touching another. */
   collided(): void;
+  /** Called once each time the particle bounces off the World's edge. */
+  bounced(bounce: Bounce): void;
 };
 
 export type RunningWorld = {
@@ -162,7 +165,12 @@ export function startWorld(
   // Made afresh each time collisions are turned on: one left over from
   // before would remember pairs as still touching and miss their Collision.
   let collisions: Constraint | undefined;
-  const bounce = edges(bounds, "bounce");
+  const reportBounce = (particle: Particle, bounce: Bounce) => {
+    for (const attached of attachments) {
+      if (attached.particle === particle) attached.bounced(bounce);
+    }
+  };
+  const bounce = edges(bounds, "bounce", { onBounce: reportBounce });
   const wrap = edges(bounds, "wrap");
   engine.constraints.push((world, dt) => {
     if (!settings.collisions) {

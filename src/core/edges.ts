@@ -11,20 +11,54 @@ export type Bounds = { x: number; y: number; width: number; height: number };
  */
 export type EdgeMode = "bounce" | "wrap";
 
+/** A particle hitting an edge of the bounds and being sent back. */
+export type Bounce = {
+  /** How fast it was heading towards the edge, in px/s. */
+  speed: number;
+  /** The edge it hit. */
+  edge: "top" | "right" | "bottom" | "left";
+};
+
+export type EdgesOptions = {
+  /**
+   * Called when a particle hits an edge and is sent back: once per hit, never
+   * while it rests against the edge. A corner hit is reported once, for the
+   * edge it was heading towards faster. Nothing bounces in wrap mode.
+   */
+  onBounce?: (particle: Particle, bounce: Bounce) => void;
+};
+
 /**
  * Keeps particles to `bounds`. Fixed particles are left alone.
  *
- * The bounds object is read on every Step, so change it when the World
- * resizes.
+ * The bounds object and the options are read on every Step, so change the
+ * bounds when the World resizes, and swap the callback at any time.
  */
-export function edges(bounds: Bounds, mode: EdgeMode): Constraint {
-  const keep = mode === "bounce" ? bounce : wrap;
-  return (world) => {
+export function edges(
+  bounds: Bounds,
+  mode: EdgeMode,
+  options: EdgesOptions = {},
+): Constraint {
+  return (world, dt) => {
     for (const particle of world.particles) {
-      if (!isFixed(particle)) keep(particle, bounds);
+      if (isFixed(particle)) continue;
+      if (mode === "wrap") {
+        wrap(particle, bounds);
+        continue;
+      }
+      const sentBack = bounce(particle, bounds);
+      if (sentBack) {
+        options.onBounce?.(particle, {
+          speed: sentBack.distance / dt,
+          edge: sentBack.edge,
+        });
+      }
     }
   };
 }
+
+/** How far a particle moved towards the edge it bounced off, that Step. */
+type SentBack = { distance: number; edge: Bounce["edge"] };
 
 /**
  * Moves a particle that overlaps an edge back inside, radius and all. One
@@ -32,33 +66,53 @@ export function edges(bounds: Bounds, mode: EdgeMode): Constraint {
  * already touching that edge a Step ago: then it is resting there, pressed
  * against it by gravity or a push, and it stops instead of jittering. One
  * already heading back in keeps going.
+ *
+ * Returns how it was sent back, if it was: on a corner, along the axis it was
+ * moving faster on.
  */
-function bounce(particle: Particle, bounds: Bounds): void {
+function bounce(particle: Particle, bounds: Bounds): SentBack | undefined {
   const { radius } = particle;
-  bounceAlong(
+  const across = bounceAlong(
     particle,
     "x",
     bounds.x + radius,
     bounds.x + bounds.width - radius,
   );
-  bounceAlong(
+  const down = bounceAlong(
     particle,
     "y",
     bounds.y + radius,
     bounds.y + bounds.height - radius,
   );
+  const sentBackX =
+    across === undefined ? undefined : sentBackOf(across, "left", "right");
+  const sentBackY =
+    down === undefined ? undefined : sentBackOf(down, "top", "bottom");
+  if (!sentBackX || !sentBackY) return sentBackX ?? sentBackY;
+  return sentBackY.distance > sentBackX.distance ? sentBackY : sentBackX;
+}
+
+/** A signed distance moved along one axis, towards edge `low` or `high`. */
+function sentBackOf(
+  moved: number,
+  low: Bounce["edge"],
+  high: Bounce["edge"],
+): SentBack {
+  return { distance: Math.abs(moved), edge: moved < 0 ? low : high };
 }
 
 /**
  * Bounces along one axis, keeping the particle's centre from `min` to `max`.
  * Verlet keeps no velocity, so speed is set through the previous position.
+ *
+ * Returns how far it moved that Step, signed, when it was sent back.
  */
 function bounceAlong(
   particle: Particle,
   axis: "x" | "y",
   min: number,
   max: number,
-): void {
+): number | undefined {
   const previous = axis === "x" ? "px" : "py";
   const position = particle[axis];
   const was = particle[previous];
@@ -66,9 +120,9 @@ function bounceAlong(
   // Bounds too small for the particle: it is held at their centre.
   if (min > max) {
     particle[axis] = particle[previous] = (min + max) / 2;
-    return;
+    return undefined;
   }
-  if (position >= min && position <= max) return;
+  if (position >= min && position <= max) return undefined;
 
   const wall = position < min ? min : max;
   const moved = position - was;
@@ -77,7 +131,11 @@ function bounceAlong(
   particle[axis] = wall;
   if (!outward) particle[previous] = wall - moved;
   else if (touching) particle[previous] = wall;
-  else particle[previous] = wall + moved;
+  else {
+    particle[previous] = wall + moved;
+    return moved;
+  }
+  return undefined;
 }
 
 /**

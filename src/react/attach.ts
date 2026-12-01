@@ -4,7 +4,13 @@
 // `attachParticle` pairs it with a particle's strong claim; Adoption pairs it
 // with an adopting claim.
 
-import { createParticle, tether, wander, type Particle } from "decaf-physics";
+import {
+  createParticle,
+  tether,
+  wander,
+  type Bounce,
+  type Particle,
+} from "decaf-physics";
 import { startDragging, type Dragging } from "./drag.js";
 import { claimToMove, type Mover } from "./claims.js";
 import { layoutBoxIn } from "./measure.js";
@@ -56,6 +62,13 @@ export type AttachOptions = MassOptions & {
    * outside React, and causes no render by itself.
    */
   onCollide?: () => void;
+  /**
+   * Called when the particle hits the World's edge and is sent back, with
+   * how fast it hit and which edge: once per hit, never while it rests
+   * against the edge. Only while the World's edges bounce. It is called from
+   * the World's loop, outside React, and causes no render by itself.
+   */
+  onBounce?: (bounce: Bounce) => void;
   /**
    * Whether a pointer can pick the particle up and throw it. A draggable
    * element claims touches on it, so the page does not scroll from there.
@@ -272,6 +285,9 @@ export function startMoving(
     },
     collided() {
       current.onCollide?.();
+    },
+    bounced(bounce) {
+      current.onBounce?.(bounce);
     },
   };
 

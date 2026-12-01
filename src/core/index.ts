@@ -15,6 +15,6 @@ export { isStill } from "./stillness.js";
 export { advance, createTimestep } from "./timestep.js";
 export type { Timestep, TimestepOptions } from "./timestep.js";
 export { edges } from "./edges.js";
-export type { Bounds, EdgeMode } from "./edges.js";
+export type { Bounce, Bounds, EdgeMode, EdgesOptions } from "./edges.js";
 export { spring, tether } from "./springs.js";
 export type { SpringOptions, TetherOptions } from "./springs.js";

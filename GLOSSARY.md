@@ -73,8 +73,12 @@ The state of a world in which every particle has been nearly still for a short w
 _Avoid_: Idle, at rest, asleep
 
 **Collision**:
-The moment two particles start touching, when they bounce off each other. It is reported once per contact, not for every step they stay in contact; particles that stay touching are only eased apart, never bounced again.
+The moment two particles start touching, when they push apart. It is reported once per contact, not for every step they stay in contact; particles that stay touching are only eased apart, never knocked apart again. Not a Bounce, which is off the world's edge.
 _Avoid_: Hit, contact, overlap
+
+**Bounce**:
+The moment a particle hits the world's edge and is sent back. Reported once per hit, with its speed and the edge it hit; not while the particle rests against the edge. It happens only when Edges is set to bounce.
+_Avoid_: Bounce for two particles meeting (that's a Collision), wall hit, rebound
 
 ### Elements
 

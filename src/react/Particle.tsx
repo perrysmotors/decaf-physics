@@ -25,6 +25,7 @@ export function Particle({
   wander,
   tether,
   onCollide,
+  onBounce,
   draggable,
   world,
   style,
@@ -34,10 +35,12 @@ export function Particle({
   const ref = useRef<HTMLDivElement>(null);
   const attachment = useRef<Attachment>(null);
 
-  // The latest callback, kept up to date without waking the World.
+  // The latest callbacks, kept up to date without waking the World.
   const collided = useRef(onCollide);
+  const bounced = useRef(onBounce);
   useEffect(() => {
     collided.current = onCollide;
+    bounced.current = onBounce;
   });
 
   const options: AttachOptions = {
@@ -49,6 +52,7 @@ export function Particle({
     wander,
     tether,
     onCollide: () => collided.current?.(),
+    onBounce: (bounce) => bounced.current?.(bounce),
     draggable,
     world,
   };

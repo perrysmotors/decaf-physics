@@ -142,14 +142,17 @@ export function World({
   // already attached and are skipped. Only turning it off and on adopts the
   // children afresh; changed options update the adopted particles in place.
   const adopting = adopt === false ? undefined : adopt === true ? {} : adopt;
-  // The latest callback, kept up to date without waking the World.
+  // The latest callbacks, kept up to date without waking the World.
   const adoptedCollided = useRef(adopting?.onCollide);
+  const adoptedBounced = useRef(adopting?.onBounce);
   useEffect(() => {
     adoptedCollided.current = adopting?.onCollide;
+    adoptedBounced.current = adopting?.onBounce;
   });
   const adoptOptions: AttachOptions = {
     ...adopting,
     onCollide: () => adoptedCollided.current?.(),
+    onBounce: (bounce) => adoptedBounced.current?.(bounce),
   };
   const adoption = useRef<Adoption>(null);
   useEffect(() => {
