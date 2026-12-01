@@ -27,6 +27,15 @@ import {
   particleDefaults,
   type ParticleSettings,
 } from "./shared.js";
+import {
+  loadSounds,
+  soundControls,
+  soundOnBounce,
+  soundOnCollide,
+  type Bounce,
+  type Collision,
+  type SoundSettings,
+} from "./sound.js";
 
 type Props = {
   /** The connected frame. */
@@ -48,7 +57,7 @@ type Props = {
   startInView: boolean;
   adopt: boolean;
   /** The settings every adopted layer gets. */
-  particles: Partial<ParticleSettings>;
+  particles: Partial<ParticleSettings & SoundSettings>;
   name: string;
   onSettle?: () => void;
   onWake?: () => void;
@@ -114,8 +123,37 @@ export default function World({
   const adoption = useRef<Adoption>(null);
   useEffect(() => {
     options.current = adopting;
-    adoption.current?.update(JSON.parse(adopting));
+    adoption.current?.update(withSounds(JSON.parse(adopting)));
   }, [adopting]);
+
+  // The adopted layers' sounds. They are kept out of the options above, so
+  // changing one changes no layer: the callbacks read the latest when a
+  // layer is hit.
+  const { sound, volume, edgeSound } = particles;
+  const sounds = useRef<Partial<SoundSettings>>({
+    sound,
+    volume,
+    edgeSound,
+  });
+  useEffect(() => {
+    sounds.current = { sound, volume, edgeSound };
+    if (!isStatic && adopt) loadSounds({ sound, edgeSound });
+  }, [isStatic, adopt, sound, volume, edgeSound]);
+
+  /**
+   * The adopting options, with callbacks that play each layer's sound. They
+   * are added after `JSON.parse`, which would strip them. The layer is the
+   * element adopted, the same one every time it's hit.
+   */
+  function withSounds(parsed: object) {
+    return {
+      ...parsed,
+      onCollide: (collision: Collision, layer: HTMLElement) =>
+        soundOnCollide(layer, sounds.current, collision),
+      onBounce: (bounce: Bounce, layer: HTMLElement) =>
+        soundOnBounce(layer, sounds.current, bounce),
+    };
+  }
 
   // Adopts the Stage's children, and the children of whichever frame is
   // connected next. The Stage is the host's only element child.
@@ -130,7 +168,10 @@ export default function World({
       adoption.current = null;
       stageElement = next;
       if (next instanceof HTMLElement) {
-        adoption.current = adoptChildren(next, JSON.parse(options.current));
+        adoption.current = adoptChildren(
+          next,
+          withSounds(JSON.parse(options.current)),
+        );
       }
     }
     follow();
@@ -365,7 +406,7 @@ addPropertyControls<Partial<Props>>(World, {
   particles: {
     type: ControlType.Object,
     title: "Layers",
-    controls: particleControls,
+    controls: { ...particleControls, ...soundControls },
     hidden: (props) => props.adopt === false,
   },
   name: {

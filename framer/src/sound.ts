@@ -25,9 +25,9 @@ import { useEffect, useRef, useState } from "react";
 // The React layer's types, as much as a sound needs: they can't be imported,
 // since the bundled file Framer gets carries none.
 /** A Collision as the World reports it, with its closing speed in px/s. */
-type Collision = { speed: number };
+export type Collision = { speed: number };
 /** A Bounce as the World reports it, with its speed in px/s. */
-type Bounce = { speed: number };
+export type Bounce = { speed: number };
 
 /** A layer's sound settings as the property panel holds them. */
 export type SoundSettings = {
