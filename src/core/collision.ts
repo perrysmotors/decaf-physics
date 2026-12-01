@@ -64,15 +64,13 @@ export function collide(options: CollideOptions = {}): Constraint {
     stamps.set(b, steps);
   }
 
-  // The particles taking part this Step, and how far each had moved this
-  // Step before any were pushed apart. Closing speeds are measured from that,
-  // so one pair's push can't count towards another's. Kept between Steps so
-  // they are refilled, not reallocated.
+  // The particles taking part this Step, and the velocity, in px/s, each
+  // moved at this Step before any were pushed apart. Closing speeds are
+  // measured from that, so one pair's push can't count towards another's.
+  // Kept between Steps so they are refilled, not reallocated.
   const colliding: Particle[] = [];
-  const movedX: number[] = [];
-  const movedY: number[] = [];
-  // The length of the Step being taken.
-  let dt = 0;
+  const velocityX: number[] = [];
+  const velocityY: number[] = [];
 
   /**
    * How fast the particles at `i` and `j` were approaching each other along
@@ -86,12 +84,13 @@ export function collide(options: CollideOptions = {}): Constraint {
     const dy = b.y - a.y;
     const distance = Math.hypot(dx, dy);
     if (distance === 0) return 0;
-    // How far b moved relative to a this Step, along the line from a to b.
+    // How fast b moved relative to a this Step, along the line from a to b.
     // Approaching makes it negative.
     const along =
-      ((movedX[j]! - movedX[i]!) * dx + (movedY[j]! - movedY[i]!) * dy) /
+      ((velocityX[j]! - velocityX[i]!) * dx +
+        (velocityY[j]! - velocityY[i]!) * dy) /
       distance;
-    return Math.max(0, -along / dt);
+    return Math.max(0, -along);
   }
 
   function touch(i: number, j: number): void {
@@ -137,17 +136,16 @@ export function collide(options: CollideOptions = {}): Constraint {
 
   return (world, stepLength) => {
     steps++;
-    dt = stepLength;
     // Read fresh every Step, so particles can be added, removed or opted out
     // at any time.
     colliding.length = 0;
-    movedX.length = 0;
-    movedY.length = 0;
+    velocityX.length = 0;
+    velocityY.length = 0;
     for (const particle of world.particles) {
       if (!particle.collides) continue;
       colliding.push(particle);
-      movedX.push(particle.x - particle.px);
-      movedY.push(particle.y - particle.py);
+      velocityX.push((particle.x - particle.px) / stepLength);
+      velocityY.push((particle.y - particle.py) / stepLength);
     }
     forEachPair(colliding.length, separate);
   };
