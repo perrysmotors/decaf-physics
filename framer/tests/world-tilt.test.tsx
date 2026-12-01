@@ -76,6 +76,12 @@ test("a World set to Follow falls down the screen at its Tilt Strength while the
   expect(Math.abs(measuredGravity() - 2000)).toBeLessThan(10);
 });
 
+test("a World set to Follow with a negative Tilt Strength rises up the screen while the phone stands upright", () => {
+  tiltedWorld({ tilt: "follow", tiltStrength: -1500 });
+
+  expect(Math.abs(measuredGravity() + 1500)).toBeLessThan(10);
+});
+
 test("a World set to Follow falls at 1000 px/s² by default", () => {
   tiltedWorld({ tilt: "follow" });
 
@@ -110,7 +116,7 @@ test("the Tilt control is a segmented Ignore | Follow, just after Direction", ()
   expect(controls.tiltStrength).toMatchObject({
     title: "Tilt Strength",
     defaultValue: 1000,
-    min: 0,
+    min: -5000,
     max: 5000,
   });
 });

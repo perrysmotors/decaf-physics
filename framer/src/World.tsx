@@ -298,10 +298,11 @@ addPropertyControls<Partial<Props>>(World, {
     type: ControlType.Number,
     title: "Tilt Strength",
     defaultValue: defaults.tiltStrength,
-    min: 0,
+    min: -5000,
     max: 5000,
     step: 50,
-    description: "Gravity when the phone stands upright.",
+    description:
+      "Gravity when the phone stands upright. Negative makes things rise, like bubbles.",
     hidden: (props) => props.tilt !== "follow",
   },
   edges: {

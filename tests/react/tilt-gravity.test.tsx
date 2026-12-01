@@ -162,6 +162,23 @@ describe("on an iPhone, whose readings point down", () => {
   });
 });
 
+describe("a negative Tilt strength", () => {
+  beforeEach(() => {
+    mount(scene({ tilt: -1000 }));
+    press();
+  });
+
+  test("pulls up the screen while the phone stands upright, as bubbles rise", () => {
+    browser.tilt(UPRIGHT);
+    expectGravity({ x: 0, y: -1000 });
+  });
+
+  test("pulls towards the high side as the phone leans", () => {
+    browser.tilt(LEANING_LEFT);
+    expectGravity({ x: 500, y: -866 });
+  });
+});
+
 test("a World not following Tilt keeps its own gravity while Tilt is On", () => {
   mount(scene({ tilt: undefined }));
   press();
@@ -198,8 +215,9 @@ describe("a settled World following Tilt", () => {
   const onSettle = vi.fn();
   const onWake = vi.fn();
   // A World that floats until Tilt is On, with a particle at its centre.
-  const floating = () =>
+  const floating = (tilt = 1000) =>
     scene({
+      tilt,
       gravity: { x: 0, y: 0 },
       drag: 1,
       edges: "bounce",
@@ -216,17 +234,22 @@ describe("a settled World following Tilt", () => {
   beforeEach(() => {
     onSettle.mockReset();
     onWake.mockReset();
-    mount(floating());
+  });
+  // Mounts the floating World and lets it settle.
+  function settled(tilt?: number) {
+    mount(floating(tilt));
     frames(60);
     expect(onSettle).toHaveBeenCalledTimes(1);
-  });
+  }
 
   test("wakes when Tilt turns On, though its gravity stays the same until a reading", () => {
+    settled();
     press();
     expect(onWake).toHaveBeenCalledTimes(1);
   });
 
   test("wakes when Tilt turns Off", () => {
+    settled();
     press();
     browser.tilt(FLAT);
     frames(60);
@@ -236,24 +259,30 @@ describe("a settled World following Tilt", () => {
     expect(onWake).toHaveBeenCalledTimes(2);
   });
 
-  test("stays asleep for small changes in Tilt, and wakes for larger ones", () => {
-    press();
-    browser.tilt(FLAT);
-    frames(60);
-    expect(onSettle).toHaveBeenCalledTimes(2);
-    onWake.mockReset();
+  // A negative strength has the same thresholds, by its size.
+  test.each([1000, -1000])(
+    "stays asleep for small changes in Tilt, and wakes for larger ones (strength %d)",
+    (tilt) => {
+      settled(tilt);
+      press();
+      browser.tilt(FLAT);
+      frames(60);
+      expect(onSettle).toHaveBeenCalledTimes(2);
+      onWake.mockReset();
 
-    // 1% of the Tilt strength: too little to wake for.
-    browser.tilt({ x: G * 0.01, y: 0, z: G });
-    expect(onWake).not.toHaveBeenCalled();
-    expect(browser.frameQueued()).toBe(false);
+      // 1% of the Tilt strength: too little to wake for.
+      browser.tilt({ x: G * 0.01, y: 0, z: G });
+      expect(onWake).not.toHaveBeenCalled();
+      expect(browser.frameQueued()).toBe(false);
 
-    // 5%: enough.
-    browser.tilt({ x: G * 0.05, y: 0, z: G });
-    expect(onWake).toHaveBeenCalledTimes(1);
-  });
+      // 5%: enough.
+      browser.tilt({ x: G * 0.05, y: 0, z: G });
+      expect(onWake).toHaveBeenCalledTimes(1);
+    },
+  );
 
   test("wakes when the phone leans past the threshold from where it slept", () => {
+    settled();
     press();
     browser.tilt(leaning(0.5));
     // Slid into the corner, and settled there.

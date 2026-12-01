@@ -39,7 +39,8 @@ export type WorldSettings = {
   pointer?: PointerSettings;
   /**
    * Follows Tilt while it is On, with this gravity in px/s² when the phone
-   * stands upright, in place of `gravity`. Defaults to not following.
+   * stands upright, in place of `gravity`; negative pulls away from the
+   * floor. Defaults to not following.
    */
   tilt?: number;
 };
@@ -263,7 +264,8 @@ export function startWorld(
           target.x - appliedGravity.x,
           target.y - appliedGravity.y,
         );
-        if (!tilting || moved > TILT_WAKE * settings.tilt) running.wake();
+        if (!tilting || moved > TILT_WAKE * Math.abs(settings.tilt))
+          running.wake();
       });
 
   const running: RunningWorld = {
