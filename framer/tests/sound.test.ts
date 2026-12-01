@@ -45,7 +45,7 @@ test("after the first gesture, a Bounce plays its file", async () => {
   expect(audio.played).toMatchObject([{ url: TICK }]);
 });
 
-/** The gain a sound plays at, hit at `speed`, at Volume `volume`; 0 if silent. */
+/** The gain a sound plays at, for a Bounce at `speed`, at Volume `volume`; 0 if silent. */
 function gainAt(speed: number, volume = 1) {
   const before = audio.played.length;
   soundPlayer().play({ url: TICK, layer, speed, volume, kind: "bounce" });

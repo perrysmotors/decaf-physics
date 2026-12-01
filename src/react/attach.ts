@@ -59,7 +59,7 @@ export type AttachOptions = MassOptions & {
   tether?: number;
   /**
    * Called when the particle starts touching another, with the Collision and
-   * its closing speed: once per contact, not on every frame they stay
+   * its closing speed: once per Collision, not on every Step they stay
    * touching. It is called from the World's loop, outside React, and causes
    * no render by itself.
    */

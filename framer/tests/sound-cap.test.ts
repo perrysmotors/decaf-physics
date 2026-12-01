@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The page's sound player plays at most 8 sounds at once, and the loudest
-// hits are the ones heard. Audio is faked (see `audio.ts`).
+// are the ones heard. Audio is faked (see `audio.ts`).
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { resetSoundPlayer, soundPlayer } from "../src/sound.js";
 import { fakeAudio, gesture, settle } from "./audio.js";
@@ -22,8 +22,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A Collision hit at `speed`, each for a layer of its own. */
-function hit(speed: number) {
+/** Plays a Collision's sound at `speed`, each for a layer of its own. */
+function collide(speed: number) {
   soundPlayer().play({
     url: TICK,
     layer: {},
@@ -33,28 +33,28 @@ function hit(speed: number) {
   });
 }
 
-test("however many hits land at once, no more than 8 play", () => {
+test("however many Collisions come at once, no more than 8 sounds play", () => {
   for (let i = 0; i < 12; i++) {
-    hit(2000);
+    collide(2000);
     expect(audio.playing().length).toBeLessThanOrEqual(8);
   }
   expect(audio.playing()).toHaveLength(8);
 });
 
-test("when 8 are playing, a hit quieter than all of them is dropped", () => {
-  for (let i = 0; i < 8; i++) hit(800 + i * 50);
-  hit(500);
+test("when 8 are playing, a sound quieter than all of them is dropped", () => {
+  for (let i = 0; i < 8; i++) collide(800 + i * 50);
+  collide(500);
   expect(audio.played).toHaveLength(8);
   expect(audio.playing()).toHaveLength(8);
 });
 
-test("when 8 are playing, a louder hit replaces the quietest, which fades out", () => {
+test("when 8 are playing, a louder sound replaces the quietest, which fades out", () => {
   const speeds = [900, 700, 800, 400, 600, 950, 850, 750];
-  for (const speed of speeds) hit(speed);
+  for (const speed of speeds) collide(speed);
   const quietest = audio.played[3]!;
   const others = audio.played.filter((sound) => sound !== quietest);
 
-  hit(600);
+  collide(600);
 
   expect(audio.played).toHaveLength(9);
   expect(audio.playing()).toHaveLength(8);
@@ -72,12 +72,12 @@ test("when 8 are playing, a louder hit replaces the quietest, which fades out", 
 });
 
 test("a sound that has ended no longer counts towards the 8", () => {
-  for (let i = 0; i < 8; i++) hit(900);
+  for (let i = 0; i < 8; i++) collide(900);
   audio.end(audio.played[2]!);
   expect(audio.playing()).toHaveLength(7);
 
   // Quieter than all those playing, but there's room for it now.
-  hit(300);
+  collide(300);
   expect(audio.played).toHaveLength(9);
   expect(audio.playing()).toHaveLength(8);
   for (const sound of audio.played) expect(sound.stoppedAt).toBeUndefined();
