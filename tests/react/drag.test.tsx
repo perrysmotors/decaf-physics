@@ -145,6 +145,18 @@ test("only a draggable particle claims touches; others let the page scroll", () 
   expect(element("#b").style.touchAction).toBe("");
 });
 
+test("tapping a draggable particle shows no tap highlight on iOS", () => {
+  // jsdom drops -webkit- properties, so the call is what can be seen.
+  const set = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty");
+  mount(draggable());
+
+  expect(set).toHaveBeenCalledWith(
+    "-webkit-tap-highlight-color",
+    "transparent",
+  );
+  set.mockRestore();
+});
+
 test("a touch drags a particle too", () => {
   mount(draggable());
   browser.frame();

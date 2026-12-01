@@ -20,6 +20,8 @@ export type Dragging = {
 // takes the pointer, and has the click that ends it swallowed.
 const DRAG_SLOP = 3;
 
+const TAP_HIGHLIGHT = "-webkit-tap-highlight-color";
+
 /**
  * Lets pointers pick up `particle` by pressing on `element`. `world` finds
  * the running World at the moment of pressing; `fixedWhenReleased` says
@@ -175,6 +177,9 @@ export function startDragging(
   // scroll.
   const touchAction = element.style.touchAction;
   element.style.touchAction = "none";
+  // Its listeners make iOS Safari flash a grey box over it on every tap.
+  const tapHighlight = element.style.getPropertyValue(TAP_HIGHLIGHT);
+  element.style.setProperty(TAP_HIGHLIGHT, "transparent");
   element.addEventListener("pointerdown", onPointerDown);
   element.addEventListener("click", onClick, true);
   element.addEventListener("selectstart", onNativeDrag);
@@ -187,6 +192,7 @@ export function startDragging(
     stop() {
       release();
       element.style.touchAction = touchAction;
+      element.style.setProperty(TAP_HIGHLIGHT, tapHighlight);
       element.removeEventListener("pointerdown", onPointerDown);
       element.removeEventListener("click", onClick, true);
       element.removeEventListener("selectstart", onNativeDrag);
