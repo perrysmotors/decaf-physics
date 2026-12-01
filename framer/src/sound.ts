@@ -1,0 +1,271 @@
+// The page's sound player: plays a file for a layer, at the speed it was
+// hit, as a Collision or a Bounce. There is one for the whole page, made the
+// first time a layer with a sound needs it, and it never closes.
+//
+// Files are fetched as soon as a layer needs them, but the browser's audio
+// starts only on the visitor's first gesture: Chrome warns when an
+// `AudioContext` is made or started without one. So the context is made in
+// that gesture, and each file is decoded then, once. Until then, and while
+// the browser has suspended the audio again, a sound is dropped, never kept
+// for later, so nothing bursts out on the first tap.
+//
+// Also here: a layer's sound settings, their property controls, and
+// `useSound`, which a component calls to play its layer's sound.
+
+import {
+  ControlType,
+  useIsStaticRenderer,
+  type ObjectPropertyControlDescription,
+} from "framer";
+import { useEffect, useRef, useState } from "react";
+
+/** A layer's sound settings as the property panel holds them. */
+export type SoundSettings = {
+  /** The file played on Collisions, and on Bounces with no Edge Sound. */
+  sound?: string;
+  /** Its gain at the hardest hit, from 0 to 1. */
+  volume: number;
+  /** The file played on Bounces instead of Sound. */
+  edgeSound?: string;
+};
+
+const soundFileTypes = ["mp3", "wav", "ogg", "m4a"];
+
+/** The property controls for a layer's sound settings. */
+export const soundControls: {
+  [K in keyof SoundSettings]-?: ObjectPropertyControlDescription<
+    Partial<SoundSettings>
+  >;
+} = {
+  sound: {
+    type: ControlType.File,
+    title: "Sound",
+    allowedFileTypes: soundFileTypes,
+    description: "Plays when it hits something, louder the harder.",
+  },
+  volume: {
+    type: ControlType.Number,
+    title: "Volume",
+    defaultValue: 1,
+    min: 0,
+    max: 1,
+    step: 0.05,
+    description: "How loud the hardest hits are.",
+    hidden: (props) => !props.sound && !props.edgeSound,
+  },
+  edgeSound: {
+    type: ControlType.File,
+    title: "Edge Sound",
+    allowedFileTypes: soundFileTypes,
+    description:
+      "Plays when it bounces off the World's edge, instead of Sound.",
+  },
+};
+
+/**
+ * A layer's sound: a function to call with what happened and how fast,
+ * which plays Sound or Edge Sound through the page's sound player. On the
+ * canvas it does nothing, and no player is made. Once the layer unmounts it
+ * starts no new sounds; any already playing finish.
+ */
+export function useSound({
+  sound,
+  volume,
+  edgeSound,
+}: Partial<SoundSettings>): (kind: SoundKind, speed: number) => void {
+  const isStatic = useIsStaticRenderer();
+  // Who the sound plays for, the same on every render.
+  const [layer] = useState(() => ({}));
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    if (isStatic) return;
+    mounted.current = true;
+    for (const url of [sound, edgeSound]) {
+      if (url) soundPlayer().load(url);
+    }
+    return () => {
+      mounted.current = false;
+    };
+  }, [isStatic, sound, edgeSound]);
+
+  return (kind, speed) => {
+    const url = (kind === "bounce" && edgeSound) || sound;
+    if (!mounted.current || !url) return;
+    soundPlayer().play({ url, layer, speed, volume: volume ?? 1, kind });
+  };
+}
+
+/**
+ * The slowest Collision or Bounce, in px/s, that makes a sound. The same as
+ * On Bounce's minimum in `Particle.tsx`: below it, a layer settling on the
+ * floor or into a pile touches many times, ever more gently, and would
+ * patter. Triage measured a settling pile of 30 topping out at 115 px/s,
+ * with only one contact reaching 100. See `NOTES.md`.
+ */
+export const MIN_SOUND_SPEED = 100;
+
+/**
+ * The speed, in px/s, from which a sound plays at its full Volume. Triage
+ * measured Bounces off the floor peaking at about 570 px/s and the hardest
+ * Collisions in a falling pile at about 1100; a hard throw goes faster
+ * still. At 1000, a floor Bounce plays at about a quarter of the Volume and
+ * only the hardest knocks play at all of it. Tuned by ear later: see
+ * `NOTES.md`.
+ */
+export const FULL_VOLUME_SPEED = 1000;
+
+/**
+ * The gain for a sound at `speed`: 0 at `MIN_SOUND_SPEED`, rising to
+ * `volume` at `FULL_VOLUME_SPEED`, and `volume` from there on.
+ *
+ * Gain scales the wave's amplitude, but we don't hear loudness in
+ * proportion to amplitude: perceived loudness grows roughly as amplitude to
+ * the power 0.6 (Stevens' power law). A straight line would sound loud
+ * almost at once and then barely change, so gentle and hard hits would
+ * sound alike. Squaring the way along makes loudness rise about evenly with
+ * speed (an exponent of 1 / 0.6 would be exact; 2 is the usual fader curve),
+ * and, unlike a curve in decibels, it reaches 0 at the minimum.
+ */
+function gainFor(speed: number, volume: number): number {
+  const along =
+    (speed - MIN_SOUND_SPEED) / (FULL_VOLUME_SPEED - MIN_SOUND_SPEED);
+  const clamped = Math.min(Math.max(along, 0), 1);
+  return volume * clamped * clamped;
+}
+
+/** Each sound's playback rate is up to this much either side of 1. */
+const PITCH_SPREAD = 0.05;
+
+/** What made the sound: two particles meeting, or one off the World's edge. */
+export type SoundKind = "collision" | "bounce";
+
+export type Sound = {
+  /** The file to play. */
+  url: string;
+  /** The layer it plays for. */
+  layer: object;
+  /** How fast it was going, in px/s: a Collision's closing speed, or a Bounce's. */
+  speed: number;
+  /** Its gain at `FULL_VOLUME_SPEED` and above, from 0 to 1. */
+  volume: number;
+  kind: SoundKind;
+};
+
+export type SoundPlayer = {
+  /** Starts fetching `url`, so it is ready by the time it plays. */
+  load(url: string): void;
+  /** Plays a sound, if the page's audio is running and its file is ready. */
+  play(sound: Sound): void;
+};
+
+/**
+ * The visitor's gestures that let a page start its audio. A pointer only
+ * moving over the page is not one; `pointerdown` covers starting a drag.
+ */
+const GESTURES = ["pointerdown", "pointerup", "keydown", "touchend"];
+
+let player: (SoundPlayer & { forget(): void }) | undefined;
+
+/** The page's sound player, made the first time it is asked for. */
+export function soundPlayer(): SoundPlayer {
+  player ??= makePlayer();
+  return player;
+}
+
+/** Forgets the page's player, as a fresh page would. Only the tests need it. */
+export function resetSoundPlayer() {
+  player?.forget();
+  player = undefined;
+}
+
+/** A file to play: fetched, then decoded once the page's audio starts. */
+type SoundFile = {
+  url: string;
+  /** Its bytes, or undefined if it failed to fetch. */
+  bytes: Promise<ArrayBuffer | undefined>;
+  decoding: boolean;
+  buffer?: AudioBuffer;
+};
+
+function makePlayer() {
+  const files = new Map<string, SoundFile>();
+  let context: AudioContext | undefined;
+
+  /** A file that failed is silent, with one warning, whatever went wrong. */
+  function warn(url: string, error: unknown) {
+    console.warn(`decaf-physics: couldn't load the sound ${url}.`, error);
+  }
+
+  function decode(file: SoundFile) {
+    if (!context || file.decoding) return;
+    file.decoding = true;
+    const decoder = context;
+    void file.bytes.then(async (bytes) => {
+      if (!bytes) return;
+      try {
+        file.buffer = await decoder.decodeAudioData(bytes);
+      } catch (error) {
+        warn(file.url, error);
+      }
+    });
+  }
+
+  /**
+   * On a gesture: makes the page's audio, the first time, and decodes the
+   * files waiting for it; or resumes it once the browser has suspended it.
+   */
+  function start() {
+    if (!context) {
+      context = new AudioContext();
+      for (const file of files.values()) decode(file);
+    } else if (context.state === "suspended") {
+      void context.resume();
+    }
+  }
+
+  // In the capture phase, so a layer stopping the event can't hide it.
+  for (const type of GESTURES) {
+    window.addEventListener(type, start, { capture: true });
+  }
+
+  return {
+    load(url: string) {
+      if (files.has(url)) return;
+      const file: SoundFile = { url, bytes: fetchBytes(url), decoding: false };
+      files.set(url, file);
+      decode(file);
+    },
+    play({ url, speed, volume }: Sound) {
+      const buffer = files.get(url)?.buffer;
+      const level = gainFor(speed, volume);
+      // Dropped, never kept for later, until the audio is running.
+      if (context?.state !== "running" || !buffer || level <= 0) return;
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      // A slightly different pitch each time, so repeats don't sound
+      // mechanical. Sound isn't part of the simulation, so `Math.random`.
+      source.playbackRate.value = 1 + (Math.random() * 2 - 1) * PITCH_SPREAD;
+      const gain = context.createGain();
+      gain.gain.value = level;
+      source.connect(gain).connect(context.destination);
+      source.start();
+    },
+    forget() {
+      for (const type of GESTURES) {
+        window.removeEventListener(type, start, { capture: true });
+      }
+    },
+  };
+
+  async function fetchBytes(url: string) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.arrayBuffer();
+    } catch (error) {
+      warn(url, error);
+      return undefined;
+    }
+  }
+}

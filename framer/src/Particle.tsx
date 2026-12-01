@@ -21,6 +21,7 @@ import {
   particleControls,
   type ParticleSettings,
 } from "./shared.js";
+import { soundControls, useSound, type SoundSettings } from "./sound.js";
 
 /**
  * The slowest hit, in px/s, that fires On Bounce. Framer's events carry no
@@ -30,15 +31,16 @@ import {
  */
 const MIN_BOUNCE_SPEED = 100;
 
-type Props = ParticleSettings & {
-  /** The connected layer. */
-  layer?: ReactNode;
-  /** A World to join by name, for a Particle placed outside any World. */
-  world: string;
-  onCollide?: () => void;
-  onBounce?: () => void;
-  style?: CSSProperties;
-};
+type Props = ParticleSettings &
+  SoundSettings & {
+    /** The connected layer. */
+    layer?: ReactNode;
+    /** A World to join by name, for a Particle placed outside any World. */
+    world: string;
+    onCollide?: () => void;
+    onBounce?: () => void;
+    style?: CSSProperties;
+  };
 
 /**
  * @framerSupportedLayoutWidth auto
@@ -50,10 +52,14 @@ export default function Particle({
   onCollide,
   onBounce,
   style,
+  sound,
+  volume,
+  edgeSound,
   ...settings
 }: Partial<Props>) {
   const isStatic = useIsStaticRenderer();
   const options = attachOptions(settings);
+  const playSound = useSound({ sound, volume, edgeSound });
 
   return (
     <PhysicsParticle
@@ -61,6 +67,7 @@ export default function Particle({
       world={world.trim() || undefined}
       onCollide={onCollide}
       onBounce={(bounce) => {
+        playSound("bounce", bounce.speed);
         if (bounce.speed >= MIN_BOUNCE_SPEED) onBounce?.();
       }}
       // Positioned on the canvas only, for the circle to centre on; preview
@@ -121,6 +128,7 @@ addPropertyControls<Partial<Props>>(Particle, {
     maxCount: 1,
   },
   ...particleControls,
+  ...soundControls,
   world: {
     type: ControlType.String,
     title: "World",
