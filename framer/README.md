@@ -134,7 +134,7 @@ Give a Particle a **Sound**, or the World's **Layers** one for every layer it mo
 
 - When two layers with the same Sound collide, it plays once. With different Sounds, both play.
 - A layer that has just made a sound stays silent for a moment (60 ms), so a pile falling sounds like a scatter, not a roar. A collision quiets both layers.
-- It's silent until the visitor first taps, clicks or presses a key anywhere on the page. Browsers don't let a page play sound before that. Collisions and Bounces before then make no sound, then or later.
+- It's silent until the visitor first taps, clicks or presses a key anywhere on the page. Browsers don't let a page play sound before that. Collisions and Bounces before then make no sound, then or later. On a phone, dragging a layer doesn't count: only a tap does.
 - On an iPhone, the silent switch mutes it.
 - It never plays on the canvas, and never for visitors who have asked their device to reduce motion, since nothing moves for them.
 - MP3 is the safe format: every browser plays it. WAV, OGG and M4A are accepted too, but not every browser plays every one.

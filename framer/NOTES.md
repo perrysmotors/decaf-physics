@@ -144,6 +144,7 @@ Seen on 26 November 2026 in the "decaf-physics scratch" project. The five genera
   - Nothing plays before the first tap or click, and the first tap brings no burst of sounds from the Bounces before it. Afterwards, Bounces play. Result: not yet checked.
   - Give it an Edge Sound (a different file): that plays on the edge instead of Sound. Result: not yet checked.
   - On an iPhone, the silent switch mutes it. Result: not yet checked.
+  - On an iPhone, dragging a Particle doesn't start the sound; a tap does. iOS Safari counts only a touch that ends where it began as a gesture, so a drag's `touchend` and `pointerup` are not one, and nothing the page does can change that. Result (1 December 2026), checked by the owner on the published `/sounds`: a drag starts no sound; a tap does, and sounds play after it.
   - After switching to another app and back on a phone, Bounces stay silent until the next tap, then play again. On an iPhone, also take a phone call and come back: iOS Safari reports its audio "interrupted" then, not "suspended", and the next tap resumes it the same way. Result: not yet checked.
   - On the canvas, nothing plays, and the browser's network panel shows no request for the file. Result: not yet checked.
   - Volume is hidden until Sound or Edge Sound is set. Result: not yet checked.
