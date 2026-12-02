@@ -134,7 +134,7 @@ Give a Particle a **Sound** in its **Sounds**, the World's **Layers** one for ev
 
 - When two layers with the same Sound collide, it plays once. With different Sounds, both play.
 - A layer that has just made a sound stays silent for a moment (60 ms), so a pile falling sounds like a scatter, not a roar. A collision quiets both layers.
-- Each particle an Emitter makes plays as a layer of its own, with its own moment of silence, so 30 circles falling into a pile sound like a scatter. Started Centred, they burst outwards with a clatter as they ease apart. Added Over time, each new particle can knock those already at the centre, with a faint tick.
+- Each particle an Emitter makes plays as a layer of its own, with its own moment of silence, so 30 circles falling into a pile sound like a scatter. Started Centred, they burst outwards with a clatter. Added Over time, each new particle can knock those already at the centre, with a faint tick.
 - However many layers are knocking, no more than 8 sounds play at once on the page.
 - It's silent until the visitor first taps, clicks or presses a key anywhere on the page. Browsers don't let a page play sound before that. Collisions and Bounces before then make no sound, then or later. On a phone, dragging a layer doesn't count: only a tap does.
 - On an iPhone, the silent switch mutes it.
@@ -175,7 +175,7 @@ Give a Particle a **Sound** in its **Sounds**, the World's **Layers** one for ev
 | **On Settle**      | An event that fires when the World has settled: everything has stopped moving.                                                                                                               |
 | **On Wake**        | An event that fires when something wakes a settled World, such as a visitor picking up a layer. Not for changes to its settings. Never fires before it first settles.                        |
 
-Layers overlapping in the Stage ease apart when the World starts, rather than popping.
+A few layers overlapping in the Stage ease apart when the World starts, rather than popping. Many stacked on one spot burst apart fast, because the push from every overlapping pair adds up.
 
 ### Particle
 
@@ -210,7 +210,7 @@ Layers overlapping in the Stage ease apart when the World starts, rather than po
 | **Max Size**                                                      | The largest particle's width. Sizes are picked evenly between the two. 40 by default.                                                                                                                                                           |
 | **Colors**                                                        | Each particle is one of these, at random. Three by default, chosen to show on light and dark backgrounds. With none, particles are grey.                                                                                                        |
 | **Seed**                                                          | The arrangement of sizes, colours and places. It stays the same while you change other controls; change it for a new one. 1 by default.                                                                                                         |
-| **Start**                                                         | Centred (the default) starts every particle at the Emitter's centre, and they burst outwards as they ease apart. Random scatters them, each wholly inside the Emitter. They start still.                                                        |
+| **Start**                                                         | Centred (the default) starts every particle at the Emitter's centre, and they burst outwards. Random scatters them, each wholly inside the Emitter. They start still.                                                                           |
 | **Mount**                                                         | All at once (the default), or Over time: added one after another, evenly, across Duration.                                                                                                                                                      |
 | **Duration**                                                      | How long adding them takes, from 0.1 to 30 seconds: 3 by default. Only time the World is running counts: with Start in View it waits, and it pauses off screen. The World keeps running until the last is added. Shown when Mount is Over time. |
 | **Mass** (Set / By size)                                          | By size (the default) makes bigger particles heavier, from a Density, so they push smaller ones aside. Set gives every particle the same mass. Hidden when Fixed is on.                                                                         |
