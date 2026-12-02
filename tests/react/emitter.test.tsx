@@ -3,13 +3,14 @@
 // a range and one of a set of colours, from a seed.
 import {
   Emitter,
+  Particle,
   getWorld,
   World,
   type EmitterProps,
   type WorldProps,
 } from "decaf-physics/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { element, fakeBrowser, frames, mount } from "./browser.js";
+import { element, fakeBrowser, frames, mount, rerender } from "./browser.js";
 
 let browser: ReturnType<typeof fakeBrowser>;
 
@@ -329,4 +330,82 @@ test("emitted circles are hidden from assistive technology, and let clicks throu
   for (const circle of circleElements()) {
     expect(circle.style.pointerEvents).toBe("auto");
   }
+});
+
+describe("Collisions and Bounces", () => {
+  /** Whether `particle` is one of the circles the Emitter drew. */
+  const isCircle = (particle: HTMLElement) =>
+    circleElements().includes(particle);
+
+  test("an emitted particle's Bounce reaches onBounce, with its speed and the particle's element", () => {
+    // One circle about 150 px above the floor, falling.
+    browser.layout("[data-emitter]", { x: 290, y: 230, width: 20, height: 20 });
+    const onBounce = vi.fn();
+    emit(
+      { count: 1, minSize: 20, maxSize: 20, onBounce },
+      { gravity: { x: 0, y: 1000 } },
+    );
+    frames(60);
+
+    expect(onBounce).toHaveBeenCalled();
+    const [bounce, particle] = onBounce.mock.calls[0]!;
+    expect(bounce.edge).toBe("bottom");
+    expect(bounce.speed).toBeGreaterThan(400);
+    expect(isCircle(particle)).toBe(true);
+  });
+
+  test("an emitted particle's Collision reaches onCollide, with its Closing speed and the particle's element", () => {
+    // One circle falling 150 px onto a fixed Particle, with no edges.
+    browser.layout("[data-emitter]", { x: 290, y: 30, width: 20, height: 20 });
+    browser.layout("[data-below]", { x: 290, y: 200, width: 20, height: 20 });
+    const onCollide = vi.fn();
+    mount(
+      <World data-world gravity={{ x: 0, y: 1000 }} edges="none">
+        <Emitter
+          data-emitter
+          count={1}
+          minSize={20}
+          maxSize={20}
+          onCollide={onCollide}
+        />
+        <Particle data-below fixed />
+      </World>,
+    );
+    frames(60);
+
+    expect(onCollide).toHaveBeenCalledTimes(1);
+    const [collision, particle] = onCollide.mock.calls[0]!;
+    expect(collision.speed).toBeGreaterThan(400);
+    expect(isCircle(particle)).toBe(true);
+  });
+
+  test("a changed callback is the one called, and the particles are neither remade nor moved", () => {
+    browser.layout("[data-emitter]", { x: 290, y: 230, width: 20, height: 20 });
+    const first = vi.fn();
+    const second = vi.fn();
+    const scene = (onBounce: () => void) => (
+      <World data-world gravity={{ x: 0, y: 1000 }}>
+        <Emitter
+          data-emitter
+          count={1}
+          minSize={20}
+          maxSize={20}
+          onBounce={onBounce}
+        />
+      </World>
+    );
+    mount(scene(first));
+    frames(5);
+    const [before] = particles();
+    const fallen = before!.y;
+
+    rerender(scene(second));
+    const [after] = particles();
+    expect(after).toBe(before);
+    expect(after!.y).toBe(fallen);
+
+    frames(60);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalled();
+  });
 });

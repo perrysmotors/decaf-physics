@@ -28,13 +28,10 @@ import {
   type ParticleSettings,
 } from "./shared.js";
 import {
-  soundControls,
-  soundOnBounce,
-  soundOnCollide,
+  layerSounds,
+  soundsControl,
   useSoundSettings,
-  type Bounce,
-  type Collision,
-  type SoundSettings,
+  type WithSounds,
 } from "./sound.js";
 
 type Props = {
@@ -57,7 +54,7 @@ type Props = {
   startInView: boolean;
   adopt: boolean;
   /** The settings every adopted layer gets. */
-  particles: Partial<ParticleSettings & SoundSettings>;
+  particles: Partial<ParticleSettings & WithSounds>;
   name: string;
   onSettle?: () => void;
   onWake?: () => void;
@@ -129,7 +126,9 @@ export default function World({
   // The adopted layers' sounds. They are kept out of the options above, so
   // changing one changes no layer: the callbacks read the latest when a
   // layer collides or bounces.
-  const sounds = useSoundSettings(particles, !isStatic && adopt);
+  const playing = layerSounds(
+    useSoundSettings(particles.sounds ?? {}, !isStatic && adopt),
+  );
 
   /**
    * The adopting options, with callbacks that play each layer's sound. They
@@ -139,12 +138,8 @@ export default function World({
   function withSounds(parsed: object) {
     return {
       ...parsed,
-      onCollide(collision: Collision, layer: HTMLElement) {
-        if (sounds.current) soundOnCollide(layer, sounds.current, collision);
-      },
-      onBounce(bounce: Bounce, layer: HTMLElement) {
-        if (sounds.current) soundOnBounce(layer, sounds.current, bounce);
-      },
+      onCollide: playing.onCollide,
+      onBounce: playing.onBounce,
     };
   }
 
@@ -399,7 +394,7 @@ addPropertyControls<Partial<Props>>(World, {
   particles: {
     type: ControlType.Object,
     title: "Layers",
-    controls: { ...particleControls, ...soundControls },
+    controls: { ...particleControls, sounds: soundsControl },
     hidden: (props) => props.adopt === false,
   },
   name: {

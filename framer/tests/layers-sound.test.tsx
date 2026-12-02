@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
-// The sounds of the layers a World adopts: the Layers object has the same
-// Sound, Volume and Edge Sound as a Particle, and its layers play them by
-// the same rules.
+// The sounds of the layers a World adopts: the Layers object holds the same
+// Sounds object as a Particle, and its layers play them by the same rules.
 import { adoptChildren } from "decaf-physics/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import Emitter from "../src/Emitter.js";
 import Particle from "../src/Particle.js";
 import World from "../src/World.js";
 import { resetSoundPlayer, type SoundSettings } from "../src/sound.js";
 import { fakeAudio, gesture, settle } from "./audio.js";
-import { controlsOf, setStatic } from "./framer.js";
+import { controlsIn, isShownAmong, setStatic } from "./framer.js";
 import { fakePage, layout, mount, rerender } from "./page.js";
 
 // Watched, to see what the World adopts its layers with, and how often.
@@ -38,12 +36,12 @@ beforeEach(() => {
 
 afterEach(resetSoundPlayer);
 
-/** A World adopting layer `#a`, with `sounds` in its Layers object, falling to the floor. */
+/** A World adopting layer `#a`, with `sounds` in its Layers › Sounds, falling to the floor. */
 function dropped(sounds: Partial<SoundSettings>) {
   mount(
     <World
       gravity={1000}
-      particles={sounds}
+      particles={{ sounds }}
       stage={
         <div id="stage">
           <div id="a" />
@@ -77,7 +75,7 @@ test("each adopted layer cools down on its own: two landing together both play",
   mount(
     <World
       gravity={1000}
-      particles={{ sound: TICK }}
+      particles={{ sounds: { sound: TICK } }}
       stage={
         <div id="stage">
           <div id="a" />
@@ -107,11 +105,11 @@ async function landing(
     <World
       gravity={1000}
       edges="none"
-      particles={layers}
+      particles={{ sounds: layers }}
       stage={
         <div id="stage">
           <div id="a" />
-          <Particle layer={<div id="below" />} fixed {...own} />
+          <Particle layer={<div id="below" />} fixed sounds={own} />
         </div>
       }
     />,
@@ -142,7 +140,7 @@ test("changing a sound setting doesn't adopt the layers afresh, and adoptChildre
   const world = (sounds: Partial<SoundSettings>) => (
     <World
       gravity={1000}
-      particles={sounds}
+      particles={{ sounds }}
       stage={
         <div id="stage">
           <div id="a" />
@@ -204,25 +202,23 @@ test("layers with no sound fetch nothing and make no audio", async () => {
   expect(audio.contexts).toEqual([]);
 });
 
-test("the Emitter's controls are unchanged: no sound settings", () => {
-  const names = Object.keys(controlsOf(Emitter));
-  for (const name of ["sound", "volume", "edgeSound"]) {
-    expect(names).not.toContain(name);
-  }
-});
-
 /** The controls inside the World's Layers object. */
-const layersControls = () =>
-  controlsOf(World).particles!.controls as ReturnType<typeof controlsOf>;
+const layersControls = () => controlsIn(World, "particles");
 
-/** Whether the Layers object shows control `name`, given its values. */
-function isShownInLayers(name: string, values: Record<string, unknown>) {
-  const { hidden } = layersControls()[name] ?? {};
-  return typeof hidden === "function" ? !hidden(values) : !hidden;
-}
+/** The controls inside the Sounds object inside the Layers object. */
+const layersSoundsControls = () =>
+  layersControls().sounds!.controls as ReturnType<typeof controlsIn>;
 
-test("the Layers object has Sound, Volume and Edge Sound, after the particle settings", () => {
-  const controls = layersControls();
+test("the Layers object ends with a Sounds object holding Sound, Volume and Edge Sound", () => {
+  const layers = layersControls();
+  expect(layers.sounds).toMatchObject({ type: "Object", title: "Sounds" });
+  expect(Object.keys(layers).slice(-2)).toEqual(["draggable", "sounds"]);
+  for (const name of ["sound", "volume", "edgeSound"]) {
+    expect(layers).not.toHaveProperty(name);
+  }
+
+  const controls = layersSoundsControls();
+  expect(Object.keys(controls)).toEqual(["sound", "volume", "edgeSound"]);
   for (const [name, title] of [
     ["sound", "Sound"],
     ["edgeSound", "Edge Sound"],
@@ -238,17 +234,13 @@ test("the Layers object has Sound, Volume and Edge Sound, after the particle set
     title: "Volume",
     defaultValue: 1,
   });
-  expect(Object.keys(controls).slice(-4)).toEqual([
-    "draggable",
-    "sound",
-    "volume",
-    "edgeSound",
-  ]);
 });
 
 test("the Layers object's Volume shows only with a sound", () => {
-  expect(isShownInLayers("volume", {})).toBe(false);
-  expect(isShownInLayers("volume", { sound: "", edgeSound: "" })).toBe(false);
-  expect(isShownInLayers("volume", { sound: TICK })).toBe(true);
-  expect(isShownInLayers("volume", { edgeSound: CLONK })).toBe(true);
+  const shown = (values: Record<string, unknown>) =>
+    isShownAmong(layersSoundsControls(), "volume", values);
+  expect(shown({})).toBe(false);
+  expect(shown({ sound: "", edgeSound: "" })).toBe(false);
+  expect(shown({ sound: TICK })).toBe(true);
+  expect(shown({ edgeSound: CLONK })).toBe(true);
 });

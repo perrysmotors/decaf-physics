@@ -50,8 +50,8 @@ async function landing(above: Sounds, below: Sounds, gap = 150) {
       edges="none"
       stage={
         <div id="stage">
-          <Particle layer={<div id="above" />} {...above} />
-          <Particle layer={<div id="below" />} fixed {...below} />
+          <Particle layer={<div id="above" />} sounds={above} />
+          <Particle layer={<div id="below" />} fixed sounds={below} />
         </div>
       }
     />,

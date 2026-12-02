@@ -73,6 +73,24 @@ export const soundControls: {
   },
 };
 
+/** Where a layer's sound settings sit: one object prop, `sounds`. */
+export type WithSounds = {
+  /** Sound, Volume and Edge Sound, grouped apart from the physics. */
+  sounds: Partial<SoundSettings>;
+};
+
+/**
+ * The Sounds object control, holding Sound, Volume and Edge Sound, the same
+ * on every layer that has them: a Particle, a World's Layers, an Emitter.
+ */
+export const soundsControl: ObjectPropertyControlDescription<
+  Partial<WithSounds>
+> = {
+  type: ControlType.Object,
+  title: "Sounds",
+  controls: soundControls,
+};
+
 /** What plays a layer's sound: call it on the layer's Collisions and Bounces. */
 export type LayerSound = {
   onCollide(collision: Collision): void;
@@ -89,13 +107,26 @@ export function useSound(settings: Partial<SoundSettings>): LayerSound {
   const isStatic = useIsStaticRenderer();
   // Who the sound plays for, the same on every render.
   const [layer] = useState(() => ({}));
-  const playing = useSoundSettings(settings, !isStatic);
+  const sounds = layerSounds(useSoundSettings(settings, !isStatic));
 
   return {
-    onCollide(collision) {
+    onCollide: (collision) => sounds.onCollide(collision, layer),
+    onBounce: (bounce) => sounds.onBounce(bounce, layer),
+  };
+}
+
+/**
+ * Plays the sound settings `playing` holds, for whichever layer collides or
+ * bounces: for callbacks shared by many layers, as an Emitter's particles
+ * or a World's adopted layers share theirs. Nothing plays while it holds
+ * nothing.
+ */
+export function layerSounds(playing: RefObject<Partial<SoundSettings> | null>) {
+  return {
+    onCollide(collision: Collision, layer: object) {
       if (playing.current) soundOnCollide(layer, playing.current, collision);
     },
-    onBounce(bounce) {
+    onBounce(bounce: Bounce, layer: object) {
       if (playing.current) soundOnBounce(layer, playing.current, bounce);
     },
   };

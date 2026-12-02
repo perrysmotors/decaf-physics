@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-// A Particle's sound: Sound, or Edge Sound when it has one, plays when the
-// layer bounces off the World's edge, through the page's sound player.
-// Never on the canvas, and never for visitors who reduce motion.
+// A Particle's sound: Sound, or Edge Sound when it has one, set in its
+// Sounds object, plays when the layer bounces off the World's edge, through
+// the page's sound player. Never on the canvas, and never for visitors who
+// reduce motion.
 import { afterEach, beforeEach, expect, test } from "vitest";
-import Emitter from "../src/Emitter.js";
 import Particle from "../src/Particle.js";
 import World from "../src/World.js";
 import { resetSoundPlayer } from "../src/sound.js";
 import { fakeAudio, gesture, settle } from "./audio.js";
-import { controlsOf, isShown, setStatic } from "./framer.js";
+import { controlsIn, controlsOf, isShownAmong, setStatic } from "./framer.js";
 import { fakePage, layout, mount } from "./page.js";
 
 const TICK = "https://framerusercontent.com/assets/tick.mp3";
@@ -41,7 +41,7 @@ function dropped(sound: {
       gravity={1000}
       stage={
         <div id="stage">
-          <Particle layer={<div id="a" />} {...sound} />
+          <Particle layer={<div id="a" />} sounds={sound} />
         </div>
       }
     />,
@@ -85,8 +85,11 @@ test("Volume scales the sound", async () => {
       gravity={1000}
       stage={
         <div id="stage">
-          <Particle layer={<div id="a" />} sound={TICK} />
-          <Particle layer={<div id="b" />} sound={TICK} volume={0.5} />
+          <Particle layer={<div id="a" />} sounds={{ sound: TICK }} />
+          <Particle
+            layer={<div id="b" />}
+            sounds={{ sound: TICK, volume: 0.5 }}
+          />
         </div>
       }
     />,
@@ -137,8 +140,23 @@ test("with reduced motion, nothing plays", async () => {
   expect(audio.played).toEqual([]);
 });
 
+/** The controls inside the Particle's Sounds object. */
+const soundsControls = () => controlsIn(Particle, "sounds");
+
+test("the Particle's Sounds object holds Sound, Volume and Edge Sound", () => {
+  expect(controlsOf(Particle).sounds).toMatchObject({
+    type: "Object",
+    title: "Sounds",
+  });
+  expect(Object.keys(soundsControls())).toEqual([
+    "sound",
+    "volume",
+    "edgeSound",
+  ]);
+});
+
 test("Sound and Edge Sound are file controls for audio, empty by default", () => {
-  const controls = controlsOf(Particle);
+  const controls = soundsControls();
   for (const [name, title] of [
     ["sound", "Sound"],
     ["edgeSound", "Edge Sound"],
@@ -153,29 +171,25 @@ test("Sound and Edge Sound are file controls for audio, empty by default", () =>
 });
 
 test("Volume runs from 0 to 1, defaults to 1, and shows only with a sound", () => {
-  expect(controlsOf(Particle).volume).toMatchObject({
+  const controls = soundsControls();
+  expect(controls.volume).toMatchObject({
     type: "Number",
     title: "Volume",
     min: 0,
     max: 1,
     defaultValue: 1,
   });
-  expect(isShown(Particle, "volume", {})).toBe(false);
-  expect(isShown(Particle, "volume", { sound: "", edgeSound: "" })).toBe(false);
-  expect(isShown(Particle, "volume", { sound: TICK })).toBe(true);
-  expect(isShown(Particle, "volume", { edgeSound: CLONK })).toBe(true);
+  const shown = (values: Record<string, unknown>) =>
+    isShownAmong(controls, "volume", values);
+  expect(shown({})).toBe(false);
+  expect(shown({ sound: "", edgeSound: "" })).toBe(false);
+  expect(shown({ sound: TICK })).toBe(true);
+  expect(shown({ edgeSound: CLONK })).toBe(true);
 });
 
-test("the sound controls sit after the particle's settings, before World", () => {
+test("the Sounds object sits after the particle's settings, before World", () => {
   const names = Object.keys(controlsOf(Particle));
   expect(
     names.slice(names.indexOf("draggable"), names.indexOf("world") + 1),
-  ).toEqual(["draggable", "sound", "volume", "edgeSound", "world"]);
-});
-
-test("the Emitter has no sound controls", () => {
-  const names = Object.keys(controlsOf(Emitter));
-  expect(names).not.toContain("sound");
-  expect(names).not.toContain("volume");
-  expect(names).not.toContain("edgeSound");
+  ).toEqual(["draggable", "sounds", "world"]);
 });

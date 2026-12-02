@@ -5,6 +5,10 @@
 //
 // On the canvas the World is still, and every particle shows where it
 // starts, whatever Mount says, so the sizes and colours can be seen.
+//
+// Its Sounds are shared by every particle it makes, each of which plays them
+// as a layer of its own: its own cooldown, and one sound per file per
+// Collision.
 
 import { addPropertyControls, ControlType, useIsStaticRenderer } from "framer";
 import { Emitter as PhysicsEmitter } from "decaf-physics/react";
@@ -16,25 +20,32 @@ import {
   particleDefaults,
   type ParticleSettings,
 } from "./shared.js";
+import {
+  layerSounds,
+  soundsControl,
+  useSoundSettings,
+  type WithSounds,
+} from "./sound.js";
 
 // The Circle and Size settings are never shown: each particle's circle is the
 // one drawn.
-type Props = ParticleSettings & {
-  count: number;
-  /** The smallest particle's width, edge to edge. */
-  minSize: number;
-  /** The largest particle's width, edge to edge. */
-  maxSize: number;
-  colors: string[];
-  seed: number;
-  start: "center" | "random";
-  mount: "all" | "overTime";
-  /** In seconds. */
-  duration: number;
-  /** A World to join by name, for an Emitter placed outside any World. */
-  world: string;
-  style?: CSSProperties;
-};
+type Props = ParticleSettings &
+  WithSounds & {
+    count: number;
+    /** The smallest particle's width, edge to edge. */
+    minSize: number;
+    /** The largest particle's width, edge to edge. */
+    maxSize: number;
+    colors: string[];
+    seed: number;
+    start: "center" | "random";
+    mount: "all" | "overTime";
+    /** In seconds. */
+    duration: number;
+    /** A World to join by name, for an Emitter placed outside any World. */
+    world: string;
+    style?: CSSProperties;
+  };
 
 const defaults = {
   count: 30,
@@ -47,6 +58,7 @@ const defaults = {
   mount: "all",
   duration: 3,
   world: "",
+  sounds: {},
   ...particleDefaults,
   // Bigger particles push smaller ones aside unless told otherwise.
   massMode: "size",
@@ -69,10 +81,14 @@ export default function Emitter({
   duration = defaults.duration,
   world = defaults.world,
   massMode = defaults.massMode,
+  sounds = defaults.sounds,
   style,
   ...settings
 }: Partial<Props>) {
   const isStatic = useIsStaticRenderer();
+  // Read when a particle collides or bounces, so a changed sound remakes no
+  // particle. Each particle's element is the layer that plays.
+  const playing = layerSounds(useSoundSettings(sounds, !isStatic));
 
   return (
     <PhysicsEmitter
@@ -87,6 +103,8 @@ export default function Emitter({
       mount={isStatic ? "all" : mount}
       duration={duration}
       world={world.trim() || undefined}
+      onCollide={playing.onCollide}
+      onBounce={playing.onBounce}
       style={style}
     />
   );
@@ -179,6 +197,7 @@ addPropertyControls<Partial<Props>>(Emitter, {
   },
   stiffness: particleControls.stiffness,
   draggable: particleControls.draggable,
+  sounds: soundsControl,
   world: {
     type: ControlType.String,
     title: "World",

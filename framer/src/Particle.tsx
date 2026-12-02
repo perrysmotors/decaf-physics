@@ -21,7 +21,7 @@ import {
   particleControls,
   type ParticleSettings,
 } from "./shared.js";
-import { soundControls, useSound, type SoundSettings } from "./sound.js";
+import { soundsControl, useSound, type WithSounds } from "./sound.js";
 
 /**
  * The slowest hit, in px/s, that fires On Bounce. Framer's events carry no
@@ -32,7 +32,7 @@ import { soundControls, useSound, type SoundSettings } from "./sound.js";
 const MIN_BOUNCE_SPEED = 100;
 
 type Props = ParticleSettings &
-  SoundSettings & {
+  WithSounds & {
     /** The connected layer. */
     layer?: ReactNode;
     /** A World to join by name, for a Particle placed outside any World. */
@@ -52,14 +52,12 @@ export default function Particle({
   onCollide,
   onBounce,
   style,
-  sound,
-  volume,
-  edgeSound,
+  sounds = {},
   ...settings
 }: Partial<Props>) {
   const isStatic = useIsStaticRenderer();
   const options = attachOptions(settings);
-  const playSound = useSound({ sound, volume, edgeSound });
+  const playSound = useSound(sounds);
 
   return (
     <PhysicsParticle
@@ -132,7 +130,7 @@ addPropertyControls<Partial<Props>>(Particle, {
     maxCount: 1,
   },
   ...particleControls,
-  ...soundControls,
+  sounds: soundsControl,
   world: {
     type: ControlType.String,
     title: "World",
