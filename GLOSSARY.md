@@ -34,6 +34,10 @@ _Avoid_: Weight, heaviness
 A particle that never moves, but that other particles still collide with and attach to.
 _Avoid_: Static, pinned, locked
 
+**Draggable**:
+Said of a particle a pointer can pick up and throw. While picked up it is a Held particle.
+_Avoid_: "Set to drag" (Drag is the world's resistance)
+
 **Held particle**:
 A particle being dragged by a pointer; it behaves as fixed until released.
 _Avoid_: Grabbed, pinned
