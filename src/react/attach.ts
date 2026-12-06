@@ -16,7 +16,7 @@ import { startDragging, type Dragging } from "./drag.js";
 import { claimToMove, type Mover } from "./claims.js";
 import { layoutBoxIn } from "./measure.js";
 import { memberOf } from "./registry.js";
-import type { MovedElement } from "./running-world.js";
+import type { MovedElement, RunningWorld } from "./running-world.js";
 
 /** The radius, in World pixels, at which a density is the particle's mass. */
 const MASS_RADIUS = 50;
@@ -164,6 +164,8 @@ export function startMoving(
   const wanderOptions = { strength: 0 };
   const tetherOptions = { stiffness: 0 };
   let dragging: Dragging | undefined;
+  // The running World joined now, if any.
+  let joinedWorld: RunningWorld | undefined;
   // Whether the element is outside the World element it joined, as one
   // joined by name can be. Decided on each join, and kept while joined.
   let outside = false;
@@ -180,7 +182,7 @@ export function startMoving(
       dragging = startDragging(
         element,
         particle,
-        () => member.world(),
+        joinedWorld,
         () => current.fixed ?? false,
       );
     } else if (!current.draggable && dragging) {
@@ -303,6 +305,8 @@ export function startMoving(
     particle.x = particle.px = home.x + mover.offset.x * scale.x;
     particle.y = particle.py = home.y + mover.offset.y * scale.y;
     world.add(moved);
+    joinedWorld = world;
+    dragging?.joined(world);
     // An element outside the World can be anywhere on the page, and the
     // page can move it relative to the World without resizing anything,
     // which no observer hears of. Its Home is looked at on every frame.
@@ -320,6 +324,8 @@ export function startMoving(
         dragging = undefined;
         apply();
       }
+      joinedWorld = undefined;
+      dragging?.joined(undefined);
       stopWatching?.();
       world.remove(moved);
     };
