@@ -191,3 +191,22 @@ test("Emitted particles with Draggable on show grab, unless the Emitter has a cu
   mount(ui("pointer"));
   expect(circles().map(({ style }) => style.cursor)).toEqual(["", "", ""]);
 });
+
+// Safari computes `auto` for a link and shows its hand anyway, where Chrome,
+// Firefox and jsdom compute `pointer`. The stylesheet makes jsdom compute it
+// as Safari does.
+test("an adopted link, or a particle inside one, keeps the link's cursor, even computed as auto", () => {
+  style("a { cursor: auto }");
+  mount(
+    <World data-world adopt={{ draggable: true }}>
+      <a id="a" href="#somewhere">
+        a
+      </a>
+      <a href="#elsewhere">
+        <Particle id="b" draggable />
+      </a>
+    </World>,
+  );
+  expect(cursor("#a")).toBe("");
+  expect(cursor("#b")).toBe("");
+});

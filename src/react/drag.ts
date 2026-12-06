@@ -34,6 +34,9 @@ const TAP_HIGHLIGHT = "-webkit-tap-highlight-color";
 // never there, and nothing happens.
 const FRAMER_CURSOR_NONE = "framer-cursor-none";
 
+// What a browser shows the link hand over.
+const LINK = "a[href], area[href]";
+
 /**
  * Lets pointers pick up `particle` by pressing on `element`, while it is in
  * a running World that is not still: `world` at first, then whichever
@@ -108,9 +111,12 @@ export function startDragging(
   }
 
   // Decided once, before any cursor of ours is set: only `auto` means no one
-  // chose one. Anything else, inherited or `none` included, is left alone.
+  // chose one. Anything else, inherited or `none` included, is left alone. A
+  // link, or anything inside one, keeps the link's hand: Safari computes
+  // `auto` for it and shows the hand anyway.
   const inlineCursor = element.style.cursor;
-  const showsCursor = computedCursor(element) === "auto";
+  const showsCursor =
+    computedCursor(element) === "auto" && !element.closest(LINK);
   function showCursor() {
     if (!showsCursor) return;
     element.style.cursor = hold
