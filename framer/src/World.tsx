@@ -56,7 +56,7 @@ type Props = {
   /** The settings every adopted layer gets. */
   particles: Partial<ParticleSettings & WithSounds>;
   name: string;
-  /** The World's name for screen readers, which read it as one image. */
+  /** What screen readers call the World, which they read as one image. */
   label: string;
   onSettle?: () => void;
   onWake?: () => void;
@@ -177,7 +177,7 @@ export default function World({
   }, [adopt]);
 
   const connected = fillWith(stage);
-  const named = label.trim() || undefined;
+  const spokenLabel = label.trim() || undefined;
 
   return (
     <PhysicsWorld
@@ -195,8 +195,8 @@ export default function World({
       pointerReach={pointerReach}
       startInView={startInView}
       name={name.trim() || undefined}
-      role={named && "img"}
-      aria-label={named}
+      role={spokenLabel && "img"}
+      aria-label={spokenLabel}
       onSettle={onSettle}
       onWake={onWake}
       style={{ position: "relative", ...style }}
