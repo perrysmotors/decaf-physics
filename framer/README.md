@@ -12,8 +12,8 @@ Framer code components that make layers on a Framer site float, collide, get thr
 
 The contents of this folder are under MIT with the [Commons Clause](https://commonsclause.com/). The source is available, but this is not an open source licence. [LICENSE](LICENSE) is what counts; in short:
 
-- **You can** use the components for free, change them and share them, including on commercial sites, in client work, and in products or templates where the physics is one feature among others.
-- **You can't** sell them, or sell something whose value comes entirely or substantially from them, such as a paid pack of these components.
+- **You can** use the components for free, change them and share them, including on commercial sites and in client work. You can also include them in something you sell, such as a paid template, if the physics is one feature among others.
+- **You can't** sell them, or sell something whose value comes entirely or substantially from them, such as a paid pack of these components or a template that is mostly a showcase for them.
 
 If you're not sure which side of the line you're on, open an issue and ask.
 
