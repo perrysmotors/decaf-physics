@@ -196,7 +196,13 @@ Seen on 26 November 2026 in the "decaf-physics scratch" project. The five genera
   - Turning Draggable off puts back the layer's cursor. Result: passes, checked by the owner on 7 December 2026.
   - The canvas shows no grab. Result: passes, checked by the owner on 7 December 2026.
 
-- **A World's Label for screen readers (#113).** With Label set, the World's element gets `role="img"` and `aria-label` set to the trimmed Label, so screen readers read the World as one image with that name and skip the layers inside; empty or only spaces, it gets neither, as before. The control's description warns that a Label hides links and buttons in the Stage from screen readers, though Tab still reaches them. Test, on the published site with VoiceOver: a World with Label "Twelve discs" is read as one image named "Twelve discs", and its layers are not read; a World with an empty Label is read as before. Also check the property panel shows Label, empty with the placeholder "Optional", and its description. Result: not yet checked.
+- **A World's Label for screen readers (#113).** With Label set, the World's element gets `role="img"` and `aria-label` set to the trimmed Label, so screen readers read the World as one image with that name and skip the layers inside; empty or only spaces, it gets neither, as before. The control's description warns that a Label hides links and buttons in the Stage from screen readers, though Tab still reaches them. Test, on the published site with VoiceOver: a World with Label "Twelve discs" is read as one image named "Twelve discs", and its layers are not read; a World with an empty Label is read as before. Also check the property panel shows Label, empty with the placeholder "Optional", and its description.
+
+  Test pages in the scratch project: `/voiceover` (World A with Label "Wandering text" and a text layer in its Stage; World B with no Label and a text layer) and `/cursors` (World C with Label "A set of coloured discs").
+
+  - The property panel shows Label with its description. Result: passes, checked by the owner on 7 December 2026.
+  - VoiceOver, on `/voiceover`, reads World A as one image named "Wandering text" and not its text, and reads World B's text as before. Result: passes, checked by the owner on 7 December 2026. Before that, Chrome's accessibility tree on the published pages showed World A, and World C on `/cursors`, as role image with the Label as name, and the Worlds without a Label unchanged.
+  - **A breakpoint can hold its own Label.** On `/cursors`, World C had its Label on the Desktop breakpoint, while the Phone breakpoint held an empty Label of its own, so below 1200 px the published World had no role or name. It is not known whether that was set by hand or by Framer when the new control appeared. Resetting the Phone instance's overrides fixed it. A designer who sets a Label should check it at every breakpoint.
 
 ### The Emitter (#83)
 
