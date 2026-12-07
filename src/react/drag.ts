@@ -12,6 +12,11 @@ import type { RunningWorld } from "./running-world.js";
 export type Dragging = {
   /** Whether a pointer is holding the particle now. */
   readonly holding: boolean;
+  /**
+   * Tells it the running World the particle is in now, if any, as it joins
+   * or leaves one. Only a World that is not still lets it be picked up.
+   */
+  joined(world: RunningWorld | undefined): void;
   /** Stops listening for pointers, letting go of the particle if held. */
   stop(): void;
 };
@@ -22,16 +27,29 @@ const DRAG_SLOP = 3;
 
 const TAP_HIGHLIGHT = "-webkit-tap-highlight-color";
 
+// Framer puts this class on `<body>` while a custom cursor that replaces the
+// system cursor is showing, with `body.framer-cursor-none * { cursor: none
+// !important }`. It is Framer's, not the designer's choice for the element,
+// so it is set aside while the element's cursor is read. Elsewhere it is
+// never there, and nothing happens.
+const FRAMER_CURSOR_NONE = "framer-cursor-none";
+
+// What a browser shows the link hand over.
+const LINK = "a[href], area[href]";
+
 /**
- * Lets pointers pick up `particle` by pressing on `element`. `world` finds
- * the running World at the moment of pressing; `fixedWhenReleased` says
- * whether the particle should stay fixed once let go, as it should if it was
- * fixed before it was held.
+ * Lets pointers pick up `particle` by pressing on `element`, while it is in
+ * a running World that is not still: `world` at first, then whichever
+ * `joined` is told of. `fixedWhenReleased` says whether the particle should
+ * stay fixed once let go, as it should if it was fixed before it was held.
+ *
+ * Unless a cursor was chosen for the element, it shows `grab` while it can be
+ * picked up and `grabbing` while held.
  */
 export function startDragging(
   element: HTMLElement,
   particle: Particle,
-  world: () => RunningWorld | undefined,
+  world: RunningWorld | undefined,
   fixedWhenReleased: () => boolean,
 ): Dragging {
   let hold:
@@ -87,11 +105,31 @@ export function startDragging(
     return pointIn(running.element, event.clientX, event.clientY);
   }
 
+  // A still World moves nothing, so nothing is picked up in it.
+  function pickable(): RunningWorld | undefined {
+    return world && !world.still ? world : undefined;
+  }
+
+  // Decided once, before any cursor of ours is set: only `auto` means no one
+  // chose one. Anything else, inherited or `none` included, is left alone. A
+  // link, or anything inside one, keeps the link's hand: Safari computes
+  // `auto` for it and shows the hand anyway.
+  const inlineCursor = element.style.cursor;
+  const showsCursor =
+    computedCursor(element) === "auto" && !element.closest(LINK);
+  function showCursor() {
+    if (!showsCursor) return;
+    element.style.cursor = hold
+      ? "grabbing"
+      : pickable()
+        ? "grab"
+        : inlineCursor;
+  }
+
   function onPointerDown(event: PointerEvent) {
     if (hold || !event.isPrimary || event.button !== 0) return;
-    const running = world();
-    // A still World moves nothing, so nothing is picked up in it.
-    if (!running || running.still) return;
+    const running = pickable();
+    if (!running) return;
     const at = inWorld(running, event);
     hold = {
       pointerId: event.pointerId,
@@ -107,6 +145,7 @@ export function startDragging(
     particle.fixed = true;
     particle.px = particle.x;
     particle.py = particle.y;
+    showCursor();
 
     pressed.x = event.clientX;
     pressed.y = event.clientY;
@@ -149,6 +188,7 @@ export function startDragging(
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", letGo);
     window.removeEventListener("pointercancel", letGo);
+    showCursor();
 
     particle.fixed = fixedWhenReleased();
     // A particle that stays fixed should not carry a throw it would release
@@ -184,13 +224,19 @@ export function startDragging(
   element.addEventListener("click", onClick, true);
   element.addEventListener("selectstart", onNativeDrag);
   element.addEventListener("dragstart", onNativeDrag);
+  showCursor();
 
   return {
     get holding() {
       return hold !== undefined;
     },
+    joined(next) {
+      world = next;
+      showCursor();
+    },
     stop() {
       release();
+      if (showsCursor) element.style.cursor = inlineCursor;
       element.style.touchAction = touchAction;
       element.style.setProperty(TAP_HIGHLIGHT, tapHighlight);
       element.removeEventListener("pointerdown", onPointerDown);
@@ -199,4 +245,20 @@ export function startDragging(
       element.removeEventListener("dragstart", onNativeDrag);
     },
   };
+}
+
+/**
+ * The cursor `element` shows, leaving out Framer's class for a replacing
+ * custom cursor. The class is put back in the same synchronous block, so the
+ * page is never drawn without it.
+ */
+function computedCursor(element: HTMLElement): string {
+  const { classList } = element.ownerDocument.body;
+  const framerHidden = classList.contains(FRAMER_CURSOR_NONE);
+  if (framerHidden) classList.remove(FRAMER_CURSOR_NONE);
+  try {
+    return getComputedStyle(element).cursor;
+  } finally {
+    if (framerHidden) classList.add(FRAMER_CURSOR_NONE);
+  }
 }
