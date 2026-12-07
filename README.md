@@ -9,7 +9,7 @@ It has two parts, each a separate entry point:
 
 It is meant for tens to a couple of hundred elements per World. It is not a rigid-body engine: every particle is a circle, and there is no rotation or friction.
 
-Framer code components built on this package also exist; they are not part of the npm package.
+Framer code components built on this package are in [`framer/`](framer/README.md). They are not part of the npm package.
 
 ## Install
 
@@ -380,4 +380,6 @@ decaf-physics is a redesign inspired by [coffee-physics-ts](https://github.com/p
 
 ## Licence
 
-MIT, except the contents of the `framer/` folder, which are not covered by it. See [LICENSE](LICENSE).
+The engine, the React bindings and everything else outside `framer/` are open source, under the [MIT licence](LICENSE).
+
+The Framer components in `framer/` are under [MIT with the Commons Clause](framer/LICENSE): free to use, including on commercial sites, but not to sell. See [their README](framer/README.md#licence).
