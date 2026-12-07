@@ -1,6 +1,6 @@
 {
   "name": "decaf-physics",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "A small 2D particle physics engine that lets DOM elements move as particles, for React and Framer.",
   "keywords": [
     "physics",
@@ -43,6 +43,7 @@
     "framer": "pnpm --dir framer run generate",
     "check": "pnpm typecheck && pnpm test && pnpm lint && pnpm check:glossary && pnpm build && pnpm build:demo && pnpm check:package && pnpm framer",
     "prepare": "husky",
+    "prepublishOnly": "pnpm check",
     "look": "node tooling/look.js"
   },
   "devEngines": {

@@ -6,6 +6,8 @@ The package is called `decaf-physics`: Coffee-Physics with the CoffeeScript take
 
 ## Ownership and licensing
 
+> **Superseded (December 2026).** The repo stays whole. `framer/` is under MIT with the Commons Clause (`framer/LICENSE`), and everything else is MIT (`LICENSE`). The import rule below still holds. The rest of this section is kept as the original brief.
+
 This repo is private for now and will later be split in two:
 
 - **Public, MIT licensed:** the engine, the React bindings, the demo and the tests, published to npm as `decaf-physics`.

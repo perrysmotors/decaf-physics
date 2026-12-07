@@ -109,20 +109,25 @@ function untyped(bundle: string): string {
   return bundle.replace(exports[0]![0], lines.join("\n"));
 }
 
+/** The licence in `folder`, as comment lines. */
+async function licenceLines(folder: string): Promise<string[]> {
+  const licence = await readFile(path.join(folder, "LICENSE"), "utf8");
+  return licence
+    .trim()
+    .split("\n")
+    .map((line) => `// ${line}`.trimEnd());
+}
+
 async function sharedHeader(): Promise<string> {
   const { version } = JSON.parse(
     await readFile(path.join(repo, "package.json"), "utf8"),
   );
-  const licence = await readFile(path.join(repo, "LICENSE"), "utf8");
   return [
     "// @ts-nocheck",
     `// decaf-physics ${version}: the engine and React bindings, bundled for Framer.`,
     "// Generated: do not edit. Regenerate it from the package instead.",
     "//",
-    ...licence
-      .trim()
-      .split("\n")
-      .map((line) => `// ${line}`.trimEnd()),
+    ...(await licenceLines(repo)),
     "",
     "",
   ].join("\n");
@@ -218,9 +223,12 @@ const files = (await readdir(sources)).filter((file) => /\.tsx?$/.test(file));
 const written = new Map<string, string>();
 
 written.set(SHARED, (await sharedHeader()) + untyped(await bundleShared()));
+const framerLicence = (await licenceLines(path.join(repo, "framer"))).join(
+  "\n",
+);
 for (const file of files) {
   const code = await readFile(path.join(sources, file), "utf8");
-  const header = `// Generated from framer/src/${file}: do not edit.\n// Copyright Giles Perry. All rights reserved.\n\n`;
+  const header = `// Generated from framer/src/${file}: do not edit.\n//\n${framerLicence}\n\n`;
   written.set(framerName(file), header + rewrite(file, code));
 }
 
