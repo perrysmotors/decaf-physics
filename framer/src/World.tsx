@@ -56,6 +56,8 @@ type Props = {
   /** The settings every adopted layer gets. */
   particles: Partial<ParticleSettings & WithSounds>;
   name: string;
+  /** What screen readers call the World, which they read as one image. */
+  label: string;
   onSettle?: () => void;
   onWake?: () => void;
   style?: CSSProperties;
@@ -76,6 +78,7 @@ const defaults = {
   adopt: true,
   particles: particleDefaults,
   name: "",
+  label: "",
 } satisfies Omit<Props, "stage" | "onSettle" | "onWake" | "style">;
 
 // The type is not imported: the bundled file Framer gets carries none.
@@ -105,6 +108,7 @@ export default function World({
   adopt = defaults.adopt,
   particles = defaults.particles,
   name = defaults.name,
+  label = defaults.label,
   onSettle,
   onWake,
   style,
@@ -173,6 +177,7 @@ export default function World({
   }, [adopt]);
 
   const connected = fillWith(stage);
+  const spokenLabel = label.trim() || undefined;
 
   return (
     <PhysicsWorld
@@ -190,6 +195,8 @@ export default function World({
       pointerReach={pointerReach}
       startInView={startInView}
       name={name.trim() || undefined}
+      role={spokenLabel && "img"}
+      aria-label={spokenLabel}
       onSettle={onSettle}
       onWake={onWake}
       style={{ position: "relative", ...style }}
@@ -403,6 +410,14 @@ addPropertyControls<Partial<Props>>(World, {
     defaultValue: defaults.name,
     placeholder: "Optional",
     description: "Lets a Particle or Force outside the World join it.",
+  },
+  label: {
+    type: ControlType.String,
+    title: "Label",
+    defaultValue: defaults.label,
+    placeholder: "Optional",
+    description:
+      "Read out as one image by screen readers, hiding the layers inside. Leave empty if the Stage holds links or buttons.",
   },
   onSettle: {
     type: ControlType.EventHandler,
