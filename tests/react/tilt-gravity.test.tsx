@@ -143,10 +143,10 @@ describe("while Tilt is On", () => {
 
 // iOS reports its readings the other way round from the spec: lying flat,
 // screen up, it reads `{ x: 0, y: 0, z: -9.81 }`. Found on a real iPhone,
-// where both axes were reversed. It is the browser that asks for permission.
+// where both axes were reversed.
 describe("on an iPhone, whose readings point down", () => {
   beforeEach(async () => {
-    browser.addTiltSensor({ permission: "granted" });
+    browser.addTiltSensor({ permission: "granted", ios: true });
     mount(scene());
     await act(async () => element("#tilt").click());
   });
@@ -160,6 +160,17 @@ describe("on an iPhone, whose readings point down", () => {
     browser.tilt({ x: -G / 2, y: -G * Math.cos(Math.PI / 6), z: 0 });
     expectGravity({ x: -500, y: 866 });
   });
+});
+
+// Chrome on Android gained `requestPermission` too, so having it does not make
+// a browser iOS. Found on a real phone, where things fell upwards.
+test("on an Android phone that asks for permission, readings still point up", async () => {
+  browser.addTiltSensor({ permission: "granted" });
+  mount(scene());
+  await act(async () => element("#tilt").click());
+
+  browser.tilt(LEANING_LEFT);
+  expectGravity({ x: -500, y: 866 });
 });
 
 describe("a negative Tilt strength", () => {

@@ -129,7 +129,8 @@ export function fakePage() {
   /**
    * Gives the page a `DeviceMotionEvent`, the browser's source of Tilt
    * readings. With `permission`, it has a `requestPermission` that answers
-   * so, as iOS does; without, it needs none, as on Android.
+   * so, as iOS and newer Chrome on Android do; without, it needs none, as on
+   * older Android.
    */
   function addTiltSensor({
     permission,

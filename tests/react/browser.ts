@@ -318,12 +318,20 @@ export function fakeBrowser({
   /**
    * Gives the page a `DeviceMotionEvent`, the browser's source of Tilt
    * readings. With `permission`, it has a `requestPermission` that answers
-   * so, as iOS does once the visitor has chosen; without, it needs none, as
-   * on Android. Returns that `requestPermission`, to check how it was called.
+   * so, as iOS and newer Chrome on Android do once the visitor has chosen;
+   * without, it needs none, as on older Android. With `ios`, the browser is
+   * one on an iPhone. Returns that `requestPermission`, to check how it was
+   * called.
    */
   function addTiltSensor({
     permission,
-  }: { permission?: "granted" | "denied" } = {}) {
+    ios = false,
+  }: { permission?: "granted" | "denied"; ios?: boolean } = {}) {
+    // Only iOS browsers know this property.
+    vi.stubGlobal("CSS", {
+      supports: (property: string) =>
+        ios && property === "-webkit-touch-callout",
+    });
     const requestPermission = permission
       ? vi.fn(() => Promise.resolve(permission))
       : undefined;
