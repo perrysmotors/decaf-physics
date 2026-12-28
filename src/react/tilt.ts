@@ -230,7 +230,7 @@ function toggle() {
     return;
   }
   if (store.state !== "off") return;
-  // iOS and newer Chrome on Android ask the visitor, and only from inside a
+  // iOS asks the visitor, and newer Chrome on Android may, only from inside a
   // click, so this is called synchronously. Elsewhere no permission is needed.
   const sensor = globalThis.DeviceMotionEvent as
     { requestPermission?: () => Promise<"granted" | "denied"> } | undefined;
