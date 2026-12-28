@@ -51,13 +51,12 @@ const FIRST_READING_WITHIN = 1000;
  * Whether this browser's readings point away from the floor, as the spec
  * has them: the phone's support pushes back against gravity, so gravity is
  * their opposite. iOS reports them the other way round (on a real iPhone,
- * things fell upwards and slid against the lean). iOS is also the browser
- * that asks permission, which is how it is told apart, iPads included.
+ * things fell upwards and slid against the lean). iOS, iPads included, is
+ * told apart by a CSS property only its browsers know. Asking permission
+ * does not tell it apart: Chrome on Android has `requestPermission` too.
  */
 function readingsPointUp(): boolean {
-  const sensor = globalThis.DeviceMotionEvent as
-    { requestPermission?: unknown } | undefined;
-  return typeof sensor?.requestPermission !== "function";
+  return !globalThis.CSS?.supports?.("-webkit-touch-callout", "none");
 }
 
 /** m/s² of gravity at full strength. */
@@ -231,8 +230,8 @@ function toggle() {
     return;
   }
   if (store.state !== "off") return;
-  // iOS asks the visitor, and only from inside a click, so this is called
-  // synchronously. Elsewhere no permission is needed.
+  // iOS and newer Chrome on Android ask the visitor, and only from inside a
+  // click, so this is called synchronously. Elsewhere no permission is needed.
   const sensor = globalThis.DeviceMotionEvent as
     { requestPermission?: () => Promise<"granted" | "denied"> } | undefined;
   if (store.granted || typeof sensor?.requestPermission !== "function") {
