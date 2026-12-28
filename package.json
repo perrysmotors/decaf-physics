@@ -1,6 +1,6 @@
 {
   "name": "decaf-physics",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A small 2D particle physics engine that lets DOM elements move as particles, for React and Framer.",
   "keywords": [
     "physics",
